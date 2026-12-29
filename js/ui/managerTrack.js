@@ -9,6 +9,7 @@ import { eventName, courseById } from '../data/courses.js';
 import { EVENTS } from '../data/events.js';
 import { ATTRS } from '../sim/athlete.js';
 import * as D from '../game/manager.js';
+import * as PCU from './proClub.js';
 import * as TM from '../game/managerTrack.js';
 import * as T from '../game/track.js';
 import { restText } from '../game/meetClock.js';
@@ -251,7 +252,7 @@ export function partEnd(app, d, flash, { offseason, start }) {
     title: canOut ? 'Indoor season over' : 'Track season over',
     head: `<p class="lead">${plural(rows.length, 'meet')}, ${plural(prs, 'PR')}${recs.length ? `, ${plural(recs.length, 'program record')}` : ''}.</p>`,
     style: 'display:grid;gap:22px', screen: 'mgr-partend',
-    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>Graduation and recruiting</button></div>`,
+    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>${d.tier === 'pro' ? 'Contracts and signings' : 'Graduation and recruiting'}</button></div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   onPage({ sel: '[data-x]', click: (b) => (b.dataset.x === 'outdoor' ? start('outdoor') : offseason()) });
@@ -260,7 +261,7 @@ export function partEnd(app, d, flash, { offseason, start }) {
 export function xcEndButtons(d) {
   if (d.within) return `<button class="btn go" data-x="outdoor" ${BIG}>On to the track season</button>`;
   const ind = TM.canStart(d, 'indoor');
-  return `${ind ? `<button class="btn go" data-x="indoor" ${BIG}>Indoor season</button>` : ''}<button class="btn ${ind ? '' : 'go'}" data-x="outdoor" ${ind ? '' : BIG}>${ind ? 'Skip indoors' : 'Outdoor track season'}</button><button class="btn ghost" id="m-off">Skip track: graduation and recruiting</button><p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:14px">${ind ? 'Indoors first, then outdoors.' : esc(or(TM.noIndoorWhy(d), ''))} Seniors graduate after the track season.</p>`;
+  return `${ind ? `<button class="btn go" data-x="indoor" ${BIG}>Indoor season</button>` : ''}<button class="btn ${ind ? '' : 'go'}" data-x="outdoor" ${ind ? '' : BIG}>${ind ? 'Skip indoors' : 'Outdoor track season'}</button>${d.tier === 'pro' ? '' : '<button class="btn ghost" id="m-off">Skip track: graduation and recruiting</button>'}<p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:14px">${ind ? 'Indoors first, then outdoors.' : esc(or(TM.noIndoorWhy(d), ''))} ${d.tier === 'pro' ? 'The contracts are settled after the track season.' : 'Seniors graduate after the track season.'}</p>`;
 }
 /** Where the team came at the meet the season's goal was about. @param {ReturnType<typeof D.seasonReview>} rev */
 export function goalPlace({ goal, rows }) {
@@ -278,8 +279,8 @@ export function xcEnd(app, d, flash, { offseason, start }) {
   const tbl = xcMeets(rev.rows);
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
-    title: rev.met ? 'Goal met' : 'Goal missed',
-    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier, D.whereNow(d))}</p>`,
+    title: d.tier === 'pro' ? 'Cross country is over' : rev.met ? 'Goal met' : 'Goal missed',
+    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${d.tier === 'pro' ? '' : goalPlace(rev)} ${rankLine(rev, d.tier, D.whereNow(d))}</p>`,
     style: 'display:grid;gap:22px',
     body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
@@ -312,11 +313,11 @@ export function rivalsPanel(d) {
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
     return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
-  return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
+  return panel(d.tier === 'pro' ? 'Rival clubs' : 'Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
 /** @param {Dynasty} d */
 export function listPanel(d) {
-  const rows = TM.listRows(d);
+  const rows = d.tier === 'pro' ? [] : TM.listRows(d);
   if (!rows.length) return '';
   const ind = d.part === 'indoor';
   const list = rows.slice(0, 10).map((r) => `<li><span class="wk">${r.on ? `~${r.rank}` : '—'}</span><span class="t">${esc(r.name)}<small>${esc(eventName(r.ev))}, standard ${fmtTime(r.std, 2)}</small></span><span class="rs num">${fmtTime(r.sb, 2)}</span></li>`).join('');
@@ -408,6 +409,7 @@ export function recruitTab(d) {
  * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
  */
 export function schoolPanel(d, news = false) {
+  if (d.tier === 'pro') return PCU.clubPanel(d, news);
   const s = D.schoolNow(d);
   const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
   /** @type {[string, string][]} */
@@ -428,6 +430,7 @@ export function schoolPanel(d, news = false) {
 const schoolPeek = (news) => { const m = /prestige ((?:rose|slipped) from \d+ to \d+|holds at \d+)/.exec(news[0]); return m ? `Prestige ${m[1]}` : ''; };
 /** @param {App} app @param {Dynasty} d @param {Ath[] | undefined} grads @param {(flash: Flash) => void} signed */
 export function recruiting(app, d, grads, signed) {
+  if (d.tier === 'pro') return PCU.market(app, d, signed);
   const isC = d.tier === 'college', pros = (d.prospects ?? []).filter(D.live), slots = D.slots(d);
   const offers = pros.filter((p) => p.offered).length;
   const g = /** @type {(Ath | { name: string, ovr: number })[]} */ (grads ?? d.grads ?? []), left = d.left ?? [];

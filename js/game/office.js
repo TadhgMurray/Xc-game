@@ -7,14 +7,15 @@ import * as SF from './staff.js';
 import * as BG from './budget.js';
 import * as DR from './director.js';
 import * as IN from './inbox.js';
+import * as PC from './proClub.js';
 
 /** @typedef {import('./manager.js').Dynasty} Team @typedef {import('./inbox.js').Line} Line @typedef {import('./inbox.js').Ctx} Ctx */
 
-/** A new season: the goals for it, and the letter that comes with them. @param {Team} d @param {Ctx} ctx @param {DR.Aim[]} [aims] a club's own */
-export function yearStart(d, ctx, aims) {
+/** A new season: the goals for it, and the letter that comes with them. @param {Team} d @param {Ctx} ctx */
+export function yearStart(d, ctx) {
   if (d.within) return;
   if (d.year && d.year.s !== d.season) d.year = undefined;
-  DR.newYear(d, ctx, aims);
+  DR.newYear(d, ctx, d.tier === 'pro' ? PC.yearAims(d) : undefined);
   IN.boxOf(d).list = [];
   IN.yearLetter(d);
 }
@@ -36,7 +37,7 @@ export function week(d, rep) { DR.bossWeek(d, rep); return [...SF.trainerWeek(d)
 /** A new week: the inbox. @param {Team} d @param {{ summer: boolean, busy: boolean, meet: string | null }} o @returns {Line[]} */
 export function newWeek(d, o) {
   const w = d.sched.at(d.wi)?.week ?? 0;
-  return IN.mailWeek(d, { ...o, on: d.phase === 'season' && d.roster.length > 6, mid: !d.within && !o.summer && ((d.part ?? 'xc') !== 'xc' || w >= 7) });
+  return IN.mailWeek(d, { ...o, on: d.phase === 'season' && d.roster.length > (d.tier === 'pro' ? 2 : 6), mid: !d.within && !o.summer && ((d.part ?? 'xc') !== 'xc' || w >= 7) });
 }
 /** A freshman class: how many more turn out, and how much faster they are, for who coaches the middle school. @param {Team} d */
 export const turnout = (d) => ({ n: d.tier === 'hs' ? Math.round(SF.worth(d, 'crowd')) : 0, up: d.tier === 'hs' ? SF.worth(d, 'gym') : 0 });

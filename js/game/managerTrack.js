@@ -21,6 +21,8 @@ import { RelayRace } from '../sim/relay.js';
 import { eventFit, hurdling } from '../sim/trackEvents.js';
 import { evMeters } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
+import * as PC from './proClub.js';
+import { clubById } from './clubs.js';
 import * as HL from './hsLeague.js';
 import { scoringFor } from './fields.js';
 import { programById, COLLEGE_ROWS, yearsAt } from './programs.js';
@@ -192,6 +194,7 @@ function partSchedule(d, part) {
     const penn = d.tier === 'college' && e.meet.key === 'tpenn';
     if (penn) Object.assign(e.meet, { relays: ['dmr', '4x800'], relayLvl: 3 });
   }
+  if (d.tier === 'pro' && part === 'outdoor') PC.trackYear(d, s);
   return s;
 }
 /** @param {Dynasty} d @returns {string} */
@@ -274,7 +277,9 @@ function candidates(d, meet) {
     if (resting(d, a)) { why[a.id] = 'rest'; continue; }
     const en = T.trackEntry(runnerView(d, a), meet, { injured: a.injury > 0 });
     if (!en.runs) { why[a.id] = en.why; continue; }
-    for (const ev of en.events.map(Number)) if (scratched(d, a.id, ev)) why[a.id] = 'scratched'; else cand.set(ev, [...cand.get(ev) ?? [], a]);
+    const evs = d.tier === 'pro' ? PC.asked(d, runnerView(d, a), meet, en.events.map(Number), en.from) : en.events.map(Number);
+    if (!evs.length) { why[a.id] = 'notinvited'; continue; }
+    for (const ev of evs) if (scratched(d, a.id, ev)) why[a.id] = 'scratched'; else cand.set(ev, [...cand.get(ev) ?? [], a]);
   }
   return { cand, why };
 }
@@ -747,7 +752,7 @@ function pickRivals(d, mine) {
   if (me) {
     take(all.filter((x) => progOf(x.id)?.conf === me.conf), 'conf');
     take(all.filter((x) => progOf(x.id)?.region === me.region), 'region');
-  } else {
+  } else if (d.tier === 'pro') { take(all, 'club'); take(all, 'club'); } else {
     const c = HL.circles(d.team.id, d.region);
     take(all.filter((x) => c.conf.includes(x.id)), 'league');
     take(all.filter((x) => c.state.includes(x.id)), 'region');
@@ -755,7 +760,7 @@ function pickRivals(d, mine) {
   take([...all].sort((a, b) => b.s - a.s).slice(0, 15), 'national');
   return out;
 }
-const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival', national: 'National rival' };
+const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival', national: 'National rival', club: 'Rival club' };
 /** What a rival is: a college's second is from its region, not its state. @param {Dynasty} d @param {string} [k] @returns {string | undefined} */
 export const rivalKind = (d, k = '') => (k === 'region' && d.tier === 'college' ? 'Regional rival' : /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[k]);
 /** @param {Dynasty} d @param {string} id @param {boolean} won @param {string} meet @param {Line[]} lines */
@@ -773,6 +778,7 @@ function h2hAdd(d, id, won, meet, lines) {
 export function rivalName(_d, id) {
   const hs = id.startsWith('h') ? HL.schoolById(id)?.name : undefined;
   if (hs) return hs;
+  if (id.startsWith('p')) return clubById(id)?.name ?? id;
   return progOf(id)?.name ?? id;
 }
 
@@ -799,7 +805,7 @@ export function redshirt(d, id, on = true) {
   return true;
 }
 /** @param {Dynasty} d @param {Member} a @param {(yr: number) => string} yrLabel */
-export const yrText = (d, a, yrLabel) => (a.rsYrs ? 'R-' : '') + yrLabel(a.yr) + (isRedshirt(d, a) ? ', RS' : '');
+export const yrText = (d, a, yrLabel) => (d.tier === 'pro' ? `Age ${a.age}` : (a.rsYrs ? 'R-' : '') + yrLabel(a.yr) + (isRedshirt(d, a) ? ', RS' : ''));
 
 // --- transfers (college) ---------------------------------------------------------------------
 /**

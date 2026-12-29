@@ -5,6 +5,7 @@ import { esc, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { PERS } from '../game/coaching.js';
 import { rideOf, turnedOut, answers } from '../game/busHome.js';
+import { clubSay } from '../data/clubWords.js';
 import { plural } from './pageKit.js';
 
 /** @typedef {import('../game/manager.js').Dynasty} Dynasty */
@@ -18,8 +19,9 @@ export function busCard(d) {
   const { ride: r, a } = x, pers = PERS[/** @type {keyof typeof PERS} */ (a.pers)]?.label.toLowerCase();
   let team = '';
   if (r.team) team = ` ${ordinal(r.team)}${r.off != null ? `, ${r.off ? `${plural(r.off, 'point')} from` : 'tied with'} ${ordinal(r.team - 1)}` : ''}.`;
-  const nth = NTH.at(r.nth - 1), who = [YEAR.at(a.yr - 1), pers, nth && `your ${nth} ${a.sex === 'F' ? 'woman' : 'man'}`].filter(Boolean).join(', ');
+  const nth = NTH.at(r.nth - 1), who = [d.tier === 'pro' ? `Age ${a.age}` : YEAR.at(a.yr - 1), pers, nth && `your ${nth} ${a.sex === 'F' ? 'woman' : 'man'}`].filter(Boolean).join(', ');
   const ran = `${ordinal(r.place)}${r.first != null && r.first !== r.place ? `, from ${ordinal(r.first)} at the first split` : ''}.`;
   const opts = answers(a, r).map((o) => `<button class="plan" data-bus="${o.k}"><b>"${esc(o.say)}"</b><span>${esc(o.sub)}</span></button>`).join('');
-  return `${then}<div class="decide bus" id="bus"><span class="label">The bus home from the ${esc(r.meet)}.${team}</span><p><b>${esc(fullName(a))}</b> sits down next to you. <span class="muted">${esc(who)}. ${ran}</span></p><p class="bus-q">"${esc(r.q)}"</p><div class="dopts three summers">${opts}</div></div>`;
+  const said = d.tier === 'pro' ? clubSay : String;
+  return said(`${then}<div class="decide bus" id="bus"><span class="label">The bus home from the ${esc(r.meet)}.${team}</span><p><b>${esc(fullName(a))}</b> sits down next to you. <span class="muted">${esc(who)}. ${ran}</span></p><p class="bus-q">"${esc(r.q)}"</p><div class="dopts three summers">${opts}</div></div>`);
 }

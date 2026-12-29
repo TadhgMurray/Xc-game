@@ -281,3 +281,7 @@ table.h2h td small { font-size: 13px; }
 .dopts .plan:disabled { opacity: .5; }
 .prog .mood { display: grid; gap: 6px; margin: 0 0 6px; } .prog .mood .bar { display: block; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .prog .mood .bar i { display: block; height: 100%; background: #2a6b2c; }
 .prog .sched li.hiring { background: var(--hi); }
+/* a pro club's contracts (js/ui/proClub.js) */
+.market { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; } .market .panel { min-width: 0; }
+.deals { list-style: none; margin: 0; padding: 0; } .deals .deal { display: grid; gap: 6px; padding: 10px 6px; border-bottom: 1px dashed #cbbf9e; } .deals .deal.on { background: var(--hi); } .deals .t > b { font-size: 18px; } .deals small { display: block; font-size: 14px; color: var(--mute); }
+.deals .bid { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } .deals .bid > b { min-width: 4.2em; text-align: center; font-size: 18px; } .deals .bid .bar { display: block; width: 64px; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .deals .bid .bar i { display: block; height: 100%; background: #2a6b2c; } .deals .bid small { flex: 1; }

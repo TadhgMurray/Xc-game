@@ -19,7 +19,7 @@ import { partOf, runnerView, title } from './managerTrack.js';
 // region or national title the same at that level. Kept in d.honours, once a part.
 /** The title won → the coach of the year award: [high school, college]. @type {Record<string, [string, string]>} */
 const COACH_AWARD = { conf: ['League', 'Conference'], state: ['State', 'State'], regional: ['Regional', 'Region'],
-  nationals: ['National', 'National'] };
+  nationals: ['National', 'National'], clubs: ['Club', 'Club'] };
 /** @param {Dynasty} d @returns {{ list: Honor[], perf: Honor | null }} */
 export function partHonors(d, part = partOf(d), s = d.season) {
   /** @type {Honor[]} */

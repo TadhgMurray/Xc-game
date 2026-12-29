@@ -126,7 +126,7 @@ const MANAGER = [
     const other = inWeek('.grp-tabs button:not(.on)').at(0);
     return {
       title: 'Two training groups',
-      html: `Varsity and JV each get a week. <b>Tap ${esc(other ? other.textContent.split('·')[0].trim() : 'the other group')}.</b>`,
+      html: `Each group gets a week of its own. <b>Tap ${esc(other ? other.textContent.split('·')[0].trim() : 'the other group')}.</b>`,
       at: [one('.grp-tabs')], action: '[data-grp]', hint: 'Tap a group to go on',
     };
   } },

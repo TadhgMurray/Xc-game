@@ -13,6 +13,7 @@ import * as BG from '../game/budget.js';
 import { funds, hasBudget, money } from '../game/upgrades.js';
 import { rideOf } from '../game/busHome.js';
 import { busCard } from './busHome.js';
+import { clubSay } from '../data/clubWords.js';
 import { sceneCard } from './program.js';
 import { ask, panel } from './pageKit.js';
 
@@ -24,7 +25,7 @@ export function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
   if (!c) return '';
   const opt = (/** @type {string} */ k, /** @type {string} */ b, /** @type {string} */ sub) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
-  return `<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', ...c.yes)}${opt('no', ...c.no)}${c.more.map((x) => opt(...x)).join('')}</div></div>`;
+  return (d.tier === 'pro' ? clubSay : String)(`<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', ...c.yes)}${opt('no', ...c.no)}${c.more.map((x) => opt(...x)).join('')}</div></div>`);
 }
 /** @param {ReturnType<typeof IN.mailOf>[number]} m */
 const mailBody = (m) => `<div class="decide"><span class="label">${esc(m.label)}</span><p>${esc(m.text)}</p><div class="dopts">${m.opts.map((o) => `<button class="plan" data-mail="${esc(m.id)}" data-i="${o.i}" ${o.off ? 'disabled' : ''}><b>${esc(o.say)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;

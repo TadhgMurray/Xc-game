@@ -5,13 +5,17 @@ import { esc } from '../util.js';
 import { fullName, ovr } from '../sim/athlete.js';
 import * as D from '../game/manager.js';
 import * as CH from '../game/chemistry.js';
+import { sponsorSum } from '../game/proClub.js';
+import * as TM from '../game/managerTrack.js';
 import * as UP from '../game/upgrades.js';
-import { GROUPS, UPGRADES } from '../data/upgrades.js';
+import { GROUPS } from '../data/upgrades.js';
+import { CLUB_GROUPS } from '../data/clubUps.js';
+import { contractsPanel, onContract } from './proClub.js';
 import { panel } from './pageKit.js';
 import { officePanels, onOffice } from './office.js';
 
 /** @typedef {import('./pageKit.js').App} App @typedef {import('../game/manager.js').Dynasty} Dynasty @typedef {import('../game/manager.js').Member} Member */
-/** @typedef {import('../data/upgrades.js').UpKey} UpKey */
+/** @typedef {import('../game/upgrades.js').UpKey} UpKey */
 
 const { money } = UP;
 /** a bar of so many of so many @param {number} n @param {number} of @param {number} [from] the first ones, which it came with */
@@ -35,7 +39,7 @@ export function teamTab(d) {
   const two = (/** @type {{ a: Member, b: Member }} */ x) => `<li><span class="t"><b>${esc(fullName(x.a))} and ${esc(fullName(x.b))}</b></span></li>`;
   const best = [...d.roster].sort((a, b) => CH.leadOf(b) - CH.leadOf(a) || ovr(b.a) - ovr(a.a)).slice(0, 6);
   const list = cap && !best.includes(cap) ? [cap, ...best.slice(0, 5)] : best;
-  const caps = list.map((a) => row(esc(fullName(a)), `${D.yrLabel(a.yr)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : `<button class="btn small" data-cap="${a.id}">Pick</button>`)).join('');
+  const caps = list.map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : `<button class="btn small" data-cap="${a.id}">Pick</button>`)).join('');
   const proms = c.proms.flatMap((p) => { const a = D.byId(d, p.id); return a ? [row(esc(fullName(a)), esc(CH.promiseText(p)), '')] : []; }).join('');
   const none = (/** @type {string} */ t) => `<p class="muted" style="margin:0">${t}</p>`;
   return `<div class="hub prog"><div class="cols">
@@ -50,10 +54,10 @@ export function teamTab(d) {
 /** What it can spend, and on what. @param {Dynasty} d */
 export function programBody(d) {
   const f = UP.funds(d), s = D.schoolNow(d);
-  const from = f.in ? `<p class="muted" style="margin:6px 0 0">Last year: ${f.in.why.map(([t, n]) => `${esc(t)} ${money(n)}`).join(', ')}.</p>` : '<p class="muted" style="margin:6px 0 0">More comes at the end of each year. Win and it\'s a lot more.</p>';
+  const from = f.in ? `<p class="muted" style="margin:6px 0 0">Last year: ${f.in.why.map(([t, n]) => `${esc(t)} ${money(n)}`).join(', ')}.</p>` : d.tier === 'pro' ? `<p class="muted" style="margin:6px 0 0">Your sponsor puts in ${money(sponsorSum(d))} at the end of the year, and the contracts come out of it.</p>` : '<p class="muted" style="margin:6px 0 0">More comes at the end of each year. Win and it\'s a lot more.</p>';
   if (!UP.hasFunds(d)) return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div></div>`;
-  const groups = Object.entries(GROUPS).map(([g, label]) => {
-    const rows = /** @type {[UpKey, typeof UPGRADES[UpKey]][]} */ (Object.entries(UPGRADES)).filter(([, u]) => u.g === g).map(([k, u]) => {
+  const groups = Object.entries(d.tier === 'pro' ? CLUB_GROUPS : GROUPS).map(([g, label]) => {
+    const rows = /** @type {[UpKey, { g: string, label: string, sub: string, is: string[] }][]} */ (Object.entries(UP.upsOf(d))).filter(([, u]) => u.g === g).map(([k, u]) => {
       const x = UP.nextLevel(d, k), n = UP.levelOf(d, k);
       const next = x ? `Next: ${esc(x.is)}` : esc(u.is[n - 1]);
       return `<li class="up"><span class="t"><b>${esc(u.label)}</b><small>${esc(u.sub)}</small>${pips(n, UP.TOP, UP.startLevel(d, k))}<small>${next}</small></span>${x ? `<button class="btn small" data-up="${k}" ${f.cash < x.cost ? 'disabled' : ''}>${money(x.cost)}</button>` : '<span class="tag green">Best</span>'}</li>`;
@@ -61,7 +65,7 @@ export function programBody(d) {
     const now = g === 'academics' ? ` <small>${s.acad}</small>` : g === 'campus' ? ` <small>${s.life}</small>` : '';
     return panel(`${label}${now}`, `<ul class="sched">${rows}</ul>`);
   }).join('');
-  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div><div class="cols">${groups}${nilPanel(d)}</div></div>`;
+  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div><div class="cols">${d.tier === 'pro' ? contractsPanel(d) : ''}${groups}${nilPanel(d)}</div></div>`;
 }
 /** @param {Dynasty} d */
 function nilPanel(d) {
@@ -74,7 +78,7 @@ function nilPanel(d) {
 }
 /** A click on either page. @param {App} app @param {Dynasty} d @param {HTMLElement} b @param {() => void} [again] draw the page once more @returns {boolean} whether it was one */
 export function onProgram(app, d, b, again = () => {}) {
-  if (onOffice(app, d, b, again)) return true;
+  if (onOffice(app, d, b, again) || onContract(app, d, b)) return true;
   const { cap, up, nil, nilp } = b.dataset;
   if (cap) { const t = CH.nameCaptain(d, cap); if (t) D.note(d, t, ''); return true; }
   if (up) { const t = UP.buy(d, up); if (t) { D.note(d, `${t}. Paid for.`, 'good'); app.toast(t); } return true; }

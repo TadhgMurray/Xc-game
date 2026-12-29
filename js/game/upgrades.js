@@ -6,11 +6,13 @@
 
 import { clamp } from '../util.js';
 import { UPGRADES } from '../data/upgrades.js';
+import { CLUB_UPS } from '../data/clubUps.js';
+import * as PC from './proClub.js'; // a pro club's own levels and money
 import { programById } from './programs.js';
 import * as SF from './staff.js'; // who works for the coach, paid from the same money
 import { yearMods } from './budget.js'; // the year's camp and trips
 
-/** @typedef {import('../data/upgrades.js').UpKey} UpKey */
+/** @typedef {import('../data/upgrades.js').UpKey | import('../data/clubUps.js').ClubUp} UpKey */
 /** @typedef {import('./manager.js').Dynasty} Team @typedef {import('./manager.js').Member} Member */
 /** @typedef {{ cash: number, up: Partial<Record<UpKey, number>>, nil: Partial<Record<string, number>>, in?: { s: number, sum: number, why: [string, number][] } }} Funds
  *   cash: in thousands of dollars; up: levels bought; nil: this year's, by runner; in: the last year's money, and where from */
@@ -24,9 +26,11 @@ const PER = { track: 0.012, recovery: 0.008, medical: 0.03, altitude: 0.03, lock
 const FIRST = 60, BANKED = 12;
 const NIL_STEP = 5, NIL_MOST = 40;
 
-const KEYS = /** @type {UpKey[]} */ (Object.keys(UPGRADES));
+const KEYS = /** @type {import('../data/upgrades.js').UpKey[]} */ (Object.keys(UPGRADES));
+/** What can be bought here. @param {Pick<Team, 'tier'>} d @returns {Partial<Record<string, { g: string, label: string, sub: string, is: string[] }>>} */
+export const upsOf = (d) => (d.tier === 'pro' ? CLUB_UPS : UPGRADES);
 /** @param {Team} d */
-export const hasFunds = (d) => d.tier === 'college' && !d.within;
+export const hasFunds = (d) => d.tier !== 'hs' && !d.within;
 /** Money of any size to spend: a high school has a little, for staff and a trip (budget.js). @param {Team} d */
 export const hasBudget = (d) => !d.within;
 /** @param {number} k thousands */
@@ -36,12 +40,14 @@ export function funds(d) {
   const f = d.funds;
   if (f && typeof f === 'object' && Number.isFinite(f.cash)) { f.up ??= {}; f.nil ??= {}; return f; }
   if (d.tier === 'hs') return (d.funds = { cash: SF.tidy(3 + clamp(d.prestige - 40, 0, 50) * 0.06), up: {}, nil: {} });
+  if (d.tier === 'pro') { PC.firstMoney(d); return /** @type {Funds} */ (d.funds); }
   const bank = Number(d.school?.bank) || 0;
   return (d.funds = { cash: Math.round(FIRST + bank * BANKED), up: {}, nil: {} });
 }
 /** Where a school starts on each, from what it already is. @param {Team} d @param {UpKey} k */
 export function startLevel(d, k) {
-  const p = programById(d.team.id), g = UPGRADES[k].g;
+  if (d.tier === 'pro') return PC.sizeOf(d.team.id) - 1;
+  const p = programById(d.team.id), g = UPGRADES[/** @type {import('../data/upgrades.js').UpKey} */ (k)].g;
   if (!p) return 1;
   if (g === 'facilities') return clamp(p.facilities - 1, 0, 3);
   if (g === 'recruiting') return clamp(Math.floor((p.prestige - 50) / 15), 0, 3);
@@ -52,7 +58,7 @@ export const bought = (d, k) => (hasFunds(d) ? d.funds?.up[k] ?? 0 : 0);
 /** @param {Team} d @param {UpKey} k */
 export const levelOf = (d, k) => Math.min(TOP, startLevel(d, k) + bought(d, k));
 /** The next level: what it is and costs, or null at the top. @param {Team} d @param {UpKey} k */
-export function nextLevel(d, k) { const n = levelOf(d, k); return n >= TOP ? null : { n: n + 1, cost: COST[n], is: UPGRADES[k].is[n] }; }
+export function nextLevel(d, k) { const n = levelOf(d, k); return n >= TOP ? null : { n: n + 1, cost: COST[n], is: upsOf(d)[k]?.is[n] ?? '' }; }
 /** how many of the facilities' levels make the whole place a step better (programs.js facilities: basic to elite) */
 const WHOLE = 5;
 /** @param {Team} d */
@@ -60,7 +66,7 @@ const built = (d) => KEYS.reduce((n, k) => n + (UPGRADES[k].g === 'facilities' ?
 
 /** Buy the next level. @param {Team} d @param {string} key @returns {string} what it is ('' if there's no money for it) */
 export function buy(d, key) {
-  if (!hasFunds(d) || !Object.hasOwn(UPGRADES, key)) return '';
+  if (!hasFunds(d) || !Object.hasOwn(upsOf(d), key)) return '';
   const k = /** @type {UpKey} */ (key), f = funds(d), x = nextLevel(d, k);
   if (!x || f.cash < x.cost) return '';
   const was = Math.floor(built(d) / WHOLE);
@@ -75,9 +81,9 @@ export function buy(d, key) {
 
 /** What the levels bought do to a week (coaching.js runnerWeek). @param {Team} d @param {boolean} summer */
 export function weekMods(d, summer) {
-  const S = SF.teamMods(d), Y = yearMods(d);
-  return { dev: 1 + PER.track * bought(d, 'track') + (summer ? PER.altitude * bought(d, 'altitude') : 0) + S.dev + Y.dev, rest: PER.recovery * bought(d, 'recovery') + S.rest,
-    risk: (1 - PER.medical * bought(d, 'medical')) * S.risk, mood: PER.dining * bought(d, 'dining') + S.mood + Y.mood };
+  const S = SF.teamMods(d), Y = yearMods(d), C = PC.clubMods(d);
+  return { dev: 1 + PER.track * bought(d, 'track') + (summer ? PER.altitude * bought(d, 'altitude') : 0) + S.dev + Y.dev + C.dev, rest: PER.recovery * bought(d, 'recovery') + S.rest + C.rest,
+    risk: (1 - PER.medical * bought(d, 'medical')) * S.risk * C.risk, mood: PER.dining * bought(d, 'dining') + S.mood + Y.mood + C.mood };
 }
 /** @param {Team} d how much likelier a recruit is to say yes */
 export const lockerPull = (d) => PER.locker * bought(d, 'locker') + SF.worth(d, 'home');

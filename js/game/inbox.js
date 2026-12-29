@@ -5,7 +5,9 @@
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { fullName, ovr } from '../sim/athlete.js';
-import { MAIL } from '../data/inboxWords.js';
+import { MAIL as WORDS } from '../data/inboxWords.js';
+import { CLUB_MAIL, CLUB_TOO } from '../data/clubWords.js';
+import * as PC from './proClub.js';
 import { chemOf } from './chemistry.js';
 import { funds, hasBudget, money } from './upgrades.js';
 import * as SF from './staff.js';
@@ -19,6 +21,8 @@ import * as DR from './director.js';
 /** @typedef {{ t: string, k?: string }} Line */
 /** @typedef {{ conf: number, open: number, rank: number, milesOf?: unknown }} Ctx what manager.js knows: the rank in the conference, places open next year, the rank in the country */
 
+/** @type {Record<string, Mail>} */
+const MAIL = { ...WORDS, ...CLUB_MAIL };
 const CHANCE = 0.5, SUMMER = 0.3, RECRUIT = 0.24, MOST = 4, USED = 46;
 
 /** @param {Team} d @returns {Box} */
@@ -56,7 +60,7 @@ function cast(d, rng, M) {
     case 'staff': { const R = SF.ROLES.filter((r) => (SF.staffOf(d)[r]?.lvl ?? 0) >= 2 || (SF.staffOf(d)[r]?.yrs ?? 0) >= 1); return R.length ? { role: rng.pick(R) } : null; }
     case 'assistant': case 'trainer': return SF.staffOf(d)[M.who] ? { role: M.who } : null;
     case 'recruiter': { const p = SF.staffOf(d).recruiter && by([...live].sort((x, y) => y.pot - x.pot).slice(0, 5)); return p ? { ...p, role: 'recruiter' } : null; }
-    default: return null;
+    default: return one(PC.about(d, M.who).filter(free));
   }
 }
 /** @param {Team} d @param {string} k @param {Partial<Msg>} who @param {RNG} rng @param {string | null} meet @returns {Msg} */
@@ -70,8 +74,8 @@ function add(d, k, who, rng, meet) {
 const waiting = (d, k) => boxOf(d).list.some((m) => m.k === k);
 /** The director's word at the start of a year. @param {Team} d */
 export function yearLetter(d) {
-  if (d.within || d.tier === 'pro' || waiting(d, 'year')) return;
-  add(d, 'year', {}, new RNG(hashStr(`${d.seed}:${d.season}:year`)), null);
+  if (d.within || waiting(d, 'year')) return;
+  add(d, d.tier === 'pro' ? 'syear' : 'year', {}, new RNG(hashStr(`${d.seed}:${d.season}:year`)), null);
 }
 
 /**
@@ -93,7 +97,7 @@ export function mailWeek(d, o) {
   }
   if (!o.on) return out;
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.part ?? 'xc'}:${d.wi}:mail`)), boss = DR.bossOf(d);
-  if (o.mid && boss && boss.s === d.season && !boss.asked) { boss.asked = true; if (!waiting(d, 'mid')) add(d, 'mid', {}, rng, o.meet); }
+  if (o.mid && boss && boss.s === d.season && !boss.asked) { boss.asked = true; const k = d.tier === 'pro' ? 'smid' : 'mid'; if (!waiting(d, k)) add(d, k, {}, rng, o.meet); }
   roll(d, rng, (M) => M.from !== 'recruit', (o.summer ? SUMMER : CHANCE) * (o.busy ? 0.4 : 1), o);
   if (d.tier === 'college' && !d.within) roll(d, rng, (M) => M.from === 'recruit', RECRUIT, o);
   return out;
@@ -101,7 +105,7 @@ export function mailWeek(d, o) {
 /** @param {Team} d @param {RNG} rng @param {(M: Mail) => boolean} kind @param {number} p @param {{ summer: boolean, meet: string | null }} o */
 function roll(d, rng, kind, p, o) {
   const b = boxOf(d), hit = rng.chance(p), picks = Object.keys(MAIL).filter((k) => { const M = MAIL[k]; return kind(M) && (M.w ?? 1) > 0 && !b.used.includes(k) && !waiting(d, k)
-    && (M.at ?? 'hs college').split(' ').includes(d.tier) && (!M.race || !!o.meet) && (!M.when || M.when === (o.summer ? 'summer' : (d.part ?? 'xc') === 'xc' ? 'season' : 'track'))
+    && (d.tier === 'pro' && !M.at ? CLUB_TOO.includes(k) : (M.at ?? 'hs college').split(' ').includes(d.tier)) && (!M.race || !!o.meet) && (!M.when || M.when === (o.summer ? 'summer' : (d.part ?? 'xc') === 'xc' ? 'season' : 'track'))
     && !(d.within && (M.from === 'boss' || M.from === 'staff' || M.opts.some((x) => x.cost || x.ok.cash))); });
   if (!hit || b.list.length >= MOST) return;
   // (the likelier ones first, by luck)
@@ -116,7 +120,7 @@ const whole = (d, m) => !!MAIL[m.k] && (!m.a || !!runner(d, m.a)) && (!m.b || !!
 /** The names put in. @param {Team} d @param {Msg} m @param {string} t @param {boolean} [full] */
 function fill(d, m, t, full = false) {
   const nm = (/** @type {Member | undefined} */ a) => (a ? (full ? fullName(a) : a.first) : 'someone');
-  return t.replace(/\{([abpmgs])\}/g, (_, k) => (k === 'm' ? `the ${(m.m ?? 'next race').replace(/^the /i, '')}` : k === 'g' ? d.goal.text : k === 's' ? SF.staffOf(d)[/** @type {SF.Role} */ (m.role)]?.name ?? 'They'
+  return t.replace(/\{([abpmgsc])\}/g, (_, k) => (k === 'm' ? `the ${(m.m ?? 'next race').replace(/^the /i, '')}` : k === 'g' ? d.goal.text : k === 'c' ? PC.wooerName(d, m.a) : k === 's' ? SF.staffOf(d)[/** @type {SF.Role} */ (m.role)]?.name ?? 'They'
     : nm(k === 'p' ? recruit(d, m.p) : runner(d, m[/** @type {'a' | 'b'} */ (k)]))));
 }
 const FROM = { runner: 'Runner', parent: 'Parent', recruit: 'Recruit', boss: 'Director', staff: 'Staff', other: '' };
@@ -194,7 +198,7 @@ function did(d, m, what, ctx) {
     case 'ease': return DR.ease(d) ? ` The goal is now: ${d.goal.text}` : ' There was no easier goal to give.';
     case 'on': { const fine = DR.onTrack(d, ctx?.rank ?? 0); if (b) b.said = fine ? 'on' : 'bluff'; if (!fine) DR.trust(d, -2); return fine ? '' : ' You both know the results, though.'; }
     case 'behind': if (b) { if (!DR.onTrack(d, ctx?.rank ?? 0)) DR.trust(d, 3); b.said = 'behind'; } return '';
-    default: return '';
+    default: return PC.did(d, runner(d, m.a), what);
   }
 }
 /** A new job: nothing carries over. @param {Team} d */

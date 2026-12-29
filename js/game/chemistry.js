@@ -6,6 +6,7 @@
 import { RNG, clamp, hashStr } from '../util.js';
 import { fullName, ovr } from '../sim/athlete.js';
 import { SCENES, LEADS, MOODS } from '../data/teamWords.js';
+import { NOT_CLUB } from '../data/clubWords.js';
 import { houseLift } from './upgrades.js';
 
 /** @typedef {import('./manager.js').Dynasty} Team @typedef {import('./manager.js').Member} Member */
@@ -165,7 +166,7 @@ export function rollScene(d, { on, meet, milesOf }) {
   const hs = d.tier === 'hs', late = c.used.slice(-50), cap = captain(d);
   for (const k of rng.shuffle(Object.keys(SCENES))) {
     const S = SCENES[k];
-    if (late.includes(k) || (S.col && hs) || (S.hs && !hs) || (S.race && !meet)) continue;
+    if (late.includes(k) || (S.col && hs) || (S.hs && !hs) || (S.race && !meet) || (d.tier === 'pro' && NOT_CLUB.includes(k))) continue;
     const x = cast(d, rng, S.who, milesOf);
     if (!x) continue;
     const at = S.open.map((_, i) => i).filter((i) => !c.used.includes(`${k}${i}`) && (meet || !S.open[i].includes('{m}'))), open = at.length ? rng.pick(at) : 0;

@@ -7,6 +7,7 @@ import { RNG, clamp, hashStr } from '../util.js';
 import { teamChem } from './chemistry.js';
 import { money } from './upgrades.js';
 import { tidy } from './staff.js';
+import * as PC from './proClub.js';
 
 /** @typedef {import('./manager.js').Dynasty} Team */
 /** @typedef {'conf' | 'front' | 'well' | 'save' | 'sign' | 'keep' | 'close' | 'podium' | 'team' | 'track'} AimKey */
@@ -28,6 +29,7 @@ export const word = (n) => TH[n] ?? String(n);
 
 /** What could be asked of this program, the likeliest first. @param {Team} d @param {RNG} rng @param {{ conf: number, open: number }} o conf: where it's ranked in its conference @returns {Aim[]} */
 function could(d, rng, o) {
+  if (d.tier === 'pro') return PC.aims(d, rng).rest;
   /** @type {Aim[]} */
   const out = [], meets = d.sched.flatMap((e) => (e.type === 'meet' ? [e.meet] : [])), conf = meets.find((m) => m.key === 'conf'), hs = d.tier === 'hs';
   if (conf && d.goal.key !== 'conf') { const n = o.conf <= 1 ? 1 : clamp(o.conf, 2, 8); out.push({ k: 'conf', n, key: 'conf', text: n === 1 ? 'Win the conference meet.' : `Top ${word(n)} at the conference meet.` }); }
@@ -99,6 +101,7 @@ export function onTrack(d, rank) {
 }
 /** An easier season's goal, in the same words. @param {Team} d @returns {boolean} */
 export function ease(d) {
+  if (d.tier === 'pro') return PC.easeAim(d);
   const g = d.goal, to = /** @type {Record<number, number>} */ ({ 1: 3, 3: 5, 4: 6, 5: 8, 8: 10, 10: 15 })[g.place];
   if (!to) return false;
   const text = g.text.replace(/^Win the /, `Top ${word(to)} at the `).replace(/^(Finish t|T)op \w+/, `$1op ${word(to)}`);
@@ -121,6 +124,7 @@ export function settle(d, met, f) {
   const stake = b.stake ?? 1, honest = b.said === 'behind' ? 0.6 : b.said === 'bluff' ? 1.4 : 1;
   let sum = 0, up = (met ? 10 : -10 * honest) - (b.trust - FIRST) * 0.15; // (what was years ago counts for less)
   for (const a of b.aims) { a.met = metNow(d, a); if (a.met) { sum += PAID[d.tier]; up += 5; } else if (a.met === false) up -= 6 * honest; }
+  if (d.tier === 'pro') up += b.aims[0]?.met ? -5 : 6 * honest; // (a club's first goal is the main one, counted above)
   const good = b.aims.filter((a) => a.met).length, of = b.aims.filter((a) => a.met !== null).length;
   sum = tidy(sum * stake); f.cash = tidy(f.cash + sum);
   trust(d, up * stake);

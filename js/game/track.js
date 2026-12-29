@@ -428,6 +428,8 @@ function lately(c, evs) {
   for (const h of c.history) if (h.track && !h.relay && h.time && h.s >= c.season - 1 && evs.includes(Number(h.event))) best = Math.min(best, h.time);
   return best;
 }
+/** Has a runner the time a meet asks for, their first event too? `ease`: that much slower will do. @param {TCareer} c @param {TrackMeet} meet @param {number} x @param {number[]} from @param {number} [ease] */
+export const hasTime = (c, meet, x, from, ease = 1) => [x, ...from].some((ev) => { const std = entryTime(c, meet, ev); return !!std && lately(c, [ev]) <= std * ease; });
 /** Will a meet take you in an event? Your first one always; another if you have the time. @param {TCareer} c @param {TrackMeet} meet @param {number} x as the meet holds it @param {number[]} from which of yours it stands for */
 function takes(c, meet, x, from) {
   if (meet.double || meet.needs) return true;

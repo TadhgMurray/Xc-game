@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { farMeet } from './schedule.js';
 import { hsRegion } from './regions.js';
 import * as SF from './staff.js';
+import * as PC from './proClub.js';
 
 /** @typedef {import('./manager.js').Dynasty} Team */
 /** @typedef {'away' | 'camp' | 'physio'} Pick */
@@ -14,7 +15,7 @@ import * as SF from './staff.js';
 /** @type {Record<Pick, Record<import('./manager.js').DTier, { cost: number, label: string, sub: string }>>} */
 const CHOICES = {
   away: { hs: { cost: 2.5, label: 'Fly to a big invitational', sub: 'A stronger race in week 5. Everyone wants to go' }, college: { cost: 18, label: 'Fly to a big invitational', sub: 'A strong race in week 5. Recruits notice' },
-    pro: { cost: 45, label: 'Travel to Europe in June', sub: 'Faster races on the track' } },
+    pro: { cost: 45, label: 'Travel to Europe in June', sub: 'Two fast races on the track that take everyone' } },
   camp: { hs: { cost: 2, label: 'Two weeks in the mountains', sub: 'Training does more for two weeks' }, college: { cost: 30, label: 'Altitude camp', sub: 'Three weeks in Flagstaff. Training does more' },
     pro: { cost: 50, label: 'Altitude camp in St. Moritz', sub: 'Four weeks. Training does more' } },
   physio: { hs: { cost: 1.5, label: 'A better trainer', sub: 'A physical therapist twice a week, all year' }, college: { cost: 24, label: 'A better trainer', sub: 'A specialist all year. Fewer and shorter injuries' },
@@ -48,7 +49,7 @@ export function choices(d, cash) {
   const y = yearOf(d);
   return PICKS.map((k) => {
     const c = CHOICES[k][d.tier], on = y.picks.includes(k);
-    const no = on ? 'Booked' : y.picks.length >= MOST ? 'No time for a third' : d.phase !== 'season' ? 'Once the season starts' : k === 'away' && d.tier !== 'pro' && awayWeek(d) < 0 ? 'Too late this year' : cash < c.cost ? 'Not enough money' : '';
+    const no = on ? 'Booked' : y.picks.length >= MOST ? 'No time for a third' : d.phase !== 'season' ? 'Once the season starts' : k === 'away' && (d.tier === 'pro' ? !PC.europeAhead(d) : awayWeek(d) < 0) ? 'Too late this year' : cash < c.cost ? 'Not enough money' : '';
     return { k, ...c, on, no };
   });
 }
@@ -64,6 +65,7 @@ export function book(d, key, f) {
     d.sched[at] = { week: d.sched[at].week, type: 'meet', meet: /** @type {import('./manager.js').DMeet} */ (/** @type {unknown} */ ({ ...m, key: 'away', nTeams: 20 })) };
     return `You booked the ${m.name}, week ${d.sched[at].week}.`;
   }
+  if (c.k === 'away' && d.part === 'outdoor') PC.trackYear(d, d.sched);
   return c.k === 'physio' ? 'A specialist starts on Monday.' : 'The flights to Europe are booked.';
 }
 /** A week goes by. @param {Team} d @returns {{ t: string, k?: string }[]} */

@@ -12,7 +12,7 @@ Harrier is a cross country running game. You race real courses, and there's a ca
 - Quick race on any course
 - A career that starts freshman year of high school, with the real State meets
 - College after that, and a pro club if you get good enough
-- Coaching a high school or college team
+- Coaching a high school or college team, or a pro club
 - Racing friends on one screen or online
 - Guillotine races, where the last runners are cut at each checkpoint
 - 16 real tracks, 5 of them indoors
