@@ -21,12 +21,15 @@
 .mt-races li .t small small { display: inline; } /* a relay's leg, after its runner's name */
 .mt-races li .rs { text-align: right; line-height: 1.5; }
 .mt-races li .rs .btn { min-height: 34px; padding: 2px 12px; }
+.mt-races li:has(.wk) { grid-template-columns: 7.5em minmax(0, 1fr) auto; }
+.mt-races li.up { background: var(--hi2); padding-block: 12px; } .mt-races li.up .btn { min-height: 44px; }
+.tk { margin: 0; } .tk-who { margin: 4px 0 8px; }
 .mt-races .pr { color: var(--flag); }
 .mt-hon { margin: 0; padding-left: 1.2em; }
 .mt-hon li { margin: 0 0 4px; font-size: 15px; line-height: 1.35; }
 @media (max-width: 560px) {
   .mt-legs { grid-template-columns: minmax(0, 1fr); }
-  .mt-races li { grid-template-columns: minmax(0, 1fr); }
+  .mt-races li, .mt-races li:has(.wk) { grid-template-columns: minmax(0, 1fr); }
   .mt-races li .rs { text-align: left; white-space: normal; max-width: none; }
 }
 @media (max-width: 480px) { .mt-card { grid-template-columns: minmax(0, 1fr) !important; } .mt-card > div:first-child { height: 150px !important; } }

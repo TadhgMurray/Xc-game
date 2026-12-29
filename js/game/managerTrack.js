@@ -61,7 +61,7 @@ export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js
  * @typedef {{ s: number, wi: number, part: Part | undefined, key: string, races: Slot[],
  *   why: Partial<Record<string, string>>, form: Partial<Record<string, number>>,
  *   done: Partial<Record<string, SlotDone>>, pts: Partial<Record<string, number>>,
- *   names: Partial<Record<string, string>>, log?: Line[] }} MeetDay `log`: the meet screen's lines so far
+ *   names: Partial<Record<string, string>>, log?: Line[], talk?: import('./trackTalk.js').Talk | null, said?: string[], spoke?: string[] }} MeetDay `log`: the meet screen's lines so far; talk, said, spoke: trackTalk.js
  * @typedef {import('../sim/race.js').Race} MRace a manager's race (relays are a RelayRace)
  */
 

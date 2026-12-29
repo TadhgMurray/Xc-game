@@ -12,6 +12,7 @@ import * as D from '../game/manager.js';
 import * as TM from '../game/managerTrack.js';
 import * as T from '../game/track.js';
 import { restText } from '../game/meetClock.js';
+import * as TK from '../game/trackTalk.js';
 import { slower } from './careerTrack.js';
 import * as CR from '../game/careerRelay.js';
 import * as CO from '../game/coaching.js';
@@ -123,8 +124,8 @@ export function onEntryChange(d, t) {
 }
 
 // ---------------------------------------------------------------- meet day
-/** @param {Dynasty} d @param {MeetNow} tm */
-const raceCard = (d, tm) => (/** @type {Race} */ r) => {
+/** A race of the meet, the next one (up) with its buttons. @param {Dynasty} d @param {MeetNow} tm @param {(at: number) => string} clock @param {Race | undefined} up */
+const raceCard = (d, tm, clock, up) => (/** @type {{ r: Race, at: number }} */ { r, at }) => {
   const dn = tm.done[r.k];
   const names = r.relay
     ? r.ids.map((id, i) => `${esc(shortName(who(d, id)))} <small class="muted">${TM.relayLegs(r.relay)[i]}</small>`).join(', ')
@@ -132,9 +133,17 @@ const raceCard = (d, tm) => (/** @type {Race} */ r) => {
   let res = '';
   if (dn && r.relay) res = dn.place ? `${ordinal(dn.place)} of ${dn.of} in ${fmtTime(dn.time ?? 0, 2)}` : 'Did not finish';
   else if (dn) res = (dn.rows ?? []).map((x) => `${esc(shortName(who(d, x.id)))} ${ordinal(x.place)}, ${fmtTime(x.time, 2)}${x.pr ? ' <b class="pr">PR</b>' : ''}`).join('<br>') || 'Nobody finished';
-  const btns = `<button class="btn small go" data-watch="${esc(r.k)}">Watch</button> <button class="btn small" data-sim="${esc(r.k)}">Simulate</button>`;
-  return `<li class="${dn ? 'done' : ''}"><span class="t"><b>${esc(raceLabel(r))}</b><small>${names}</small></span><span class="rs">${dn ? res : btns}</span></li>`;
+  const btns = r === up ? `<button class="btn go" data-watch="${esc(r.k)}">Watch</button> <button class="btn" data-sim="${esc(r.k)}">Simulate</button>` : '';
+  return `<li class="${dn ? 'done' : r === up ? 'up' : ''}"><span class="wk">${esc(clock(at))}</span><span class="t"><b>${esc(raceLabel(r))}</b><small>${names}</small></span><span class="rs">${dn ? res : btns}</span></li>`;
 };
+/** A word with one of those who ran the last race. @param {Dynasty} d */
+export function talkCard(d) {
+  const x = TK.talkNow(d);
+  if (!x) return '';
+  const { a, one: o } = x, pers = CO.PERS[/** @type {keyof typeof CO.PERS} */ (a.pers)]?.label.toLowerCase();
+  const others = x.list.length > 1 ? `<div class="chips small tk-who">${x.list.map((y) => `<button class="chip ${y.i === x.i ? 'on' : ''}" data-tkwho="${y.i}" aria-pressed="${y.i === x.i}">${esc(shortName(y.a))}</button>`).join('')}</div>` : '';
+  return `<div class="decide tk" id="talk"><span class="label">A word with</span>${others}<p><b>${esc(fullName(a))}</b> <span class="muted">${esc([pers, `${ordinal(o.place)} in ${fmtTime(o.time, 2)}`, x.rest && `runs again in ${x.rest}`].filter(Boolean).join(', '))}</span></p><p class="bus-q">"${esc(o.q)}"</p><div class="dopts three">${x.says.map((s) => `<button class="plan" data-tk="${s.k}"><b>${esc(s.say)}</b><span>${esc(s.sub)}</span></button>`).join('')}</div></div>`;
+}
 /** @param {Dynasty} d @param {Meet} meet @param {MeetNow} tm @returns {import('./facts.js').Fact | null} */
 function pointsFact(d, meet, tm) {
   if (!meet.champ || !Object.keys(tm.pts).length) return null;
@@ -159,26 +168,30 @@ export async function simMeet(app, d, meet) {
 export function meetDay(app, d, { lines0 = [], done }) {
   const e = D.current(d), meet = D.meetOf(e);
   if (!meet) throw new Error('meet day on a training week');
-  const tm = TM.meetNow(d) ?? TM.beginMeet(d, meet), log = (tm.log ??= []), left = tm.races.filter((r) => !tm.done[r.k]);
+  const tm = TM.meetNow(d) ?? TM.beginMeet(d, meet), log = (tm.log ??= []), L = TK.inOrder(d, meet, tm), left = L.filter((x) => !tm.done[x.r.k]);
+  const clock = T.clockOf(d, meet, tm.races.map((r) => r.relay ?? r.ev ?? 0));
   const btn = left.length ? '<button class="btn" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`;
   bandPage(app, {
     crumbs: `<span class="tag">Meet day</span><span>${esc(partWord(d))}, week ${e.week}</span>`, title: esc(meet.name),
     head: factsRow([['Venue', T.venueName(meet)], ['Races', `${tm.races.length - left.length} of ${tm.races.length} run`], pointsFact(d, meet, tm)]),
     style: 'display:grid;gap:18px;max-width:900px', screen: 'mgr-meet',
-    body: `${tm.races.length ? `<ul class="sched mt-races">${tm.races.map(raceCard(d, tm)).join('')}</ul>` : '<p>Nobody is racing.</p>'}${log.length ? panel('So far', logHtml(log)) : ''}<div class="btn-row">${btn}</div>`,
+    body: `${talkCard(d)}${tm.races.length ? `<ul class="sched mt-races">${L.map(raceCard(d, tm, clock, left[0]?.r)).join('')}</ul>` : '<p>Nobody is racing.</p>'}${log.length ? panel('So far', logHtml(log)) : ''}<div class="btn-row">${btn}</div>`,
   });
   const again = () => meetDay(app, d, { lines0, done });
   /** @type {WeakSet<object>} */
   const saved = new WeakSet();
   const rec = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => {
     if (saved.has(race)) return;
-    saved.add(race); log.push(...TM.recordRace(d, meet, race)); D.saveDynasty(d);
+    saved.add(race); log.push(...TM.recordRace(d, meet, race)); TK.afterRace(d, meet, race); D.saveDynasty(d);
   };
   const after = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => { rec(race); again(); };
   const build = (/** @type {string} */ k) => buildOne(d, meet, tm, k);
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the meet' };
   onPage({ click: (b) => {
+    if (b.dataset.tkwho) { TK.turnTo(d, +b.dataset.tkwho); return again(); }
+    if (b.dataset.tk) { const l = TK.say(d, b.dataset.tk); if (l) log.push(l); D.saveDynasty(d); return again(); }
     const k = b.dataset.watch ?? b.dataset.sim;
+    if (k || b.dataset.x) TK.walkOn(d);
     if (k) {
       const race = build(k);
       if (!race) return again();
