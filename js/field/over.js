@@ -15,6 +15,9 @@ import { HIGH, JOY, LONG, SAD, VAULT } from './poses.js';
 /** @typedef {import('./figure.js').P3} P3 */
 const { max, min, PI, sin, cos, abs, round, sqrt } = Math;
 
+/** which way they face laid out over a high bar: their back to it, the body across it */
+const LAID = PI * 0.92;
+
 /** what the two have in common: the way up, the bar and whether it stays */
 class Over extends Runup {
   /** @param {import('./act.js').Try} o @param {'high' | 'vault'} ev @param {ConstructorParameters<typeof Runup>[1]} r @param {{ want: number, down: number }} air want: when to let go; down: when they're on the mat; s from the takeoff */
@@ -54,7 +57,7 @@ class Over extends Runup {
   label(S, p) { const q = S.pt(...p); if (q) S.late.push([q.x, q.y - 7, say(this.ev === 'high' ? 15001 : 15002, round(this.bar * 1000), this.tier), '#ffe45c']); }
   /** getting up off the mat @param {number} al @param {number} ac @param {number} soft @param {number} side which way they face @returns {[Pose, At]} */
   rest(al, ac, soft, side) {
-    const u = this.since, at = { al, ac, z: soft + 0.2 + abs(sin(u * 9)) * Math.exp(-u * 5) * 0.16, yaw: HEAD + PI * 0.97, feet: false }; if (this.kind === 'vault') at.yaw = 0; const pose = blend(HIGH.back, HIGH.fall, smooth(u * 2)); if (u <= 0.85) return [pose, at]; const q = smooth((u - 0.85) * 3); if (q <= 0.45) return [pose, at];
+    const u = this.since, at = { al, ac, z: soft + 0.2 + abs(sin(u * 9)) * Math.exp(-u * 5) * 0.16, yaw: LAID, feet: false }; if (this.kind === 'vault') at.yaw = 0; const pose = blend(HIGH.back, HIGH.fall, smooth(u * 2)); if (u <= 0.85) return [pose, at]; const q = smooth((u - 0.85) * 3); if (q <= 0.45) return [pose, at];
     return [blend(LONG.sit, this.r?.clear ? JOY : SAD, q), { al, ac, z: soft, yaw: side, feet: true }];
   }
   /** @returns {Lane | null} */
@@ -91,7 +94,7 @@ export class High extends Over {
     const a = min(this.air, this.down), q = a / rise, top = this.height(), al = from.al + 0.08 + (BAR - 0.06 - from.al) * min(q, 1) + max(0, a - rise) * 3.1, ac = from.ac + a * 1.75; if (this.phase === 'mat') return this.rest(al, ac, MAT, -2.2);
     let z = 1.02 + (top - 1.02) * (1 - (1 - q) ** 2); if (a >= rise) z = top - 4.4 * (a - rise) ** 2 * (1 + (top - 1.4) * 0.35);
     let p = along([[0, HIGH.drive], [0.16, HIGH.drive], [0.32, HIGH.rise], [rise - 0.02, HIGH.arch], [0.7, HIGH.arch]], a); if (this.let !== null) p = blend(p, HIGH.snap, smooth((a - this.let) / 0.16)); if (a > 0.72) p = blend(p, HIGH.back, smooth((a - 0.72) / 0.2));
-    return [p, { al, ac, z: max(z, a > 0.6 ? MAT + 0.2 : 0), yaw: HEAD + PI * smooth(a / 0.34) * 0.97, feet: false }];
+    return [p, { al, ac, z: max(z, a > 0.6 ? MAT + 0.2 : 0), yaw: mix(HEAD, LAID, smooth(a / 0.34)), feet: false }];
   }
   words() { return this.told2(['You let go too soon and your hips dropped.', 'You let go too late with your legs.'], 'Legs snapped up on time.'); }
 }

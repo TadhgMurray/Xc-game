@@ -6,15 +6,15 @@ import { feetText, markText } from '../data/marks.js';
 /** @typedef {'long' | 'triple' | 'high' | 'vault' | 'shot' | 'discus' | 'hammer' | 'weight' | 'javelin'} FieldKey */
 /** how: what to do, in a line; act: the button; noun: one go at it @type {Record<FieldKey, { ev: number, act: string, noun: string, how: string }>} */
 export const PLAY = {
-  long: { ev: LJ, act: 'Jump', noun: 'jump', how: 'Press at the board and hold. Let go when the arc is green.' },
-  triple: { ev: TJ, act: 'Jump', noun: 'jump', how: 'Press at the board. Press again as the foot lands. Press and hold on the third, and let go when the arc is green.' },
-  high: { ev: HJ, act: 'Jump', noun: 'jump', how: 'Press on the mark and hold. Let go over the bar, to snap your legs clear.' },
-  vault: { ev: PV, act: 'Vault', noun: 'vault', how: 'Press on the mark to plant the pole, and hold. Let go at the top, to turn over the bar.' },
-  shot: { ev: SP, act: 'Throw', noun: 'throw', how: 'Press on the beat and hold. Let go straight down the middle.' },
-  discus: { ev: DT, act: 'Throw', noun: 'throw', how: 'Tap the first beat. Press the second and hold. Let go down the middle.' },
-  hammer: { ev: HT, act: 'Throw', noun: 'throw', how: 'Tap each turn’s beat. Press the last and hold. Let go down the middle.' },
-  weight: { ev: WT, act: 'Throw', noun: 'throw', how: 'Tap each turn’s beat. Press the last and hold. Let go down the middle.' },
-  javelin: { ev: JT, act: 'Throw', noun: 'throw', how: 'Press at the line and hold. Let go when the arc is green.' },
+  long: { ev: LJ, act: 'Jump', noun: 'jump', how: 'Tap left and right to run. Press at the board and hold, and let go when the arc is green. Press again in the air to throw your legs out.' },
+  triple: { ev: TJ, act: 'Jump', noun: 'jump', how: 'Tap left and right to run. Press at the board and as the hop lands. Press and hold as the step lands, and let go when the arc is green. Press again in the air for your legs.' },
+  high: { ev: HJ, act: 'Jump', noun: 'jump', how: 'Tap left and right to run. Press on the mark and hold. Let go over the bar, to snap your legs clear.' },
+  vault: { ev: PV, act: 'Vault', noun: 'vault', how: 'Tap left and right to run. Press on the mark to plant the pole, and hold. Let go at the top, to turn over the bar.' },
+  shot: { ev: SP, act: 'Throw', noun: 'throw', how: 'Tap left and right to wind up. Press on the beat and hold. Let go straight down the middle.' },
+  discus: { ev: DT, act: 'Throw', noun: 'throw', how: 'Tap left and right to wind up. Press on the first beat, then press the second and hold. Let go down the middle.' },
+  hammer: { ev: HT, act: 'Throw', noun: 'throw', how: 'Tap left and right to swing it. Press on each turn’s beat, and hold the last. Let go down the middle.' },
+  weight: { ev: WT, act: 'Throw', noun: 'throw', how: 'Tap left and right to swing it. Press on each turn’s beat, and hold the last. Let go down the middle.' },
+  javelin: { ev: JT, act: 'Throw', noun: 'throw', how: 'Tap left and right to run. Press at the line and hold. Let go when the arc is green.' },
 };
 /** @type {Record<number, FieldKey | undefined>} */
 const KEY = Object.fromEntries(Object.entries(PLAY).map(([k, p]) => [p.ev, /** @type {FieldKey} */ (k)]));

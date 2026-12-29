@@ -126,7 +126,8 @@ const CONTINUE = [
 // older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
   ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'High school or college'],
-  ['quick', 'Quick race', 'Pick a course and go'], ['multi', 'Race friends', 'One screen or online'],
+  ['quick', 'Quick race', 'Pick a course and go'], ['track', 'Track and field', 'Sprints, hurdles, jumps and throws'],
+  ['multi', 'Race friends', 'One screen or online'], ['creator', 'Course creator', 'Draw your own and race it'],
   ['atlas', 'Course atlas', 'Maps of every course'], ['records', 'Records', 'Your PRs and top 10s'],
 ];
 const OLD_COACH = ['coach', 'Continue (old coach save)'];
@@ -142,7 +143,6 @@ function renderMenu() {
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    ${bib('creator', 'Course creator', 'Draw your own and race it', 'bib wide')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
     <p class="foot-links"><button class="report-link" data-go="share">Share Harrier</button><button class="report-link" data-go="report">Report a problem</button></p>`;
   dailySub();
@@ -195,6 +195,7 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
+  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { track: store.get('harrier.quick')?.track ?? 'hayward' })).catch(loadFailed); },
   daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   creator: (a) => { import('./ui/creator.js').then((m) => m.creatorHome(a)).catch(loadFailed); },

@@ -101,8 +101,8 @@ export class SprintRace extends Race {
     });
     /** who each is, to the meet it is part of (game/sprintMeet.js) @type {number[]} */ this.ids = this.runners.map((_, i) => i);
     this.meIdx = this.runners.findIndex((r) => r.isPlayer);
-    /** what you press: down or not, at which race time @type {{ down: boolean, at: number }[]} */ this.presses = [];
-    this.btn = false; this.push = 1; this.left = 0;
+    /** what you press: which buttons are down (sprintMash.js; any, where there is one), at which race time @type {{ keys: number, at: number }[]} */ this.presses = [];
+    this.keys = 0; this.push = 1; this.left = 0;
     /** before the gun: on your marks (0) to set (1) */ this.up = 0;
     /** what the drawing keeps by runner: meters drawn last, when they rose @type {{ m: number, rose: number, from: number }[]} */ this.seen = this.R.map(() => ({ m: 0, rose: -1, from: 0 }));
     /** @type {Other[] | undefined} */ this.figures = undefined;
@@ -131,8 +131,8 @@ export class SprintRace extends Race {
   }
 
   // --- the running ------------------------------------------------------------------------
-  /** the button down or up, at a race time (as it is pressed: before the gun it is below 0) @param {boolean} down @param {number} [at] */
-  press(down, at = this.t) { this.presses.push({ down, at }); }
+  /** the button down or up, at a race time (as it is pressed: before the gun it is below 0) @param {boolean | number} down the buttons, or whether the one is down @param {number} [at] */
+  press(down, at = this.t) { this.presses.push({ keys: typeof down === 'number' ? down : Number(down) * 4, at }); }
   /** the race on by dt @param {number} dt */
   step(dt) {
     if (this.done) return;
@@ -143,12 +143,12 @@ export class SprintRace extends Race {
   tick() {
     this.t += DT;
     const q = this.presses;
-    if (q.length && q[0].at <= this.t) this.btn = /** @type {{ down: boolean }} */ (q.shift()).down; // (one a step: a quick tap is never lost)
+    if (q.length && q[0].at <= this.t) this.keys = /** @type {{ keys: number }} */ (q.shift()).keys; // (one a step: a quick tap is never lost)
     for (let i = 0; i < this.R.length; i++) {
       const R = this.R[i], mind = this.minds[i], hits = R.hits.length, was = R.leg;
       if (R.out && R.out !== 'dq') continue;
       R.t = this.t - DT;
-      step(this.S, R, mind ? mind(R) : { down: this.btn, push: this.push });
+      step(this.S, R, mind ? mind(R) : { down: this.keys > 0, keys: this.keys, push: this.push });
       if (R.hits.length > hits) this.knocks[i][R.hits[hits]] = this.t;
       if (R.leg !== was) this.handed(this.runners[i], R);
       const r = this.runners[i];
@@ -260,7 +260,7 @@ export class SprintRace extends Race {
   patches() {
     const { S, me } = this, r = this.runners[this.meIdx];
     /** @type {Patch[]} */ const L = [];
-    if (!me || me.phase === 'done' || me.out) return L;
+    if (!me || me.mash || me.phase === 'done' || me.out) return L;
     for (let i = Math.max(0, me.next - 1); i < Math.min(me.marks.length, me.next + 3); i++) {
       const M = me.marks[i], gone = i < me.next;
       if (S.way === 'hold' && M.k === 'line' && me.m < M.at - 45) continue;
@@ -273,7 +273,7 @@ export class SprintRace extends Race {
   /** the ring closing on your feet: how long until the button is wanted, and whether it is now @returns {{ lane: number, m: number, left: number, on: boolean } | null} */
   closing() {
     const { me } = this, M = me?.marks[me.next];
-    if (!me || !M || me.phase === 'set' || me.phase === 'done' || me.air) return null;
+    if (!me || !M || me.mash || me.phase === 'set' || me.phase === 'done' || me.air) return null;
     const left = (M.at - me.m) / Math.max(me.v, 4);
     return left > 0.85 || left < -0.2 ? null : { lane: this.runners[this.meIdx].lane ?? 0, m: me.m, left, on: Math.abs(left) <= halfOf(this.S, { ten: me.ten, push: this.push }, M) };
   }

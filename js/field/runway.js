@@ -28,17 +28,18 @@ export class Runup extends Act {
   /** steps from the mark, longer as they go faster; the left foot lands on it @param {number} g */
   count(g) { return g / (this.stride[0] + this.stride[1] * smooth(1 - g / (this.from - 3))); }
   /** @param {number} t */
-  speed(t) { return this.v * (0.3 + 0.7 * (1 - Math.exp(-t / this.ramp))); }
+  speed(t) { return this.v * this.pace() * (0.3 + 0.7 * (1 - Math.exp(-t / this.ramp))); }
   /** @param {number} g */
   slow(g) { return mix(1, this.k, smooth((this.near[0] - g) / this.near[1])); }
   /** one step of the run; whether they have gone past it @param {number} dt */
   run(dt) {
+    if (this.power(dt, this.gap < this.early)) return false;
     const g = dt * this.slow(this.gap), was = floor(this.count(this.gap)); this.t += g; this.gap -= this.speed(this.t) * g;
     const now = floor(this.count(max(0, this.gap))); if (now !== was && this.gap > 0) this.noise.step(1 - this.gap / this.from, now < 6);
     return this.gap < -this.late;
   }
   /** the press at the mark @param {string} phase */
-  plant(phase) { if (this.phase !== 'run' || this.gap > this.early) return false; this.at = this.gap; this.to(phase); this.noise.plant(); return true; }
+  plant(phase) { if (this.phase !== 'run' || this.gap > this.early) return false; this.at = this.gap; this.spend(); this.to(phase); this.noise.plant(); return true; }
   /** how fast they get to the mark, in real seconds */
   arrive() { return this.speed(9) * this.k; }
   /** real seconds until the mark */
@@ -48,7 +49,7 @@ export class Runup extends Act {
   }
   /** running, and how it blends into the press @param {Pose} plant @param {number} lean @param {number} [last] over how many meters */
   stride1(plant, lean, last = 2) {
-    const c = this.gap > 0 ? this.count(this.gap) : this.gap / 2.1, hard = clamp(this.t / 1.1, 0, 1), p = running(-c * PI, hard, lean + 18 * (1 - hard));
+    const c = this.gap > 0 ? this.count(this.gap) : this.gap / 2.1, hard = clamp(this.t / 1.1, 0, 1); if (this.ready) return STAND; const p = running(-c * PI, hard, lean + 18 * (1 - hard));
     return this.gap < last ? blend(p, plant, smooth((last - this.gap) / last) * 0.85) : p;
   }
   /** what comes of holding for an angle: the due moments from here @param {number} good @param {number} from how much of it has gone, s @returns {Lane} */
@@ -80,27 +81,34 @@ export class Runup extends Act {
   }
 }
 
-/** Long jump: press at the board, hold for the angle, let go. */
+/** Long jump: press at the board, hold for the angle, let go; and once more before the sand, to throw the legs out. */
 export class Long extends Runup {
   /** @param {import('./act.js').Try} o @param {number} [board] from the board to the sand */
   constructor(o, board = PIT) {
-    super(o, { from: 27 }); this.board = board; /** how long the last flight takes */ this.T = 1; /** @type {Result | null} */ this.r = null; /** where the sand was hit */ this.scar = NaN; this.scarred = false; /** where the last flight begins */ this.off = 0; this.shook = 0;
+    super(o, { from: 27 }); this.board = board; /** how long the last flight takes */ this.T = 1; /** @type {Result | null} */ this.r = null; /** where the sand was hit */ this.scar = NaN; this.scarred = false; /** where the last flight begins */ this.off = 0; this.shook = 0; /** how well the legs were thrown out, and how far that takes them, as it is seen @type {number | null} */ this.kicked = null; this.reach = 0;
   }
   /** @param {number} dt */
   step(dt) {
     super.step(dt); this.bits(dt * 0.7); const u = this.since;
     if (this.phase === 'run') { if (this.run(dt)) { this.at = this.gap; this.to('through'); this.settle({ foul: 'Ran through', mark: 0, full: 0, gap: this.gap }); } }
     else if (this.phase === 'hold') this.climb(dt);
-    else if (this.phase === 'fly') { if (u >= this.T) this.land(); }
+    else if (this.phase === 'fly') { this.reach += ((this.r?.full ?? 0) - this.reach) * min(1, dt * 14); if (u >= this.T) this.land(); }
     else if (this.phase === 'through') { this.gap -= max(0, 6 - u * 6) * dt; this.over = u > 1.3; }
     else if (this.phase === 'sand') this.over = u > 1.7;
   }
   /** @param {number} dt */
   climb(dt) { this.angle = min(50, this.angle + R.climbRate(this.ev, this.push) * dt); if (this.angle >= 50) this.release(); }
-  press() { return this.plant('hold'); }
+  press() { return this.phase === 'fly' ? this.legs() : this.plant('hold'); }
+  /** the legs thrown out in front, once, before the sand: what it saves of the mark */
+  legs() {
+    const e = this.since - this.T * R.LEGS; if (this.again || this.kicked !== null || !this.r || e < -0.3) return false;
+    const q = R.beatOf(e); this.kicked = q; this.r = this.reached(this.r, (R.DRAG * q) / (1 - R.DRAG)); this.tell(q, e); this.noise.beat(1, q); return true;
+  }
+  /** a jump that came down a share further out, or shorter @param {Result} r @param {number} by @returns {Result} */
+  reached(r, by) { const full = r.full * (1 + by); return { ...r, full, mark: r.foul ? 0 : Math.floor((full - max(0, this.at)) * 100 + 1e-6) / 100 }; }
   release() { if (this.phase === 'hold') this.leave(R.longJump(this.me.M, { push: this.push, gap: this.at, angle: this.angle, form: this.form, wind: this.wind }), AT + this.at); }
   /** into the air for the last time @param {Result} r @param {number} from */
-  leave(r, from) { this.r = this.fix(r); this.off = from; this.T = 0.98 + (this.angle - R.ANGLE) * 0.008; this.to('fly'); this.noise.whoosh(); }
+  leave(r, from) { this.r = this.fix(this.reached(r, -R.DRAG)); this.reach = this.r.full; this.off = from; this.T = 0.98 + (this.angle - R.ANGLE) * 0.008; this.to('fly'); this.noise.whoosh(); }
   land() {
     const r = /** @type {Result} */ (this.r), X = AT + this.at - r.full; this.to('sand'); this.noise.sand(); this.settle(r); this.shook = 0.7; this.scar = X;
     for (let i = 0; i < 90; i++) { const a = Math.random() * 7, q = Math.random(); this.dust.push({ al: X + 0.1 - q * 0.3, ac: WAY + sin(a) * 0.3, z: 0.05, va: -1.8 * q - 0.6 + cos(a) * 1.3, vc: sin(a) * 1.4, vz: 1 + Math.random() * 3, col: ['#e2cc98', '#d9c08e', '#bfa468'][i % 3], s: i % 4 ? 2 : 3 }); }
@@ -136,17 +144,22 @@ export class Long extends Runup {
   }
   /** the last flight, and down @param {Pose} drive @returns {[Pose, At]} */
   last(drive) {
-    const u = this.since, r = /** @type {Result} */ (this.r), end = AT + this.at - r.full, at = { al: 0, ac: WAY, z: 0, yaw: PI, feet: false };
-    if (this.phase === 'fly') { const q = u / this.T, h = 0.16 + 0.0145 * this.angle; at.al = mix(this.off + 0.06, end + 0.66, q); at.z = mix(0.98, 0.4, q * q) + 4 * h * q * (1 - q); return [along([[0, drive], [0.32, LONG.hang], [0.5, LONG.hang], [0.84, LONG.reach], [1, LONG.land]], q), at]; }
+    const u = this.since, r = /** @type {Result} */ (this.r), end = AT + this.at - (this.phase === 'fly' ? this.reach : r.full), at = { al: 0, ac: WAY, z: 0, yaw: PI, feet: false };
+    if (this.phase === 'fly') { const q = u / this.T, h = 0.16 + 0.0145 * this.angle; at.al = mix(this.off + 0.06, end + 0.66, q); at.z = mix(0.98, 0.4, q * q) + 4 * h * q * (1 - q); const late = !this.again && this.kicked === null, p = late ? along([[0, drive], [0.32, LONG.hang], [0.72, LONG.hang], [1, LONG.land]], q) : along([[0, drive], [0.32, LONG.hang], [0.5, LONG.hang], [0.84, LONG.reach], [1, LONG.land]], q); return [p, at]; }
     const q = smooth(u * 4); at.al = end + mix(0.66, 0.12, q); at.z = mix(0.4, 0.24, q); if (u <= 0.95) return [blend(LONG.land, LONG.sit, q), at];
     const w = smooth((u - 0.95) * 3); at.feet = w > 0.5; at.z = w > 0.5 ? 0 : 0.4; at.al = end - 0.3; return [blend(LONG.sit, r.foul ? SAD : JOY, w), at];
   }
   /** @returns {Lane | null} */
   lane() {
-    if (this.phase === 'hold') return this.angleLane(R.ANGLE, this.since); if (this.phase !== 'run') return null;
+    if (this.phase === 'hold') return this.angleLane(R.ANGLE, this.since); if (this.phase === 'fly') return this.legsLane(); if (this.phase !== 'run') return null;
     const t = this.left(), w = 0.1 / this.arrive(), d = R.ANGLE / R.climbRate(this.ev, this.push); return { held: false, bar: [t - w, t - w + d], due: [{ t: t - w, w, k: 'press', text: 'Press', line: true }, { t: t - w + d, w: 3.6 / R.climbRate(this.ev, this.push), k: 'go', text: 'Let go' }] };
   }
-  words() { const r = /** @type {Result} */ (this.result), gone = r.foul && this.phase !== 'through' ? ` It would have been ${sayMeters(r.full, this.tier)}.` : ''; return this.told(R.ANGLE) + gone; }
+  /** the press in the air @returns {Lane | null} */
+  legsLane() { if (this.kicked !== null || this.again) return null; const t = this.T * R.LEGS - this.since; return t < -0.12 ? null : { held: false, bar: null, due: [{ t, w: 0.03, k: 'tap', text: 'Legs' }] }; }
+  words() {
+    const r = /** @type {Result} */ (this.result), up = this.phase !== 'through' && !this.again, gone = r.foul && this.phase !== 'through' ? ` It would have been ${sayMeters(r.full, this.tier)}.` : '';
+    let legs = ''; if (up && r.foul !== 'Ran through' && (this.kicked ?? 0) < 0.55) legs = this.kicked === null ? ' Your legs dropped early: press in the air to throw them out.' : ' Your legs went out at the wrong moment.'; return this.told(R.ANGLE) + gone + legs;
+  }
 }
 
 /** how long the hop and the step are in the air, s @type {[number, number]} */
@@ -156,12 +169,12 @@ export class Triple extends Long {
   /** @param {import('./act.js').Try} o */
   constructor(o) { super(o, o.board ?? boardTo(o.me.M)); /** which of the hop and the step this is */ this.leg = 0; /** how long it has been in the air */ this.air = 0; 
     /** how well each was landed @type {number[]} */ this.q = [];
-    /** the press came before the foot did */ this.ready = false; }
+    /** the press came before the foot did */ this.set = false; }
   /** how quickly the air goes by: at the mark's own pace near the ground @param {number} air */
   rate(air) { return mix(max(this.k, 0.7), this.k, smooth((air - AIR[this.leg] + 0.3) / 0.15)); }
   press() {
-    if (this.phase === 'run') return this.plant('air'); if (this.phase !== 'air' || this.q.length > this.leg) return false;
-    const e = this.air - AIR[this.leg]; if (e < -0.2) return false; this.beat(e); if (this.leg === 1) { this.ready = this.held = true; if (e >= 0) this.stand(); } return true;
+    if (this.phase === 'run') return this.plant('air'); if (this.phase === 'fly') return this.legs(); if (this.phase !== 'air' || this.q.length > this.leg) return false;
+    const e = this.air - AIR[this.leg]; if (e < -0.2) return false; this.beat(e); if (this.leg === 1) { this.set = this.held = true; if (e >= 0) this.stand(); } return true;
   }
   /** @param {number} e how far off the landing it was, s */
   beat(e) { const q = R.beatOf(e); this.q.push(q); this.tell(q, e); this.noise.beat(this.leg, q); }
@@ -173,7 +186,7 @@ export class Triple extends Long {
   /** @param {number} dt */
   step(dt) {
     super.step(dt); if (this.phase !== 'air') return; const end = AIR[this.leg], was = this.air; this.air += dt * this.rate(this.air);
-    if (this.leg === 1 && this.ready && this.air >= end) { this.stand(); return; }
+    if (this.leg === 1 && this.set && this.air >= end) { this.stand(); return; }
     if (was < end && this.air >= end) this.noise.plant();
     if (this.air < end + 0.12) return; if (this.q.length <= this.leg) { this.beat(1); this.said = 'Missed'; }
     if (this.leg === 0) { this.leg = 1; this.air = 0; } else this.stand();
@@ -191,11 +204,11 @@ export class Triple extends Long {
   /** @returns {Lane | null} */
   lane() {
     const w = 0.03 / this.k, hold = R.ANGLE / R.climbRate(this.ev, this.push), go = 3.6 / R.climbRate(this.ev, this.push), next = AIR[1] / this.k * 0.86;
-    if (this.phase === 'hold') return this.angleLane(R.ANGLE, this.since);
-    if (this.phase === 'run') { const t = this.left(), e = 0.1 / this.arrive(); return { held: false, bar: null, due: [{ t: t - e, w: e, k: 'press', text: 'Press', line: true }, { t: t + AIR[0] / this.k * 0.86, w, k: 'tap', text: 'Tap' }] }; }
+    if (this.phase === 'hold') return this.angleLane(R.ANGLE, this.since); if (this.phase === 'fly') return this.legsLane();
+    if (this.phase === 'run') { const t = this.left(), e = 0.1 / this.arrive(); return { held: false, bar: null, due: [{ t: t - e, w: e, k: 'press', text: 'Press', line: true }, { t: t + AIR[0] / this.k * 0.86, w, k: 'tap', text: 'Press' }] }; }
     if (this.phase !== 'air') return null; const T = AIR[this.leg], t = this.air < T ? until({ a: this.air }, (s, d) => { s.a += d * this.rate(s.a); }, (s) => s.a >= T) : (T - this.air) / this.k;
-    if (this.leg === 0) return { held: false, bar: [t + next, t + next + hold], due: [...(this.q.length ? [] : [{ t, w, k: /** @type {'tap'} */ ('tap'), text: 'Tap' }]), { t: t + next, w, k: 'press', text: 'Hold' }] };
-    return { held: this.ready, bar: [this.ready ? -0.05 : t, t + hold], due: [...(this.ready ? [] : [{ t, w, k: /** @type {'press'} */ ('press'), text: 'Hold' }]), { t: t + hold, w: go, k: 'go', text: 'Let go' }] };
+    if (this.leg === 0) return { held: false, bar: [t + next, t + next + hold], due: [...(this.q.length ? [] : [{ t, w, k: /** @type {'tap'} */ ('tap'), text: 'Press' }]), { t: t + next, w, k: 'press', text: 'Hold' }] };
+    return { held: this.set, bar: [this.set ? -0.05 : t, t + hold], due: [...(this.set ? [] : [{ t, w, k: /** @type {'press'} */ ('press'), text: 'Hold' }]), { t: t + hold, w: go, k: 'go', text: 'Let go' }] };
   }
   words() { const bad = ['hop', 'step'].filter((_, i) => (this.q[i] ?? 0) < 0.55); return super.words() + (bad.length && this.phase !== 'through' ? ` You lost speed landing the ${bad.join(' and the ')}.` : ''); }
 }

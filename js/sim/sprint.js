@@ -3,17 +3,19 @@
 // rest of a race (sprintRace.js); a run is worked out again to the last bit from the same presses.
 //
 // One idea all through: PUSH HARDER AND THE TIMING GETS TIGHTER. A patch in the lane shows when the button is wanted: the rise out of the
-// drive, a stride at top speed, a takeoff, a handoff, the lean. Two ways to run, one picked in the settings:
+// drive, a stride at top speed, a takeoff, a handoff, the lean. The ways to run:
 //   'tap'   tap on each patch; the push is picked (Smooth, Hard, All out), and a harder one has shorter patches and tightens you sooner
 //   'hold'  hold to push, let go on the patch; at top speed ride just under a red line that comes down as you tire
+//   'mash'  two buttons by turns, fast, and a third on the green of a bar: what you run with (sprintMash.js)
 //
 // Distances are each runner's own (m, 0 at their start line), times s, speeds m/s. How it feels is all in FEEL.
 
 import { clamp } from '../util.js';
+import { MASH, gears, hands, judge, mashing, overHurdles, tapped, toPlace } from './sprintMash.js';
 
-/** @typedef {'tap' | 'hold'} Way */
-/** @typedef {'rise' | 'stride' | 'jump' | 'go' | 'pass' | 'line'} MarkKind */
-/** at: where the button is wanted; h: the hurdle's own place, i: which one (or which handoff) @typedef {{ at: number, k: MarkKind, h?: number, i?: number }} Mark */
+/** @typedef {'tap' | 'hold' | 'mash'} Way */
+/** @typedef {'rise' | 'stride' | 'jump' | 'go' | 'pass' | 'line' | 'gear'} MarkKind */
+/** at: where the button is wanted; h: the hurdle's own place, i: which one (or which handoff); span: how far before it the bar begins, m @typedef {{ at: number, k: MarkKind, h?: number, i?: number, span?: number }} Mark */
 /** g: 2 spot on, 1 good, 0 off, -1 left alone; x: how far off, s (below 0 early) @typedef {{ k: MarkKind, g: number, t: number, m: number, x: number }} Note */
 /**
  * What is run. D: m; T: about what this field runs, s; hurdles: how many, the first, between them, their height; relay: four legs of D / 4;
@@ -29,9 +31,9 @@ import { clamp } from '../util.js';
  * @typedef {{ vm: number, lane: number, m: number, v: number, t: number, phase: 'set' | 'drive' | 'run' | 'done', push: number, ten: number, tank: number,
  *   line: number, next: number, top: number, down: boolean, react: number, falseStart: boolean, out: string | null, time: number | null, lean: number,
  *   leanAt: number, air: Flight | null, hits: number[], notes: Note[], last: Note | null, splits: number[], over: number, tenEnd: number, landed: number,
- *   leg: number, legs: number[] | null, taker: Taker | null, marks: Mark[], legAt: number[], from: number, lost: { start: number, rise: number, jumps: number, hands: number } }} Sprinter
+ *   leg: number, legs: number[] | null, taker: Taker | null, marks: Mark[], legAt: number[], from: number, mash: import('./sprintMash.js').Mash | null, lost: { start: number, rise: number, jumps: number, hands: number } }} Sprinter
  */
-/** what is pressed @typedef {{ down: boolean, push?: number }} Press */
+/** what is pressed; keys: which of the three, where there are three (sprintMash.js) @typedef {{ down: boolean, push?: number, keys?: number }} Press */
 
 export const PUSH = ['Smooth', 'Hard', 'All out'];
 /** the takeoff this far before a hurdle, and the landing past it, m */
@@ -53,7 +55,7 @@ export const FEEL = {
   /** what a stride's tap does to the tightness: spot on, good, off, none, and one with no patch near */ tap: [-0.105, -0.07, 0.075, 0.055, 0.03],
   /** what a takeoff costs of the speed: spot on, good, early, late (the hurdle hit), none */ jump: [0.008, 0.026, 0.062, 0.105, 0.085],
   /** what a handoff costs of the speed: spot on, good, off, none */ hand: [0, 0.015, 0.055, 0.09],
-  /** a relay's legs, of the speed the same runner has in a race of their own: a stick to carry, bends, and lanes */ stick: 0.958,
+  /** a relay's legs, of the speed the same runner has in a race of their own: a stick to carry, bends, and lanes */ stick: 0.958, stickMash: 0.968,
   /** the most a rise at the wrong moment takes of the top speed, and how fast it does */ late: [0.032, 0.055],
   /** holding: how fast the push builds and falls (dash, long, hurdles) */ up: { dash: 0.5, long: 0.3, hurdles: 0.24 }, dn: { dash: 0.55, long: 0.34, hurdles: 0.5 },
   /** a stride's patches this far apart, s */ every: { dash: 1.02, long: 1.85 },
@@ -76,7 +78,7 @@ export function setup(o, way) {
 /** the patches from m0 to m1, in order: where the button is wanted @param {Setup} S @param {number} m0 @param {number} m1 @param {number} V @returns {Mark[]} */
 function marksOf(S, m0, m1, V) {
   /** @type {Mark[]} */ const L = [], H = S.hurdles, first = m0 === 0, end = m1 >= S.D;
-  if (first && !(H && !S.long)) L.push({ at: S.rise, k: 'rise' });
+  if (first && S.way !== 'mash' && !(H && !S.long)) L.push({ at: S.rise, k: 'rise' });
   /** strides, evenly between a and b @param {number} a @param {number} b */
   const strides = (a, b) => {
     const gap = clamp(V * FEEL.every[S.long ? 'long' : 'dash'], 8, 18), n = Math.floor((b - a) / gap - 0.6);
@@ -86,17 +88,18 @@ function marksOf(S, m0, m1, V) {
     for (let i = 0; i < H.n; i++) {
       const h = H.first + i * H.space;
       if (S.way === 'tap' && S.long && i) { const a = h - H.space + ON, w = (H.space - OFF - ON) / 3; L.push({ at: a + w, k: 'stride' }, { at: a + 2 * w, k: 'stride' }); }
-      L.push({ at: h - OFF, k: 'jump', h, i });
+      L.push({ at: h - OFF, k: 'jump', h, i, span: Math.min(12, i ? H.space - OFF - ON : h - OFF) });
     }
     if (S.way === 'tap' && S.long) strides(H.first + (H.n - 1) * H.space + ON, S.D);
   } else if (S.way === 'tap') strides(first ? S.rise : m0 + 22, m1);
-  if (end) L.push({ at: S.D - 0.75, k: 'line' });
+  if (end && S.way !== 'mash') L.push({ at: S.D - 0.75, k: 'line' });
   return L;
 }
 /** half of the patch at a mark, s @param {Setup} S @param {{ push: number, ten: number }} R @param {Mark} M */
 export function halfOf(S, R, M) {
   if (M.k === 'rise') return FEEL.rise;
   if (M.k === 'line') return FEEL.lean;
+  if (M.k === 'gear') return 0;
   if (M.k === 'go' || M.k === 'pass') return FEEL[M.k] * (S.way === 'tap' ? [1.15, 1, 0.8][R.push] : 1);
   if (S.way === 'tap') return (M.k === 'jump' ? FEEL.halfJump : FEEL.half)[R.push];
   return 0.1 - 0.05 * clamp(R.ten, 0, 1);
@@ -107,7 +110,7 @@ export function sprinter(S, { vm, lane = 3, legs }) {
   /** @type {Sprinter} */
   const R = { vm: legs?.[0] ?? vm, lane, m: 0, v: 0, t: 0, phase: 'set', push: 1, ten: 0.12, tank: 1, line: 0.92, next: 0, top: 1, down: false, react: 0, falseStart: false,
     out: null, time: null, lean: 0, leanAt: 0, air: null, hits: [], notes: [], last: null, splits: [], over: 0, tenEnd: 0, landed: 0, leg: 0, legs: legs ?? null,
-    taker: null, marks: S.marks, legAt: [], from: 0, lost: { start: 0, rise: 0, jumps: 0, hands: 0 } };
+    taker: null, marks: S.marks, legAt: [], from: 0, mash: S.way === 'mash' ? mashing() : null, lost: { start: 0, rise: 0, jumps: 0, hands: 0 } };
   if (S.relay) legMarks(S, R);
   return R;
 }
@@ -127,7 +130,7 @@ function press(S, R) {
 /** @param {Setup} S @param {Sprinter} R */
 function release(S, R) { if (S.way === 'hold' && R.phase !== 'set' && R.phase !== 'done') act(S, R); }
 /** how long before its mark a press still counts for it, s @param {Setup} S @param {MarkKind} k */
-const reachOf = (S, k) => ({ rise: 0.9, jump: 0.34, go: S.way === 'tap' ? 0.5 : 0.3, pass: 0.25, stride: 0.32, line: S.way === 'tap' ? 0.32 : 0.2 })[k];
+const reachOf = (S, k) => ({ rise: 0.9, jump: 0.34, go: S.way === 'tap' ? 0.5 : 0.3, pass: 0.25, stride: 0.32, line: S.way === 'tap' ? 0.32 : 0.2, gear: 0 })[k];
 /** the button's moment, told against the mark that is due @param {Setup} S @param {Sprinter} R */
 function act(S, R) {
   const M = R.marks[R.next];
@@ -153,15 +156,40 @@ function rise(R, off) {
 }
 /** @param {Sprinter} R @param {Mark} M @param {number} g @param {number} off @param {boolean} [none] */
 function jump(R, M, g, off, none = false) {
-  const h = M.h ?? R.m, hit = !none && !g && off > 0;
+  const h = M.h ?? R.m, hit = (!none || !!R.mash) && !g && off > 0;
   let c = FEEL.jump[hit ? 3 : 2];
   if (none) c = FEEL.jump[4]; else if (g) c = FEEL.jump[2 - g];
+  if (R.mash) c = MASH.jump[none ? 3 : g];
   R.v *= 1 - c; R.lost.jumps += c * 0.75;
   R.air = { m0: R.m, m1: h + ON - (!g && off < 0 ? 0.35 : 0), h }; R.phase = 'run';
   if (hit) R.hits.push(M.i ?? 0);
   R.ten += none ? 0.04 : [0.06, -0.02, -0.05][g];
   say(R, 'jump', none ? -1 : g, off);
 }
+
+// ---------------------------------------------------------------- the bar and its three buttons
+/** what comes of a step with them: a takeoff or a handoff that is due, or the gears @param {Setup} S @param {Sprinter} R @param {import('./sprintMash.js').Mash} H @returns {{ pace: number, tau: number }} */
+function mashed(S, R, H) {
+  tapped(S, H, DT);
+  if (R.m > S.D - 1.1 && !R.lean && (!S.relay || R.leg === 3)) { R.lean = 1; R.leanAt = R.t; }
+  const M = R.marks[R.next], hit = !!(H.keys & 4) && !(H.was & 4), near = !!M && R.m > M.at - (M.span ?? 24);
+  if (M && near && !R.air) placed(S, R, H, M, hit);
+  else if (S.hurdles && !R.air && R.t - R.landed > 0.12) H.y = 0;
+  if (S.hurdles) return overHurdles(S, R, H, DT);
+  return gears(S, R, H, DT, near, (g, x) => say(R, 'gear', g, x));
+}
+/** a place with a press of its own, coming up @param {Setup} S @param {Sprinter} R @param {import('./sprintMash.js').Mash} H @param {Mark} M @param {boolean} hit */
+function placed(S, R, H, M, hit) {
+  const k = /** @type {'jump' | 'go' | 'pass'} */ (M.k), off = toPlace(R, H, M.at, M.span ?? 24, k === 'jump' ? 1.25 : 4, MASH.half[k]), full = H.y >= 1;
+  if (!full && !(hit && off > -0.3)) return;
+  const g = full ? 0 : judge(H);
+  H.bad = !g; R.next++;
+  if (k === 'jump') jump(R, M, g, off, full);
+  else if (k === 'go') sendOff(S, R, M, full ? -1 : g, off);
+  else hand(S, R, full ? -1 : g, off);
+  if (k !== 'jump') H.y = 0;
+}
+
 
 // ---------------------------------------------------------------- the stick around
 // The next runner waits at the back of the zone with their back to it, and is sent off as you come to a mark; then they run and don't look.
@@ -177,6 +205,8 @@ function goBefore(S, vIn, V) {
   while (away(V, S.tau, t)[0] < (ZONE[0] + ZONE[1]) * 0.68) t += 0.01;
   return vIn * t - away(V, S.tau, t)[0] + REACH;
 }
+/** a relay leg's speed against the same runner's own race @param {Setup} S */
+const stickOf = (S) => (S.way === 'mash' ? FEEL.stickMash : FEEL.stick);
 /** the speed someone comes in at, of their best */
 const IN = 0.985;
 /** @param {Setup} S @param {Sprinter} R the marks of the leg they are on, and who waits at its end */
@@ -184,8 +214,8 @@ function legMarks(S, R) {
   const k = R.leg, L = R.legs ?? [R.vm], x0 = R.from, last = k === 3, end = last ? S.D : zoneOf(S, k)[0];
   R.next = 0; R.taker = null;
   if (last) { R.marks = marksOf(S, x0, S.D, S.D / S.T); return; }
-  const go = end - goBefore(S, L[k] * FEEL.stick * IN, L[k + 1] * FEEL.stick);
-  R.marks = [...marksOf(S, x0, go - 4, S.D / S.T), { at: go, k: 'go', i: k }];
+  const go = end - goBefore(S, L[k] * stickOf(S) * IN, L[k + 1] * stickOf(S));
+  R.marks = [...(S.way === 'mash' ? [] : marksOf(S, x0, go - 4, S.D / S.T)), { at: go, k: 'go', i: k }];
   R.taker = { m: end, v: 0, on: false, t: 0, wait: false };
 }
 /** the next one off @param {Setup} S @param {Sprinter} R @param {Mark} M @param {number} g @param {number} off */
@@ -193,13 +223,14 @@ function sendOff(S, R, M, g, off) {
   const T = R.taker, k = M.i ?? 0;
   if (!T) return;
   T.on = true; say(R, 'go', g, off);
-  R.marks.push({ at: meetAt(S, R, T, k), k: 'pass', i: k });
+  const at = meetAt(S, R, T, k);
+  R.marks.push({ at, k: 'pass', i: k, span: clamp(at - R.m, 4, 24) });
 }
 /** where the one with the stick will have come within reach: before the zone's end, as the other slows for them @param {Setup} S @param {Sprinter} R @param {Taker} T @param {number} k */
 function meetAt(S, R, T, k) {
-  const V = (R.legs ?? [])[k + 1] * FEEL.stick, end = zoneOf(S, k)[1] - WAIT;
+  const V = (R.legs ?? [])[k + 1] * stickOf(S), end = zoneOf(S, k)[1] - WAIT;
   let m = R.m, x = T.m, v = R.v, u = T.v;
-  while (x - m > REACH && m < S.D) { v += (R.vm * FEEL.stick * IN - v) * DT; u += ((x > end ? V * 0.4 : V) - u) * DT / S.tau; m += v * DT; x += u * DT; }
+  while (x - m > REACH && m < S.D) { v += (R.vm * stickOf(S) * IN - v) * DT; u += ((x > end ? V * 0.4 : V) - u) * DT / S.tau; m += v * DT; x += u * DT; }
   return m;
 }
 /** the stick over: it goes on with the one ahead @param {Setup} S @param {Sprinter} R @param {number} g @param {number} off */
@@ -211,6 +242,7 @@ function hand(S, R, g, off) {
   if (R.m + REACH > zoneOf(S, R.leg)[1] + 0.5) R.out = 'dq'; // (past the zone's end)
   R.legAt.push(R.t);
   R.leg++; R.vm = L[R.leg]; R.from = T.m; R.m = Math.max(R.m, T.m); R.v = Math.min(T.v, T.v * (1 - c)); R.ten = 0.12; R.top = 1; R.phase = 'run'; R.line = 0.92;
+  if (R.mash) Object.assign(R.mash, { gear: 2, gearT: 0, form: g < 1 ? 0.995 : 1, jam: 0, y: 0 });
   legMarks(S, R);
 }
 
@@ -219,17 +251,19 @@ function hand(S, R, g, off) {
 export function step(S, R, c) {
   R.t += DT;
   if (c.push !== undefined) R.push = c.push;
-  if (c.down !== R.down) { R.down = c.down; if (c.down) press(S, R); else release(S, R); }
+  if (R.mash) { R.mash.was = R.mash.keys; R.mash.keys = c.keys ?? (c.down ? 4 : 0); if (R.phase === 'set' && R.mash.keys && !R.mash.was) { press(S, R); R.mash.was = R.mash.keys; } }
+  else if (c.down !== R.down) { R.down = c.down; if (c.down) press(S, R); else release(S, R); }
   if (R.falseStart || R.t < 0) return;
   if (R.phase === 'set') { if (R.t > 1.4) press(S, R); return; } // (asleep in the blocks)
   if (R.phase === 'done') { R.v += ((R.t - (R.time ?? 0) > 0.4 ? 2.2 : 7) - R.v) * DT * 0.75; R.m += R.v * DT; R.ten *= 1 - DT; return; }
-  goneBy(S, R);
   if (R.air && R.m >= R.air.m1) { R.air = null; R.landed = R.t; }
-  if (R.phase === 'run') tighten(S, R);
+  const mash = R.mash && mashed(S, R, R.mash);
+  if (!mash) goneBy(S, R);
+  if (!mash && R.phase === 'run') tighten(S, R);
   // how fast they'd run now, and on toward it
-  const vt = R.vm * paceOf(S, R);
-  let tau = 0.9;
-  if (vt > R.v) tau = R.phase === 'drive' || R.m < 40 || R.m - R.from < 40 ? S.tau : 0.75;
+  const vt = R.vm * (mash ? mash.pace * laneOf(S, R) : paceOf(S, R));
+  let tau = mash ? 0.8 : 0.9;
+  if (vt > R.v && mash) tau = mash.tau; else if (vt > R.v) tau = R.phase === 'drive' || R.m < 40 || R.m - R.from < 40 ? S.tau : 0.75;
   if (!R.air) R.v += (vt - R.v) * DT / tau; else R.v -= R.v * 0.03 * DT;
   R.m += R.v * DT;
   if (R.taker?.on) runTaker(S, R, R.taker);
@@ -240,7 +274,7 @@ export function step(S, R, c) {
 }
 /** @param {Setup} S @param {Sprinter} R @param {Taker} T */
 function runTaker(S, R, T) {
-  const V = (R.legs ?? [])[R.leg + 1] * FEEL.stick, [, end] = zoneOf(S, R.leg);
+  const V = (R.legs ?? [])[R.leg + 1] * stickOf(S), [, end] = zoneOf(S, R.leg);
   T.t += DT; T.wait = T.m > end - WAIT;
   T.v += ((T.wait ? V * 0.4 : V) - T.v) * DT / S.tau; T.m += T.v * DT;
   if (T.m - R.m < 0.45) { R.v = Math.min(R.v, T.v); } // (run up on them)
@@ -285,14 +319,18 @@ function paceOf(S, R) {
   }
   if (S.long) k *= 1 - 0.24 * (1 - R.tank) ** 1.35 - 0.17 * clamp((0.2 - R.tank) / 0.2, 0, 1) ** 1.4;
   else if (!S.hurdles && at > 60) k *= 1 - 0.0006 * (at - 60);
+  return k * laneOf(S, R);
+}
+/** what the bend, the stick and the wind do to it @param {Setup} S @param {Sprinter} R */
+function laneOf(S, R) {
+  let k = S.relay ? stickOf(S) : 1;
   for (const [a, b] of S.bends ?? []) if (R.m >= a && R.m < b) { k *= 0.992 + 0.0008 * R.lane; break; } // (tighter in the inside lanes)
-  if (S.relay) k *= FEEL.stick;
   return k * (1 + windOn(S));
 }
 /** what the wind does to the speed: 0.10 s for 2 m/s over a man's 100 m, half of that where the race goes around a bend too @param {Setup} S */
 const windOn = (S) => { const w = S.wind ?? 0; return S.D <= 200 ? (w > 0 ? 0.0052 : 0.006) * w * (S.D > 110 ? 0.55 : 1) : 0; };
 /** the form's ill look: 0 loose to 1 tied up (for the picture) @param {Setup} S @param {Sprinter} R */
-export const tiedUp = (S, R) => clamp(S.way === 'hold' ? R.over * 5 + Math.max(0, 0.985 - R.top) * 8 : (R.ten - 0.45) / 0.5, 0, 1);
+export const tiedUp = (S, R) => clamp(S.way !== 'tap' ? R.over * 5 + Math.max(0, 0.985 - R.top) * 8 : (R.ten - 0.45) / 0.5, 0, 1);
 
 // ---------------------------------------------------------------- the rivals
 /**
@@ -302,6 +340,7 @@ export const tiedUp = (S, R) => clamp(S.way === 'hold' ? R.over * 5 + Math.max(0
  */
 export function rival(S, gauss, { off, react, plan = 1, nerve = 0.07 }) {
   const go = Math.max(0.115, react + gauss() * 0.014);
+  if (S.way === 'mash') return hands(S, gauss, { off, go });
   let down = false, no = -1, leg = 0, at = 0, until = 0;
   /** @type {Partial<Record<MarkKind, number>>} */ const HOW = { jump: 0.8, rise: 1.3 };
   return (R) => {

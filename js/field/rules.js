@@ -1,7 +1,7 @@
 // What an attempt comes to, from how hard it was pushed and how well it was timed. Nothing drawn. You and the others go through the same
 // functions; somebody else's timing is drawn at random, as good as a practiced person's.
 //
-// One idea in all of them: press at the mark, hold, let go at the moment. Pushing harder is worth more, and the moment goes by faster
+// One idea in all of them: two buttons tapped by turns build the speed; then press at the mark, hold, let go at the moment. Pushing harder is worth more, and the moment goes by faster
 // (SLOW: how slowly time runs at the mark), so the same slip of the finger costs more. These numbers are the feel of it.
 
 /** @typedef {import('./base.js').FieldKey} FieldKey */
@@ -34,6 +34,15 @@ export const formOf = (ev, rnd) => 1 + bell(rnd) * SPREAD[ev];
 export const slowAt = (push, tired = 0) => Math.min(0.95, SLOW[push] * (1 + 0.3 * tired));
 /** a wind for an attempt, m/s, blowing along the runway @param {Rnd} rnd @param {number} day what blows today */
 export const windOf = (rnd, day) => Math.round(clamp(day + bell(rnd) * 0.7, -4.5, 4.5) * 10) / 10;
+
+/** taps a second that count as all of it, by turns */
+export const FULL = 8;
+/** what no tapping at all comes to, of a mark @type {Record<FieldKey, number>} */
+const NONE = { long: 0.86, triple: 0.87, high: 0.935, vault: 0.9, shot: 0.88, discus: 0.87, hammer: 0.86, weight: 0.87, javelin: 0.86 };
+/** what the speed they built is worth, of a mark @param {FieldKey} ev @param {number} b 0 to 1 */
+export const built = (ev, b) => NONE[ev] + (1.012 - NONE[ev]) * b;
+/** when the legs are to be thrown out before the sand, a share of the last flight; and what not doing it costs */
+export const LEGS = 0.8, DRAG = 0.03;
 
 // ------------------------------------------------------------------ to the board
 export const ANGLE = 21;

@@ -54,7 +54,7 @@ export class Ring extends Act {
   /** @param {import('./act.js').Try} o */
   constructor(o) {
     super(o); this.kind = /** @type {R.RingKey} */ (o.ev); this.K = KINDS[this.kind]; this.T = R.TURN[this.kind]; this.a = this.T.from; /** how well each beat was hit @type {number[]} */
-    this.q = /** @type {number[]} */ ([]); this.wait = 0.35; /** where they let go */ this.at = 0; this.u = 0; /** @type {Result | null} */ this.r = null;
+    this.q = /** @type {number[]} */ ([]); /** the wind-up, s: longer when it's for you to tap in */ this.wait = this.again ? 0.35 : 1.5; /** where they let go */ this.at = 0; this.u = 0; /** @type {Result | null} */ this.r = null;
   }
   /** @param {number} dt */
   step(dt) {
@@ -64,7 +64,7 @@ export class Ring extends Act {
   }
   /** @param {number} dt */
   turn(dt) {
-    if (this.wait > 0) { this.wait -= dt; return; } const { beats } = this.T, i = this.q.length; this.a += R.turnSpeed(this.kind, this.a, this.q) * this.k * dt;
+    const { beats } = this.T, i = this.q.length; if (this.power(dt, i > 0 || this.a > beats[0])) return; if (this.wait > 0) { this.wait -= dt; return; } this.a += R.turnSpeed(this.kind, this.a, this.q) * this.k * dt;
     if (i < beats.length - 1 && this.a > beats[i] + 1.5) { this.q.push(0); this.said = 'Missed'; this.blip = 1; this.noise.miss(); }
     if (this.a > (this.held ? 1.2 : 1.1)) this.go();
   }
@@ -74,7 +74,7 @@ export class Ring extends Act {
   }
   release() { if (this.phase === 'run' && this.held) this.go(); }
   go() {
-    this.at = this.a; this.r = this.fix(R.ringThrow(this.kind, this.me.M, { push: this.push, q: this.q, dir: -deg(this.a), form: this.form })); this.noise.whoosh();
+    this.at = this.a; this.spend(); this.r = this.fix(R.ringThrow(this.kind, this.me.M, { push: this.push, q: this.q, dir: -deg(this.a), form: this.form })); this.noise.whoosh();
     if (this.r.cage) { this.to('cage'); this.settle(this.r); this.noise.net(); } else this.to('fly');
   }
   /** where it is on its way: out of the ring to the ground @param {number} u @returns {P3} */
@@ -87,10 +87,12 @@ export class Ring extends Act {
     if (this.kind === 'shot') return [[from, P.wind], [-5.6, P.spinA], [-3.8, P.spinB], [-2.4, P.spinA], [-1.1, P.power], [-0.3, P.power], [0.12, P.let]];
     /** @type {[number, Pose][]} */ const L = [[from, P.wind], [beats[0], P.wind]]; for (const b of beats.slice(0, -1)) L.push([b + 1.6, P.spinA], [b + 3.4, P.spinB], [b + 5.2, P.spinA]); return [...L, [-1.6, P.spinA], [-0.6, P.power], [-0.2, P.power], [0.14, P.let]];
   }
+  /** in the turns, or still winding up for them @param {number} a @returns {Pose} */
+  winding(a) { const P = this.K.poses, t = 1.5 - this.wait; return this.wait > 0 && !this.ready && !this.K.wire ? blend(P.wind, P.power, 0.35 - 0.35 * cos(t * 8.4)) : along(this.turns(), a); }
   /** @param {Stage} S */
   body(S) {
-    const run = this.phase === 'run', gone = this.since + (this.phase === 'down' ? this.K.T : 0), a = run ? this.a : this.at + min(1.5, gone * 5), { from, beats } = this.T, q = clamp((a - from) / -from, 0, 1), P = this.K.poses, wire = this.K.wire > 0, yaw = wire ? max(a, beats[0]) : a, side = wire ? 0 : 0.15;
-    const at = { al: RING.al - 0.72 + (wire ? 1.15 : 1.35) * smooth(q * 1.05), ac: RING.ac + sin(q * PI) * side, z: 0, yaw, feet: true }, pose = run ? along(this.turns(), this.wait > 0 ? from : a) : along([[0, P.let], [0.5, P.after], [0.8, P.after], [1.3, STAND]], gone);
+    const run = this.phase === 'run', gone = this.since + (this.phase === 'down' ? this.K.T : 0), swing = run && this.wait > 0 && this.K.wire && !this.ready ? 2 * PI * (this.wait / 1.5) : 0, a = run ? this.a - swing : this.at + min(1.5, gone * 5), { from, beats } = this.T, q = clamp((a + swing - from) / -from, 0, 1), P = this.K.poses, wire = this.K.wire > 0, yaw = wire ? max(a, beats[0]) : a, side = wire ? 0 : 0.15;
+    const at = { al: RING.al - 0.72 + (wire ? 1.15 : 1.35) * smooth(q * 1.05), ac: RING.ac + sin(q * PI) * side, z: 0, yaw, feet: true }, pose = run ? this.winding(this.wait > 0 ? from : a) : along([[0, P.let], [0.5, P.after], [0.8, P.after], [1.3, STAND]], gone);
     if (!run) { S.person(pose, at, this.me, { flat: 0.36 }); return; }
     if (!wire) { S.person(pose, at, this.me, { hold: { hand: 1, draw: (_, p) => S.round(p, max(4, p.k * (this.kind === 'shot' ? 0.085 : 0.13)), this.K.flat === 1 ? 1 : 0.6, this.K.col, this.K.lit) }, flat: 0.36 }); return; }
     // the ball on its wire: out along the way they face, low on one side of the ring and high on the other
@@ -137,7 +139,7 @@ export class Ring extends Act {
     }).filter((d) => d !== null), from = due.find((d) => d.k === 'press'), go = due[due.length - 1]; return { held: this.held, due, bar: [from?.t ?? -0.05, go.t] };
   }
   /** @param {number} i @param {number} t @param {number} w @returns {import('./act.js').Due} */
-  due(i, t, w) { const n = this.T.beats.length; if (i === n) return { t, w, k: 'go', text: 'Let go' }; return i === n - 1 ? { t, w, k: 'press', text: 'Hold' } : { t, w, k: 'tap', text: 'Tap' }; }
+  due(i, t, w) { const n = this.T.beats.length; if (i === n) return { t, w, k: 'go', text: 'Let go' }; return i === n - 1 ? { t, w, k: 'press', text: 'Hold' } : { t, w, k: 'tap', text: 'Press' }; }
   words() {
     const r = /** @type {Result} */ (this.result), dir = r.dir ?? 0, d = round(abs(dir)), side = dir > 0 ? 'right' : 'left', names = NTH[this.T.beats.length], b = this.q.map((q, i) => { let w = 'missed'; if (q > 0.35) w = 'a little off'; if (q > 0.8) w = 'good'; return `${names[i]} ${w}`; }).join(', ');
     if (r.foul) return `Let go ${dir > 0 ? 'too soon' : 'too late'}: ${d}° to the ${side}. ${r.cage ? '' : 'The sector ends at 17°. '}${b}.`; return `${d < 4 ? 'Straight down the middle.' : `${d}° to the ${side}.`} ${b}.`;
@@ -170,7 +172,7 @@ export class Spear extends Runup {
   }
   /** the javelin, in the hand or just out of it @param {Stage} S @param {import('./figure.js').Body} J */
   stick(S, J) {
-    const W = J.arms[1].W; let a = 0.12, [x, y, z] = W; if (this.phase === 'hold') a = mix(0.3, this.angle * RAD, smooth(this.since * 4)); if (this.phase === 'fly') { const t = this.since; a = this.angle * RAD - t * 0.25; x = AT + this.at + 0.2 - 24 * t * cos(this.angle * RAD); y = WAY; z = 1.95 + 24 * t * sin(this.angle * RAD) - 3 * t * t; } if (this.phase === 'through') a = -0.3;
+    const W = J.arms[1].W; let a = 0.12, [x, y, z] = W; if (this.phase === 'hold') a = mix(0.3, this.angle * RAD, smooth(this.since * 4)); if (this.phase === 'fly') { const t = this.since; a = this.angle * RAD - t * 0.25; x = AT + this.at + 0.2 - 24 * t * cos(this.angle * RAD); y = WAY; z = 1.95 + 24 * t * sin(this.angle * RAD) - 3 * t * t; } if (this.phase === 'through') a = -0.3; if (this.ready) a = 0.9;
     S.bar([x + 1.15 * cos(a), y, max(0.02, z - 1.15 * sin(a))], [x - 1.45 * cos(a), y, max(0.02, z + 1.45 * sin(a))], 0.032, '#f4f2ea', { edge: true });
   }
   /** @returns {[Pose, At]} */

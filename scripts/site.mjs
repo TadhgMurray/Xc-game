@@ -35,7 +35,8 @@ export const FEATURES = [
   `${MANY} real cross country courses. ${SAC} is in, and ${short(VCP)}, and ${PARLIAMENT} in London`,
   `The real race route on ${tens(COURSES.filter((c) => ROUTES[c.id]).length)} of them, traced from a map`,
   'Quick race on any course',
-  'A career that starts freshman year of high school, with the real State meets',
+  'Track and field you play yourself: sprints, hurdles, relays, jumps, throws and the decathlon',
+  'A career that starts freshman year of high school, with the real State meets, as a distance runner, sprinter, jumper or thrower',
   'College after that, and a pro club if you get good enough',
   'Coaching a high school or college team',
   'Racing friends on one screen or online',
@@ -43,8 +44,8 @@ export const FEATURES = [
   `${TRACKS.length} real tracks, ${TRACKS.filter((t) => t.indoor).length} of them indoors`,
   'One race a day that is the same for everyone',
 ];
-export const ABOUT = `${MANY} real cross country courses, ${SAC} and ${short(VCP)} included, plus track from the 800 to the 10K. Free in your browser, with a career mode.`;
-const KEYWORDS = ['cross country game', 'XC game', 'cross country running game', 'running game', 'track and field game', 'running simulator', 'browser game', `${SAC} cross country course`, `${VCP} cross country course`, `${HOLMDEL} cross country course`, `${LAVERN} cross country course`];
+export const ABOUT = `${MANY} real cross country courses, ${SAC} and ${short(VCP)} included, plus track and field: sprints, hurdles, jumps, throws and the distances. Free in your browser, with a career mode.`;
+const KEYWORDS = ['cross country game', 'XC game', 'cross country running game', 'running game', 'track and field game', 'sprint game', 'long jump game', 'running simulator', 'browser game', `${SAC} cross country course`, `${VCP} cross country course`, `${HOLMDEL} cross country course`, `${LAVERN} cross country course`];
 export const GITHUB = {
   description: `${TITLE}. ${MANY} real courses, free in your browser.`,
   website: HOME,
@@ -60,8 +61,8 @@ export const SCREENS = [
 // --- the game's own page
 const gameLd = () => ({ '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebSite', '@id': `${HOME}#site`, name: 'Harrier', alternateName: 'Harrier XC', url: HOME },
-  { '@type': ['VideoGame', 'WebApplication'], '@id': `${HOME}#game`, name: 'Harrier', alternateName: ['Harrier XC', 'Harrier cross country running game'], url: HOME, description: ABOUT,
-    image: `${HOME}img/og-2.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+  { '@type': ['VideoGame', 'WebApplication'], '@id': `${HOME}#game`, name: 'Harrier', alternateName: ['Harrier XC', 'Harrier cross country and track and field game'], url: HOME, description: ABOUT,
+    image: `${HOME}img/og-2.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Track and field', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'], inLanguage: 'en', isAccessibleForFree: true, featureList: FEATURES, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }] });
 export const headHtml = () => `<title>${esc(TITLE)}</title>
 <meta name="description" content="${esc(ABOUT)}">

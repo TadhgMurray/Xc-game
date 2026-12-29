@@ -60,7 +60,7 @@ export async function openShare(x) {
 export async function shareGame(b) {
   const url = gameLink();
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title: 'Harrier', text: 'Harrier, the cross country running game', url }); return; } catch (e) { if (/** @type {Error} */ (e)?.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'Harrier', text: 'Harrier, the cross country and track and field game', url }); return; } catch (e) { if (/** @type {Error} */ (e)?.name === 'AbortError') return; }
   }
   await copyLine(b, url, 'The address, to copy');
 }

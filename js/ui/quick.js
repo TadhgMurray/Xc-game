@@ -7,6 +7,7 @@ import { Race } from '../sim/race.js';
 import { cleanWx, dayFor, wxAt, wxChoices } from '../sim/forecast.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
+import { isSprint, sprintsFor } from '../data/sprints.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseParts, secText, REF5K } from '../sim/rating.js';
 import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
@@ -17,7 +18,7 @@ import { routeNote, untraced, hasRoutes } from './routeNote.js';
 import { builtCredit, hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { PICKS, cleanPick, hourOfSetup } from '../data/hours.js';
-import { isSteeple, evShort } from '../data/events.js';
+import { isSteeple, evShort, H100, H110 } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
 import { meetFront, setMeet } from '../game/meetFront.js';
@@ -121,7 +122,7 @@ let thumbObs = null;
 /** what the first scroll of the page does */
 let scrolled = () => {};
 /** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
-const paintCourseThumbs = () => {
+export const paintCourseThumbs = () => {
   thumbObs?.disconnect(); window.removeEventListener('scroll', scrolled, true);
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
@@ -209,7 +210,7 @@ const paintCourseThumbs = () => {
   }
 };
 /** a track's @param {Course} c */
-const trackInside = (c) => `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>`;
+export const trackInside = (c) => `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>`;
 /** @param {Course} c @param {string} sel */
 const trackCard = (c, sel) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}">${trackInside(c)}</div></button>`;
 /** @param {Course} c @param {number} D */
@@ -294,16 +295,19 @@ export const keepPick = ({ kind, course, track }) => store.set('harrier.quick', 
 /** @param {QuickState} st */
 function settle(st) {
   const tier = DIVS[st.div].tier, trk = st.kind === 'track', tc = courseOf(st.track), fields = fieldsFor(tier, trk, tc), indoor = !!tc?.indoor;
-  const evs = /** @type {number[]} */ (indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]), rels = /** @type {string[]} */ (relayEventsFor(tier, tc));
-  if (!evs.includes(Number(st.ev[tier])) && !rels.includes(String(st.ev[tier]))) st.ev[tier] = indoor && evs.includes(1609) ? 1609 : evs[evs.length > 2 ? 1 : 0];
+  const evs = /** @type {number[]} */ (indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]), rels = /** @type {string[]} */ (relayEventsFor(tier, tc)), spr = sprintsFor(st.div, indoor);
+  // (the men's high hurdles are the women's 100: the same race when the division is changed)
+  if (Number(st.ev[tier]) === H110 || Number(st.ev[tier]) === H100) st.ev[tier] = DIVS[st.div].sex === 'F' ? H100 : H110;
+  if (!evs.includes(Number(st.ev[tier])) && !rels.includes(String(st.ev[tier])) && !spr.some((e) => String(e) === String(st.ev[tier]))) st.ev[tier] = indoor && evs.includes(1609) ? 1609 : evs[evs.length > 2 ? 1 : 0];
   const tev = st.ev[tier], rel = trk && isRelay(tev) ? RELAYS[tev] : null;
   const xc = courseOf(st.course), D = xc && meters(xc, st);
   if (xc) st.dist = D === raceDistance(xc, st.div) ? 0 : D; // (one this course isn't run over: the division's own)
   if (rel && !(Number(st.leg) < rel.legs.length)) st.leg = rel.legs.length - 1;
   if (!fields.some((f) => f.k === st.field)) st.field = 'inv';
   if (!trk && STRENGTHS[st.str].track) st.str = 'allround';
+  /** a sprint, a hurdles race or the 4x100: run on a screen of its own (sprintScreen.js) */ const dash = trk && isSprint(tev) ? tev : null;
   st.players = Math.min(st.players, maxLocal());
-  return { tier, trk, fields, evs, rels, rel, f: fields.find((x) => x.k === st.field) ?? fields[1] };
+  return { tier, trk, fields, evs, rels, rel, spr, dash, f: fields.find((x) => x.k === st.field) ?? fields[1] };
 }
 /** @typedef {ReturnType<typeof settle>} Settled */
 /** how far: every distance the course is run over, whoever is running @param {QuickState} st @param {boolean} trk */
@@ -322,11 +326,12 @@ function wxRow(st, { trk }) {
   return opts.length ? `<div><span class="label">Weather</span><div class="seg" data-k="wx">${segButtons([['random', 'Random'], ...opts], on)}</div></div>` : '';
 }
 /** @param {QuickState} st @param {Settled} s @returns {import('./facts.js').Fact[]} */
-function summary(st, { tier, trk, rel, f }) {
+function summary(st, { tier, trk, rel, dash, f }) {
   const div = DIVS[st.div].label, c = courseOf(trk ? st.track : st.course);
   if (!c) return [];
   if (rel) return [['Stadium', c.name], ['Race', `${div} ${rel.name}`], ['Field', `${teamCount(rel.key, st.field, c)} teams`]];
   if (!trk) return [['Course', c.name], ['Race', `${div}, ${xcDist(meters(c, st))}`], ['Field', `${f.n} teams`]];
+  if (dash) return [['Stadium', c.name], ['Race', `${div} ${eventName(/** @type {number} */ (dash))}`], ['Field', st.field === 'dual' ? 'straight final' : 'heats and a final']];
   const D = Number(st.ev[tier]);
   return [['Stadium', c.name], ['Race', `${div} ${eventName(D)}`], ['Field', `${trackN(f, D, c)} runners`]];
 }
@@ -353,7 +358,7 @@ export function quickRace(app, preset = {}) {
   /** the regions opened @type {Set<string>} */ const open = new Set();
   /** @type {ReturnType<typeof courseFolds> | null} */ let folds = null;
   const render = () => {
-    const s = settle(st), { tier, trk, fields, evs, rels, rel, f } = s, ev = String(st.ev[tier]);
+    const s = settle(st), { tier, trk, fields, evs, rels, rel, spr, dash, f } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     const evBtns = (/** @type {(string | number)[]} */ xs, /** @type {(x: any) => string} */ txt, /** @type {(x: any) => string} */ title) => xs.map((d) => `<button data-v="${d}" class="${ev === String(d) ? 'on' : ''}"${title(d)}>${txt(d)}</button>`).join('');
     // (another course picked, or a setting that says nothing on the cards: the same cards, their maps drawn already)
@@ -361,23 +366,23 @@ export function quickRace(app, preset = {}) {
     if (cards.slice(0, 2) !== cardsOf.slice(0, 2)) { open.clear(); find = ''; }
     cardsOf = cards;
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
-    const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : []), ...(!rel && st.role === 'race' && st.players > 1 ? [`${st.players}\u00a0players`] : [])].join(', ');
+    const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : []), ...(!rel && !dash && st.role === 'race' && st.players > 1 ? [`${st.players}\u00a0players`] : [])].join(', ');
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
       pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : `${finder(find)}<div class="btn-row q-own"><button class="btn small" data-nav="creator">Make your own course</button></div>`}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
+      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button><button data-v="field">Field events</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : `${finder(find)}<div class="btn-row q-own"><button class="btn small" data-nav="creator">Make your own course</button></div>`}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
-            ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
+            ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Sprints and hurdles</span><div class="seg" data-k="event">${evBtns(spr, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
             ${distRow(st, trk)}${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${roomOn(st) ? `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}</div>` : ''}${cutsOn(st) ? `<div>${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]))}<p class="muted q-rules">${cutsHint(st, f)}</p></div>` : ''}${hourRow(st, s)}${wxRow(st, s)}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
             ${rel ? seg('leg', 'Your leg', rel.legs.map((d, k) => [k, `Leg ${k + 1}, ${d} m`])) : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             ${seg('level', 'Level', LEVELS.map((l) => [l.k, l.label]))}
-            <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div></div>
-            ${rel ? '' : playersBlock(st, trk)}</div></div>`,
+            ${dash ? '' : `<div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div></div>`}
+            ${rel || dash ? '' : playersBlock(st, trk)}</div></div>`,
     });
     const picked = $('.q-picked'), sel = trk ? st.track : st.course, at = trk ? sel : `${sel} ${st.div} ${st.dist}`;
     const other = picked.dataset.id !== at;
@@ -422,12 +427,13 @@ export function quickRace(app, preset = {}) {
       st.name = typed() || st.name;
       if (!players && grp instanceof HTMLElement && v) {
         const k = String(grp.dataset.k);
+        if (k === 'kind' && v === 'field') { void import('./field.js').then((m) => m.fieldPage(app), (e) => app.loadFailed(e)); return; }
         if (k === 'players') st.players = Number(v);
         else if (k === 'dist') st.dist = Number(v);
         else if (k === 'div') Object.assign(st, { div: v, dist: 0 });
         else if (k === 'hour') st.hour = cleanPick(v) ?? 'random';
         else if (k === 'wx') st.wx = cleanWx(v) ?? 'random';
-        else if (k === 'event') st.ev[DIVS[st.div].tier] = isRelay(v) ? v : Number(v);
+        else if (k === 'event') st.ev[DIVS[st.div].tier] = isRelay(v) || v === '4x100' ? v : Number(v);
         else Object.assign(st, { [k]: v });
       }
     }
@@ -506,6 +512,7 @@ function goSays() {
 function start(app, st) {
   clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
+  if (trk && isSprint(ev)) { dashTo(app, st, ev); return; }
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
@@ -521,6 +528,20 @@ function start(app, st) {
   coming = null;
   run(app, st, race, { same: sameRace });
 }
+/** A sprint, a hurdles race or the 4x100: its meet and its own screen (sprintScreen.js), fetched the first time.
+ * @param {App} app @param {QuickState} st @param {import('../data/sprints.js').SprintEvent} ev @param {number} [seed] the same field and luck again */
+function dashTo(app, st, ev, seed = (Math.random() * 1e9) | 0) {
+  const course = /** @type {Course} */ (courseOf(st.track)), { tier } = DIVS[st.div], label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
+  Promise.all([import('./sprintScreen.js'), import('../game/sprintMeet.js')]).then(([S, M]) => {
+    const F = M.SPRINT_FIELDS[tier][st.field] ?? M.SPRINT_FIELDS[tier].inv, [first, ...rest] = st.name.split(' ');
+    const hour = hourOfSetup(/** @type {any} */ ({ course, distance: 400, divKey: st.div, meetName: `${course.name} ${label}`, seed, raceDay: true, hour: st.hour }));
+    const meet = new M.SprintMeet({ course, ev, divKey: st.div, way: 'mash', heats: F.heats, field: F.level, seed, hour, meetName: `${course.name} ${label}`.trim(),
+      me: st.role === 'race' ? { first, last: rest.join(' '), up: SPRINT_UP[st.level], team: yourTeam(tier) } : null });
+    S.runSprint(app, meet, { onDone: () => quickRace(app, { track: st.track }), ...(st.role === 'race' ? { same: () => dashTo(app, st, ev, seed), fresh: () => dashTo(app, st, ev) } : {}) });
+  }).catch((e) => app.loadFailed(e));
+}
+/** how much better than the field you are in a sprint, by level, as its ratings go @type {Record<Level, number>} */
+const SPRINT_UP = { varsity: 0, star: 4, phenom: 8 };
 /**
  * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
  * @param {App} app @param {QuickState} st @param {import('./screenTypes.js').Race} race
@@ -537,7 +558,7 @@ function run(app, st, race, how, rerun) {
 /** how many cuts there's room for: none in a relay, a steeple or a short race on the track @param {QuickState} st */
 const roomOn = (st) => {
   const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course), ev = st.ev[DIVS[st.div].tier];
-  return !c || (trk && isRelay(ev)) ? 0 : roomFor(c, trk ? Number(ev) : 5000);
+  return !c || (trk && (isRelay(ev) || isSprint(ev))) ? 0 : roomFor(c, trk ? Number(ev) : 5000);
 };
 /** a guillotine race (sim/guillotine.js) @param {QuickState} st */
 export const cutsOn = (st) => st.rules === 'cuts' && roomOn(st) > 0;

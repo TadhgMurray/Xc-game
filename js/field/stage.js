@@ -58,7 +58,7 @@ export class Ground {
 export class Stage {
   /** @param {HTMLCanvasElement} cv */
   constructor(cv) {
-    this.cv = cv; this.x = ctxOf(cv); this.f = canvas(8, 8); this.fx = ctxOf(this.f, true); this.tmp = canvas(8, 8); this.tx = ctxOf(this.tmp, true); this.ox = 0; this.t = 0; this.shake = 0; this.u = 1; this.W = this.Wu = this.Hu = 0; this.top = 0; this.tall = false;
+    this.cv = cv; this.x = ctxOf(cv); this.f = canvas(8, 8); this.fx = ctxOf(this.f, true); this.tmp = canvas(8, 8); this.tx = ctxOf(this.tmp, true); this.ox = 0; this.t = 0; this.shake = 0; this.u = 1; this.W = this.Wu = this.Hu = 0; this.top = 0; this.tall = false; /** how far down the screen the two to tap begin, px */ this.pads = 0;
     /** @type {{ x: number, y: number, a: number }[]} cameras going off in the stands */ this.flash = [];
     /** words to go over the picture @type {[number, number, string, string][]} */ this.late = [];
     /** the backdrops, by view @type {Partial<Record<import('./bake.js').View, Ground>>} */ this.gs = {};

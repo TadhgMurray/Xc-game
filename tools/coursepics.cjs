@@ -48,7 +48,7 @@ Image.open(sys.argv[1]).convert('RGB').quantize(200, dither=0).save(sys.argv[2],
       body{margin:0;width:1200px;height:630px;background:url(data:image/png;base64,${pic}) center top;position:relative;overflow:hidden;font-family:J;color:#fff}
       div{position:absolute;left:0;right:0;bottom:0;background:#141a2e;border-top:8px solid #5a9b34;padding:14px 44px 20px;display:flex;align-items:center;justify-content:space-between}
       b{font-weight:400;font-size:150px;line-height:.8;text-shadow:5px 5px 0 #c4361f}p{margin:0;font-size:50px;line-height:1;text-align:right}</style>
-      <div><b>Harrier</b><p>The cross country running game<br>${MANY} real courses</p></div>`);
+      <div><b>Harrier</b><p>The cross country and<br>track and field game</p></div>`);
     await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: path.join(tmp, 'og.png') }); await b.close();
     fs.mkdirSync(path.join(root, 'img/site'), { recursive: true });
     execFileSync('python3', ['-c', SMALL, path.join(tmp, 'og.png'), path.join(root, 'img/og-2.png')]);

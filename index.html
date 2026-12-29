@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- site: made by scripts/site.mjs -->
-<title>Harrier, the cross country running game</title>
-<meta name="description" content="190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track from the 800 to the 10K. Free in your browser, with a career mode.">
-<meta name="keywords" content="cross country game, XC game, cross country running game, running game, track and field game, running simulator, browser game, Mt. SAC cross country course, Van Cortlandt Park cross country course, Holmdel Park cross country course, LaVern Gibson cross country course">
+<title>Harrier, the cross country and track and field game</title>
+<meta name="description" content="190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track and field: sprints, hurdles, jumps, throws and the distances. Free in your browser, with a career mode.">
+<meta name="keywords" content="cross country game, XC game, cross country running game, running game, track and field game, sprint game, long jump game, running simulator, browser game, Mt. SAC cross country course, Van Cortlandt Park cross country course, Holmdel Park cross country course, LaVern Gibson cross country course">
 <meta property="og:site_name" content="Harrier">
-<meta property="og:title" content="Harrier, the cross country running game">
-<meta property="og:description" content="190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track from the 800 to the 10K. Free in your browser, with a career mode.">
+<meta property="og:title" content="Harrier, the cross country and track and field game">
+<meta property="og:description" content="190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track and field: sprints, hurdles, jumps, throws and the distances. Free in your browser, with a career mode.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://harrierxc.com/">
 <meta property="og:image" content="https://harrierxc.com/img/og-2.png">
@@ -17,7 +17,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A pack of runners from behind on a grass course, in pixel art">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://harrierxc.com/#site","name":"Harrier","alternateName":"Harrier XC","url":"https://harrierxc.com/"},{"@type":["VideoGame","WebApplication"],"@id":"https://harrierxc.com/#game","name":"Harrier","alternateName":["Harrier XC","Harrier cross country running game"],"url":"https://harrierxc.com/","description":"190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track from the 800 to the 10K. Free in your browser, with a career mode.","image":"https://harrierxc.com/img/og-2.png","screenshot":["https://harrierxc.com/img/site/race.jpg","https://harrierxc.com/img/site/career.jpg","https://harrierxc.com/img/site/atlas.jpg","https://harrierxc.com/img/site/phone.jpg"],"genre":["Sports","Running","Cross country","Simulation"],"gamePlatform":"Web browser","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"JavaScript","playMode":["SinglePlayer","MultiPlayer","CoOp"],"inLanguage":"en","isAccessibleForFree":true,"featureList":["190+ real cross country courses. Mt. SAC is in, and Van Cortlandt, and Parliament Hill in London","The real race route on 150+ of them, traced from a map","Quick race on any course","A career that starts freshman year of high school, with the real State meets","College after that, and a pro club if you get good enough","Coaching a high school or college team","Racing friends on one screen or online","Guillotine races, where the last runners are cut at each checkpoint","16 real tracks, 5 of them indoors","One race a day that is the same for everyone"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://harrierxc.com/#site","name":"Harrier","alternateName":"Harrier XC","url":"https://harrierxc.com/"},{"@type":["VideoGame","WebApplication"],"@id":"https://harrierxc.com/#game","name":"Harrier","alternateName":["Harrier XC","Harrier cross country and track and field game"],"url":"https://harrierxc.com/","description":"190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track and field: sprints, hurdles, jumps, throws and the distances. Free in your browser, with a career mode.","image":"https://harrierxc.com/img/og-2.png","screenshot":["https://harrierxc.com/img/site/race.jpg","https://harrierxc.com/img/site/career.jpg","https://harrierxc.com/img/site/atlas.jpg","https://harrierxc.com/img/site/phone.jpg"],"genre":["Sports","Running","Cross country","Track and field","Simulation"],"gamePlatform":"Web browser","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"JavaScript","playMode":["SinglePlayer","MultiPlayer","CoOp"],"inLanguage":"en","isAccessibleForFree":true,"featureList":["190+ real cross country courses. Mt. SAC is in, and Van Cortlandt, and Parliament Hill in London","The real race route on 150+ of them, traced from a map","Quick race on any course","Track and field you play yourself: sprints, hurdles, relays, jumps, throws and the decathlon","A career that starts freshman year of high school, with the real State meets, as a distance runner, sprinter, jumper or thrower","College after that, and a pro club if you get good enough","Coaching a high school or college team","Racing friends on one screen or online","Guillotine races, where the last runners are cut at each checkpoint","16 real tracks, 5 of them indoors","One race a day that is the same for everyone"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
 <!-- /site -->
 <link rel="artifact-thumbnail" href="img/thumb.png">
 <meta name="theme-color" content="#141a2e">
@@ -49,6 +49,7 @@
     <div class="title-wrap">
       <div class="title-copy">
         <h1 class="wordmark">Harrier</h1>
+        <p class="wordline">Cross country and track and field</p>
         <p class="title-sub" id="attract-cap">A running game: cross country, indoor and outdoor track.</p>
         <div class="who" id="who" aria-label="Who's playing"></div>
       </div>
@@ -60,7 +61,7 @@
   <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
 </div>
-<noscript><p style="color:#fff;padding:24px">Harrier is a cross country (XC) running game. It needs JavaScript to run. <a href="/courses/" style="color:#fff">The courses</a></p></noscript>
+<noscript><p style="color:#fff;padding:24px">Harrier is a cross country (XC) and track and field game. It needs JavaScript to run. <a href="/courses/" style="color:#fff">The courses</a></p></noscript>
 <script type="module" src="js/main.js"></script>
 <link rel="prefetch" id="build-worker" href="js/buildWorker.js">
 <link rel="prefetch" id="sprite-worker" href="js/spriteWorker.js">

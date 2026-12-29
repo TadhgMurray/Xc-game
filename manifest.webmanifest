@@ -1,7 +1,7 @@
 {
-  "name": "Harrier, the cross country running game",
+  "name": "Harrier, the cross country and track and field game",
   "short_name": "Harrier",
-  "description": "190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track from the 800 to the 10K. Free in your browser, with a career mode.",
+  "description": "190+ real cross country courses, Mt. SAC and Van Cortlandt included, plus track and field: sprints, hurdles, jumps, throws and the distances. Free in your browser, with a career mode.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

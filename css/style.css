@@ -123,6 +123,7 @@ kbd i { font-style: normal; }
 /* a stepped edge where the panel meets the race */
 .title-wrap::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; background: var(--board); -webkit-mask: var(--strip-hills) repeat-x left bottom / 256px 8px; mask: var(--strip-hills) repeat-x left bottom / 256px 8px; pointer-events: none; }
 .wordmark { font: 400 clamp(72px, 10vw, 136px)/.78 var(--lcd); color: #fff; letter-spacing: 0; font-variation-settings: normal; margin-bottom: 4px; text-shadow: 4px 4px 0 var(--flag), 8px 8px 0 #0a0e1a; }
+.wordline { font: 400 clamp(23px, 2.4vw, 34px)/1 var(--lcd); color: var(--sun, #ffd23f); margin: 14px 0 0; }
 .title-sub { color: var(--dim); font-size: 15px; line-height: 1.35; margin: 14px 0 0; max-width: 44ch; min-height: 2.7em; }
 .title-sub .cap-c { display: block; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-sub .cap-s { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

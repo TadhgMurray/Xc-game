@@ -2,7 +2,7 @@
 
 **Play it free in your browser: [harrierxc.com](https://harrierxc.com)**
 
-Harrier is a cross country running game. You race real courses, and there's a career that starts freshman year of high school.
+Harrier is a cross country and track and field game. You race real courses and real tracks, and there's a career that starts freshman year of high school.
 
 ![A race at Van Cortlandt Park](img/site/race.jpg)
 
@@ -10,7 +10,8 @@ Harrier is a cross country running game. You race real courses, and there's a ca
 - 190+ real cross country courses. Mt. SAC is in, and Van Cortlandt, and Parliament Hill in London
 - The real race route on 150+ of them, traced from a map
 - Quick race on any course
-- A career that starts freshman year of high school, with the real State meets
+- Track and field you play yourself: sprints, hurdles, relays, jumps, throws and the decathlon
+- A career that starts freshman year of high school, with the real State meets, as a distance runner, sprinter, jumper or thrower
 - College after that, and a pro club if you get good enough
 - Coaching a high school or college team
 - Racing friends on one screen or online

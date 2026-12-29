@@ -6,6 +6,7 @@ import { esc, ordinal, clamp } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventIn, eventName } from '../data/courses.js';
 import { isMulti, isField } from '../data/events.js';
+import { isSprint } from '../data/sprints.js';
 import { markOf, markText, isBetter } from '../data/marks.js';
 import * as K from '../game/career.js';
 import * as T from '../game/tfCareer.js';
@@ -31,7 +32,7 @@ import { onPage, ask, bandPage, panel, tableHtml, BIG, logHtml, footBar, plural 
 
 /** Plays an event with you in it and gives back your mark; none for an event that can only be worked out.
  * @type {{ can: (ev: number) => boolean, play: (app: App, setup: ReturnType<typeof T.eventSetup>) => Promise<Omit<import('../game/tfMeets.js').EvRow, 'i' | 'place'> | null> } | null} */
-let player = null;
+let player = { can: (ev) => isField(ev) || isMulti(ev) || isSprint(ev), play: async (app, setup) => (await import('./eventPlay.js')).playCareerEvent(app, setup) };
 /** @param {typeof player} p */
 export const setEventPlayer = (p) => { player = p; };
 

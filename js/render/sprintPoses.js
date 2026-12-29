@@ -138,7 +138,7 @@ export function drawBack(ctx, x, y, s, tp, ph, look, kit, o) {
     /** @type {P3} */ const K = [sd * (0.09 * k + 0.33 * out), P.hipY + g.ky * (1 - 0.82 * out), g.kx * (1 - 0.6 * out)];
     /** @type {P3} */ const A = [sd * (0.075 * k + 0.24 * out), mix(P.hipY + g.ay, K[1] - 0.1, out), g.ax];
     /** @type {P3} */ const F = [sd * (0.08 * k + 0.42 * out), mix(P.hipY + g.fy, K[1] - 0.15, out), g.fx];
-    seg(H, K, [w(0.155), w(0.105)], look.skin, Math.min(K[2] / 2, 0.1)); seg(K, A, [w(0.105), w(0.062)], look.skin, Math.min(K[2], A[2]));
+    const thigh = Math.min(K[2] / 2, 0.1); seg(H, K, [w(0.155), w(0.105)], look.skin, thigh); seg(K, A, [w(0.105), w(0.062)], look.skin, Math.min(K[2], A[2]));
     const a = at(...A), f = at(...F);
     part(Math.min(A[2], F[2]) - 0.02, () => {
       limb(ctx, [...a, ...f], [w(0.1), w(0.1)], '#ff5a36');
@@ -146,7 +146,7 @@ export function drawBack(ctx, x, y, s, tp, ph, look, kit, o) {
       ellipses(ctx, '#fff', [[a[0], a[1] - 0.02, w(0.035), w(0.03)]]);
     });
     /** @type {P3} */ const m = [mix(H[0], K[0], 0.42), mix(H[1], K[1], 0.42), mix(H[2], K[2], 0.42)];
-    seg([H[0], H[1] + 0.02, H[2]], m, [w(0.2), w(0.175)], kit.shorts, Math.min(0, m[2] / 2) - 0.01);
+    seg([H[0], H[1] + 0.02, H[2]], m, [w(0.2), w(0.175)], kit.shorts, Math.min(0, thigh) - 0.005); // (straight after their own thigh: a leg going back is still in them)
   });
   const S = { u: P.hipY + P.sy, f: P.sx }, c = Math.sign(Math.cos(P.lean)) || 1;
   P.arms.forEach((A, i) => {

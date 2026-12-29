@@ -8,7 +8,7 @@ import { RNG } from '../util.js';
 
 /** @typedef {import('./figure.js').Cam} Cam */
 /** @typedef {import('../ui/screenTypes.js').Course} Course */
-/** @typedef {'side' | 'high' | 'vault' | 'ring' | 'put' | 'near' | 'far' | 'deep'} View side: the runway; ring, put: from behind the thrower; near, far, deep: out where it lands */
+/** @typedef {'side' | 'high' | 'vault' | 'ring' | 'put' | 'near' | 'far' | 'deep' | 'camp'} View side: the runway; ring, put: from behind the thrower; near, far, deep: out where it lands; camp: where they wait between goes (camp.js) */
 /** @typedef {{ cv: HTMLCanvasElement, C: Cam, surf: string, indoor: boolean }} Picture */
 
 /** how many of a picture's own units one of its pixels is; how high a picture is */
@@ -17,8 +17,9 @@ export const ART = 2, H = 690;
 const SIDE = { W: 5000, near: 1.55, at: -7 };
 /** from a place in the field: from, to, in the field's own meters (outdoors) @type {Record<string, { W: number, cam: [number, number, number], look: [number, number, number], F?: number, cx?: number, cyS?: number, cs: number }>} */
 const FROM = {
-  high: { W: 2800, cam: [43, -19, 1.6], look: [48.4, -0.6, 1.75], F: 2000, cx: 1900, cyS: 280, cs: 60 },
+  high: { W: 2900, cam: [34, -21, 1.7], look: [48.4, -0.6, 1.75], F: 2450, cx: 1950, cyS: 280, cs: 60 },
   vault: { W: 3000, cam: [45.5, -21, 1.9], look: [45.5, 0, 1.9], F: 1150, cx: 2250, cyS: 440, cs: 60 },
+  camp: { W: 2400, cam: [8, -12.5, 1.9], look: [8, 0, 1.9], F: 1150, cx: 1200, cyS: 168, cs: 60 },
   ring: { W: 1650, cam: [-61, -8, 3.3], look: [-41, -8, -0.2], cs: 290 },
   put: { W: 1650, cam: [-60, -8, 4.2], look: [-41, -8, -1.2], cs: 290 },
   near: { W: 1650, cam: [-46, -8, 9], look: [-18, -8, 0], cs: 290 },
@@ -27,6 +28,8 @@ const FROM = {
 };
 /** under a roof the high jump and the ring are in other places: what the field's own are moved by @type {Record<string, [number, number]>} */
 const ROOF = { high: [-22.5, 0], vault: [-22.5, 0], ring: [25.5, 8], put: [25.5, 8] };
+/** how near nobody else stands about: what's painted for the event would go over them, m @type {Record<string, number>} */
+const CLEAR = { high: 34, vault: 24, camp: 24 };
 const nap = () => new Promise((r) => { setTimeout(r, 0); });
 
 /** a race there that's never run, for its place, hour and weather @param {Course} course @param {string} [hour] */
@@ -65,7 +68,7 @@ async function fromField(s, race, view) {
   const ch = s.chase, items = ch.itemsFrom, lens = ch.lens, I = infieldOf(ch), put = (/** @type {[number, number, number]} */ [al, ac, z]) => [...W2(I, al + o[0], ac + o[1]), I.z + z];
   const [x, y, z] = put(V.cam), [lx, ly, lz] = put(V.look), pitch = Math.atan2(z - lz, Math.hypot(lx - x, ly - y));
   ch.runnersFrom = () => {}; ch.snap = () => {};
-  ch.itemsFrom = function own(/** @type {unknown[]} */ ...a) { return items.apply(this, a).filter((/** @type {{ k: string }} */ i) => i.k !== 'cage' && i.k !== 'finish'); };
+  ch.itemsFrom = function own(/** @type {unknown[]} */ ...a) { return items.apply(this, a).filter((/** @type {{ k: string, d?: number }} */ i) => i.k !== 'cage' && i.k !== 'finish' && !(i.k === 'scn' && (i.d ?? 99) < (CLEAR[view] ?? 0))); };
   ch.lens = function own(/** @type {number} */ W, /** @type {number} */ Hv) { lens.call(this, W, Hv); this.F = F; this.cx = cx; this.cyS = cyS; };
   ch.setCamera = function own() { Object.assign(this, { cs: Math.min(V.cs, s.geom.lap * 0.7), lat: 0, roll: 0, yaw: Math.atan2(ly - y, lx - x), pitch, cam: { x, y, z } }); return s.follow; };
   for (let i = 0; i < 4; i++) { s.frame(0.016); await nap(); }

@@ -4,7 +4,7 @@ import { esc } from '../js/util.js';
 
 export const HOME = 'https://harrierxc.com/';
 /** what the game is called wherever a link to it shows */
-export const TITLE = 'Harrier, the cross country running game';
+export const TITLE = 'Harrier, the cross country and track and field game';
 export const NOTE = 'Harrier is a game. It has no tie to the places or meets in it.';
 /** @param {unknown} o as it goes in a page's script */
 export const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
