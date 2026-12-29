@@ -47,7 +47,7 @@
 .sst::before { color: #e3dcc8; }
 .sst i, .sst b { position: absolute; left: 0; top: 0; overflow: hidden; height: 100%; }
 .sst i { width: var(--pot); color: #a59f8d; } .sst b { width: var(--now); color: var(--ink); }
-.sst-q { color: var(--mute); font-weight: 700; margin-left: 2px; font-size: 13px; }
+.sst-w { display: inline-block; white-space: nowrap; flex: none; } .sst-q { color: var(--mute); font-weight: 700; margin-left: 2px; font-size: 13px; }
 table.res .sst { font-size: 15px; } .big-sst .sst { font-size: 26px; }
 .sees { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 22px; } .sees > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .tshout { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; margin: 2px 0 6px; } .tshout .label { margin: 0 4px 0 0; } .tshout .cbtn { padding: 5px 9px; font-size: 14px; min-height: 32px; } .tshout .cbtn:disabled { opacity: .45; } .tshout small { color: #b9c0dc; }

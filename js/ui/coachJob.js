@@ -25,6 +25,8 @@ import { foldRow, wireFolds } from './digest.js';
 /** where a page goes back to, and how the save is written @typedef {{ back: () => void, save: () => void }} Way */
 
 const YEAR = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
+/** their year at school, or how old a pro is @param {any} d @param {any} a */
+const yearOf = (d, a) => (d.tier === 'pro' ? `Age ${a.age}` : YEAR[a.yr - 1] ?? '');
 const RELAY = /** @type {Record<string, string>} */ ({ '4x100': '4×100', '4x200': '4×200', '4x400': '4×400', '4x800': '4×800', dmr: 'Distance medley', smr: 'Sprint medley' });
 /** @param {string} t */
 const Up = (t) => t.replace(/^./, (x) => x.toUpperCase());
@@ -149,7 +151,7 @@ export function talkPage(app, d, way, said = null) {
   if (!x) return way.back();
   const a = /** @type {any} */ (x.a), wk = d.sched.at(d.wi)?.week;
   bandPage(app, {
-    crumbs: `${backBtn(d)}<span class="tag">Talk</span>${wk > 0 ? `<span>Week ${wk}</span>` : ''}`, title: esc(fullName(a)), head: `<p class="lead">${esc(YEAR[a.yr - 1] ?? '')}. ${esc(x.title)}.<br>${esc(x.lead)}</p>`, screen: 'cj-talk', style: 'display:grid;gap:18px',
+    crumbs: `${backBtn(d)}<span class="tag">Talk</span>${wk > 0 ? `<span>Week ${wk}</span>` : ''}`, title: esc(fullName(a)), head: `<p class="lead">${esc(yearOf(d, a))}. ${esc(x.title)}.<br>${esc(x.lead)}</p>`, screen: 'cj-talk', style: 'display:grid;gap:18px',
     body: `<div class="cj-cols talk">${panel('What you know', `<dl class="cj-know">${x.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="muted" style="margin:12px 0 0">${esc(PERS[/** @type {keyof typeof PERS} */ (RT.persOf(a))]?.label ?? '')}. ${seenHtml(d, a, a.g ? { real: S_real(a) } : {})}</p>`)}
       <div class="decide"><p class="bus-q" style="margin-top:0">"${esc(x.q)}"</p>${said || x.told ? `<p class="cj-told">You asked. ${esc(said?.t ?? x.told ?? '')}</p>` : ''}<div class="dopts cj-says">${x.says.map((s) => `<button class="plan" data-cj="say" data-i="${s.i}"><b>${esc(s.say)}</b><span>${esc(s.sub)}</span></button>`).join('')}</div></div></div>`,
     foot: footBar('One talk a week', '', `<button class="btn" data-cj="back" ${BIG}>Not now</button>`),
@@ -214,7 +216,7 @@ export function runnerPage(app, d, a, way, o = {}) {
   const reads = `<table class="res cj-read"><tbody>${read(d, a).map((r) => `<tr><td>${esc(r.what)}</td><td>${starRow(r.now)}</td><td class="r"><span class="tag${r.trend === 'Up' ? ' green' : r.trend === 'Down' ? ' red' : ''}">${r.trend}</span></td></tr>`).join('')}</tbody></table>`;
   bandPage(app, {
     crumbs: `${backBtn(d)}<span class="tag">${a.g ? 'Athlete' : 'Runner'}</span>`, title: esc(fullName(a)), screen: 'cj-runner', style: 'display:grid;gap:18px',
-    head: `<p class="lead"><span class="big-sst on-dark">${starRow(st.now, st.pot, S.SURE[st.sure])}</span><br>${esc(YEAR[a.yr - 1] ?? '')}, ${esc(PERS[/** @type {keyof typeof PERS} */ (RT.persOf(a))]?.label.toLowerCase() ?? '')}. ${[`You're still guessing.`, `You have a fair idea of ${F ? 'her' : 'him'}.`, `You know ${F ? 'her' : 'him'} well.`][st.sure]}</p>`,
+    head: `<p class="lead"><span class="big-sst on-dark">${starRow(st.now, st.pot, S.SURE[st.sure])}</span><br>${esc(yearOf(d, a))}, ${esc(PERS[/** @type {keyof typeof PERS} */ (RT.persOf(a))]?.label.toLowerCase() ?? '')}. ${[`You're still guessing.`, `You have a fair idea of ${F ? 'her' : 'him'}.`, `You know ${F ? 'her' : 'him'} well.`][st.sure]}</p>`,
     body: `<div class="cj-cols">${panel(`How ${F ? 'she' : 'he'}'s coming along`, bars)}<div class="cj-side">${panel(esc(theirs(d, 'read', a)), reads)}${seasonPanel(d, a)}</div></div>${yearsPanel(d, a)}${worksPanel(a)}${o.more ?? ''}`,
     foot: footBar(esc(shortName(a)), a.injury ? `Hurt, ${plural(a.injury, 'week')}` : a.sore ? `Sore ${esc(a.sore)}` : '', `<button class="btn dark" data-cj="back" ${BIG}>Done</button>${can ? '<button class="btn" data-cj="talk">Talk</button>' : ''}${o.extra ?? ''}`),
   });

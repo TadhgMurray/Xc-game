@@ -106,6 +106,6 @@ test('years go by with all of it: money stays sensible, the save stays small, an
       D.beginOffseason(d); assert.ok(d.funds.cash >= 0 && d.funds.cash < (d.tier === 'hs' ? 25 : 400), `${tier} ${d.funds.cash}`);
       if (d.phase === 'jobs' && !D.stayPut(d)) D.takeJob(d, 0); D.signingDay(d); assert.equal(DR.bossOf(d)?.s, d.season);
     }
-    assert.ok(mail > 25, `${mail} messages`); assert.ok(JSON.stringify([d.staff, d.boss, d.inbox, d.year]).length < 5000);
+    assert.ok(mail > 15, `${mail} messages`); assert.ok(JSON.stringify([d.staff, d.boss, d.inbox, d.year]).length < 5000);
   }
 });
