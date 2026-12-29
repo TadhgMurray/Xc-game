@@ -187,6 +187,7 @@ const short = (d, n, t) => t.replace(/\{([abcm])\}/g, (_, k) => (k === 'm' ? `th
 export function sceneOf(d) {
   const n = d.chem?.now, S = n?.key === keyOf(d) ? SCENES[n.k] : null;
   if (!n || !S || (n.a && !byId(d, n.a)) || (n.b && !byId(d, n.b))) return null;
+  if (captain(d)) n.c = captain(d)?.id; // (named, or another picked, since it came up)
   const opts = S.opts.flatMap((o, i) => { const say = o.say[n.say[i] ?? 0] ?? o.say[0]; return (say + o.sub).includes('{c}') && !captain(d) || o.lead && !captain(d) ? [] : [{ i, say: short(d, n, say), sub: short(d, n, o.sub) }]; });
   return { label: fill(d, n, S.label), text: fill(d, n, S.open[n.open] ?? S.open[0]), opts };
 }
