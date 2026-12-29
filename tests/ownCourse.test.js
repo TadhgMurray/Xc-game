@@ -4,7 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const mem = new Map();
-globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); }, key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } });
+const STORE = /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); }, key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } });
+globalThis.localStorage ??= STORE;
+/** this file's own store for one test, whatever another file run with it has set (sim.test.js) @param {any} t */
+const ownStore = (t) => { const was = globalThis.localStorage; globalThis.localStorage = STORE; mem.clear(); t.after(() => { globalThis.localStorage = was; }); };
 
 const O = await import('../js/game/ownCourse.js');
 const { canRace, madeLong, troubles } = await import('../js/game/ownCheck.js');
@@ -114,8 +117,8 @@ test('a code from anybody: cut, changed, too long or full of junk is turned away
   assert.equal(O.cleanDoc(null), null); assert.equal(O.cleanDoc({ pts: 'x' }), null);
 });
 
-test('kept, renamed, copied and deleted; its times stay when only its looks change', () => {
-  mem.clear();
+test('kept, renamed, copied and deleted; its times stay when only its looks change', (t) => {
+  ownStore(t);
   const key = S.saveOwn(DOCS.eight), id = S.ownCourses()[0].id;
   assert.ok(key && courseById(id)?.own);
   S.renameOwn(String(key), 'Mill Bend'); assert.equal(S.ownList()[0].doc.name, 'Mill Bend');
@@ -128,8 +131,8 @@ test('kept, renamed, copied and deleted; its times stay when only its looks chan
   for (let i = 0; i < S.MOST + 3; i++) S.saveOwn(DOCS.tiny); assert.equal(S.ownList().length, S.MOST);
 });
 
-test('it is in none of the game\'s own lists, its times are in its own', () => {
-  mem.clear();
+test('it is in none of the game\'s own lists, its times are in its own', (t) => {
+  ownStore(t);
   const n = COURSES.length; S.saveOwn({ ...DOCS.eight, name: 'Zebra Loop' });
   const c = S.ownCourses()[0];
   assert.equal(COURSES.length, n); assert.ok(!COURSES.some((x) => x.own)); assert.ok(!venueList().xc.some((v) => v.id.startsWith('own_')));

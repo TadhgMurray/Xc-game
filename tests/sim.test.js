@@ -251,6 +251,7 @@ await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
+await import('./ownCourse.test.js');
 await import('./sameRace.test.js');
 await import('./raceWarm.test.js');
 await import('./decider.test.js');
