@@ -1,7 +1,7 @@
 // Is a player's own course (ownCourse.js) one that can be raced? What is wrong with it, in plain words, where, and what would put it right.
 
 import { clamp } from '../util.js';
-import { BUILDINGS, LAND, LIMITS, WIDTHS, fromHouse, fromShore, heightOf, lineOf, raceOf, roomAt } from './ownCourse.js';
+import { BUILDINGS, LAND, LIMITS, fromHouse, fromShore, heightOf, lineOf, raceOf, roomAt } from './ownCourse.js';
 
 /** @typedef {import('./ownCourse.js').OwnDoc} OwnDoc */
 /** @typedef {import('./ownCourse.js').Line} Line */
@@ -107,13 +107,14 @@ export function madeLong(doc, D) {
   if (Math.abs(f - 1) < 1e-9) return all;
   if (f > 2.2 || f < 0.4) return null;
   // (as near as the points can be set down: a few sizes tried, the nearest to it taken)
-  let best = /** @type {OwnDoc | null} */ (null), off = Infinity;
-  for (let i = 0, k = f; i < 24 && off > 0.3; i++) {
+  let best = /** @type {OwnDoc | null} */ (null), off = Infinity, near = f;
+  for (let i = 0, k = f; i < 90 && off > 0.3; i++) {
     const d = sized(all, k), m = d && lineOf(d);
     if (!d || !m) break;
     const e = D / laps - m.len;
-    if (Math.abs(e) < off) { off = Math.abs(e); best = d; }
-    k *= 1 + (e / m.len) * (i % 5 ? 0.9 : 0.6);
+    if (Math.abs(e) < off) { off = Math.abs(e); best = d; near = k; }
+    if (i > 22) k = near * (1 + (i % 2 ? 1 : -1) * (i - 22) * 3e-5); // (around the nearest so far, a hair at a time)
+    else k *= 1 + (e / m.len) * (i % 5 ? 0.9 : 0.6);
   }
   if (!best) return doc.loop ? all : null;
   const m = /** @type {Line} */ (lineOf(best));
@@ -130,4 +131,3 @@ function sized(doc, k) {
     trees: doc.trees.map((t) => [r(x(t[0])), r(y(t[1]))]).filter(on), ponds: doc.ponds.map((p) => [r(x(p[0])), r(y(p[1])), ...p.slice(2)]).filter(on), blds: doc.blds.map((b) => [r(x(b[0])), r(y(b[1])), ...b.slice(2)]).filter(on),
     fences: doc.fences.map((f) => [r(x(f[0])), r(y(f[1])), r(x(f[2])), r(y(f[3])), f[4]]).filter((f) => on(f) && on(f.slice(2))) };
 }
-/** the widths' own words */ export const widthWord = (/** @type {number} */ k) => WIDTHS[k].label;

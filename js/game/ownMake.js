@@ -19,7 +19,7 @@ function straightest(l, doc) {
   for (let i = 0; i < l.n; i += 10) {
     let bend = 0, room = 60;
     for (let k = -40; k <= 70; k += 5) { const j = ((i + k) % l.n + l.n) % l.n; bend += Math.min(1, 40 / l.r[j]); for (const w of doc.woods) room = Math.min(room, Math.hypot(w[0] - l.X[j], w[1] - l.Y[j]) - w[2]); }
-    for (let j = 0; j < l.n; j += 5) if (Math.min(Math.abs(j - i), l.n - Math.abs(j - i)) > 60 && Math.hypot(l.X[j] - l.X[i], l.Y[j] - l.Y[i]) < 130) { bend += 9; break; } // (not where it comes by again)
+    for (let j = 0; j < l.n; j += 5) if (Math.min(Math.abs(j - i), l.n - Math.abs(j - i)) > 60 && Math.hypot(l.X[j] - l.X[i], l.Y[j] - l.Y[i]) < 130) { bend += 40; break; } // (not where it comes by again)
     const v = room * 0.05 - bend - (l.terr[i] ? 6 : 0);
     if (v > best) { best = v; at = i; }
   }

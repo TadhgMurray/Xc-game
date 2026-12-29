@@ -35,7 +35,7 @@ export class CreatorMap {
   fit() {
     const l = lineOf(this.hands.doc()); let [a, b, c, d] = [0, 0, LAND, LAND];
     if (l) { a = b = Infinity; c = d = -Infinity; for (let i = 0; i < l.n; i += 4) { a = Math.min(a, l.X[i]); c = Math.max(c, l.X[i]); b = Math.min(b, l.Y[i]); d = Math.max(d, l.Y[i]); } const m = 110; a -= m; b -= m; c += m; d += m; }
-    this.k = clamp(Math.min(this.W / (c - a), this.H / (d - b)), this.least(), 4); this.x = (a + c) / 2; this.y = (b + d) / 2;
+    this.k = clamp(Math.min(this.W / (c - a), (this.H - 44) / (d - b)), this.least(), 4); this.x = (a + c) / 2; this.y = (b + d) / 2 - 22 / this.k; // (clear of the buttons along the top)
     this.hold(); this.draw();
   }
   least() { return Math.min(this.W, this.H) / LAND * 0.96; }

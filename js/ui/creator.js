@@ -220,6 +220,7 @@ export function edit(app, start, key = null, dice = false) {
   function after() {
     bad = troubles(doc); if (sel && sel.k !== 'fin' && !doc[sel.k][sel.i]) sel = null;
     tell(); panel();
+    if (document.activeElement === document.body) $opt('#cr-map')?.focus({ preventScroll: true }); // (the button pressed is gone: the keys still work)
     clearTimeout(saving); if (changed) saving = window.setTimeout(save, 500);
   }
   function save() { clearTimeout(saving); if (!changed || doc.pts.length < 2) return true; const k = saveOwn(doc, key); if (k) { key = k; changed = false; return true; } full(app); return false; }
@@ -370,6 +371,7 @@ export function edit(app, start, key = null, dice = false) {
     profile(c.Z); map.draw();
   }
   function hint() {
+    if (tool === 'things' && !sel && pick.thing[0] === 'f') return 'Drag to draw it. It opens where the line goes through.';
     if (tool !== 'route') return HINTS[tool];
     const n = doc.pts.length;
     if (!n) return 'Tap to put down the first point of your course.';
@@ -394,7 +396,7 @@ export function edit(app, start, key = null, dice = false) {
   const slider = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ v, /** @type {[number, number, number?]} */ [a, b, by = 1], unit = 'm') => `<div class="cr-slide"><label class="label" for="cr-${k}">${label} <b data-val="${k}">${v}${unit && ` ${unit}`}</b></label><input type="range" id="cr-${k}" data-s="${k}" data-unit="${unit}" min="${a}" max="${b}" step="${by}" value="${v}"></div>`;
   const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts, /** @type {string | number} */ v) => `<div>${label ? `<span class="label">${label}</span>` : ''}<div class="seg" data-k="${k}">${segButtons(opts, v)}</div></div>`;
   const chips = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string, string?][]} */ opts, /** @type {string | number} */ v) => `<div>${label ? `<span class="label">${label}</span>` : ''}<div class="chips" data-k="${k}">${opts.map(([o, t, col]) => `<button class="chip ${o === v ? 'on' : ''}" data-v="${o}">${col ? `<i style="background:${col}"></i>` : ''}${t}</button>`).join('')}</div></div>`;
-  const DEL = '<button class="btn small" data-a="del">Delete it</button>';
+  const DEL = '<button class="btn small" data-a="del">Delete it</button><button class="btn small" data-a="done">Done</button>';
   function panel() {
     const el = $opt('#cr-panel'); if (!el) return;
     for (const b of $$('.cr-tools button')) { const is = b.dataset.tool === tool; b.classList.toggle('on', is); b.setAttribute('aria-selected', String(is)); }
@@ -444,6 +446,7 @@ export function edit(app, start, key = null, dice = false) {
     if (a === 'undo') step(undo, redo); else if (a === 'redo') step(redo, undo);
     else if (a === 'in' || a === 'out') map.zoom(a === 'in' ? 1.5 : 1 / 1.5); else if (a === 'fit') map.fit();
     else if (a === 'del') drop();
+    else if (a === 'done') { sel = null; after(); }
     else if (a === 'less' || a === 'more') { const f = raceOf(doc)?.laps ?? 1; set({ laps: clamp(a === 'more' ? Math.floor(f + 1.001) : Math.ceil(f - 1.001), 1, LIMITS.laps), dist: 0 }); }
     else if (a === 'turn') { sel = null; set(turned()); }
     else if (a === 'loop') { sel = null; set(doc.loop ? { loop: false, laps: 1, dist: 0, fin: 0 } : { loop: true, laps: n, fin: 0 }); }

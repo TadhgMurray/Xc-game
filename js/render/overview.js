@@ -657,7 +657,7 @@ export function preloadThumbs(ids, live) {
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
 /** the photograph under the course @param {Sheet} m @param {HTMLImageElement | HTMLCanvasElement} im */
 function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
-  ctx.fillStyle = PHOTO_MAPS[course.id] ? (RELIEF.has(course.id) ? '#d6deb2' : '#6f7a52') : course.theme.grass; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = PHOTO_MAPS[course.id] ? (RELIEF.has(course.id) ? '#d6deb2' : '#6f7a52') : course.theme?.grass ?? '#6f7a52'; ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(PHOTO_MAPS[course.id] ?? OWN_MAP)));
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
