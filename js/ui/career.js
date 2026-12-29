@@ -29,7 +29,7 @@ import { minutesPanel } from './minutes.js';
 import { inJv } from '../game/varsity.js';
 import { canSkip, canStudy } from '../game/early.js';
 import { careerSeason, careerSeasons, wireSeasons, xcTable } from './seasons.js';
-import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
+import { winterPages, proPanel, proEndHtml, trackEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
 import { endPanels, lastPanel, wirePast } from './pastRunners.js';
@@ -214,7 +214,7 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>${needHtml(c, null)}`;
-  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
+  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.watching(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + needHtml(c, meet) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet), dk = K.divFor(c.tier, c.sex), at = course ? meetTimeText(meet.name, course, meetDistance(meet, course, dk, c.sex), dk) : '';
@@ -607,7 +607,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
+    body: `${trk ? (indoor ? '' : trackEndHtml(c)) : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));

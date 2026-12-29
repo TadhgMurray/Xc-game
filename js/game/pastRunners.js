@@ -52,6 +52,8 @@ export function lastRace(c, meet, more) {
   if (c.part !== 'track') return 'Your last cross country race';
   return c.track?.season === 'indoor' ? 'Your last indoor meet' : 'Your last track meet';
 }
+/** Who is there for the very last race of all, the last meet of the last spring: the one before it, or indoors, isn't it. @param {Career} c */
+export const watching = (c) => (c.part === 'track' && c.track?.season !== 'indoor' ? whoCame(c) : '');
 
 // --- the page that stays -----------------------------------------------------------
 /** @param {Result} h */
@@ -90,7 +92,7 @@ const rowMark = (x) => (x.track ? markOf(x.event ?? 0, x) : x.time);
 
 /** What's kept of a career. @param {Career} c @param {number} [now] @returns {Past} */
 export function pastOf(c, now = Date.now()) {
-  const raced = c.history.filter((x) => x.place), end = raced[raced.length - 1], meets = [...new Set(c.history.map((x) => x.meet))];
+  const raced = c.history.filter((x) => x.place), end = raced[raced.length - 1], lastOne = c.history[c.history.length - 1], meets = [...new Set(c.history.map((x) => x.meet))];
   const cut = (/** @type {number | null | undefined} */ t) => (t ? Math.round(t * 100) / 100 : null);
   const a = /** @type {import('./career.js').Attrs} */ (Object.fromEntries(Object.entries(c.ath.a).map(([k, v]) => [k, Math.round(v)])));
   return {
@@ -98,7 +100,7 @@ export function pastOf(c, now = Date.now()) {
     path: [...new Set([c.from?.name, c.prog ? programById(c.prog)?.name : null, c.tier === 'pro' || !c.from ? c.team.name : null].filter((x) => !!x).map(String))],
     seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1 && !/^US team/.test(t.label)).length, peak: Math.max(c.peak ?? 0, c.grp ? 0 : ovr(a)),
     end: end ? moment(end, `${ordinal(Number(end.place))} of ${end.of}${rowMark(end) && c.grp ? `, ${markText(end.event ?? 0, rowMark(end), { tier: end.tier })}` : ''}${end.time && !c.grp ? ` in ${fmtTime(end.time, end.track ? 2 : 1)}` : ''}.`) : null,
-    said: isLast(c), came: isLast(c) && c.history[c.history.length - 1]?.place ? whoCame(c) : '', moments: moments(c),
+    said: isLast(c), came: isLast(c) && lastOne?.place && lastOne.track && !lastOne.indoor ? whoCame(c) : '', moments: moments(c),
     trophies: c.trophies.map((t) => [t.label, t.place, t.s]), honors: careerHonors(c).map((x) => [honorText(x), x.s]),
     prs: Object.entries(c.track?.prs ?? {}).flatMap(([ev, p]) => (p ? [/** @type {[number, number, string, number]} */ ([Number(ev), Number(cut(markOf(ev, p))), p.meet, p.s])] : [])),
     met: Object.values(c.h2h).flatMap((x) => (x?.nm && x.w + x.l > 2 ? [/** @type {[string, string, number, number]} */ ([x.nm, x.tm ?? '', x.w, x.l])] : [])).sort((x, y) => y[2] + y[3] - x[2] - x[3]).slice(0, 8),

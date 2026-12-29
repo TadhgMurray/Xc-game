@@ -29,6 +29,7 @@ import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { teamAt } from './tfCareer.js';
+import { setSummer, needTime } from './diamond.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
@@ -51,7 +52,7 @@ export { estimate, hurdling };
  *   why: K.TrackWhy | null, unattached: boolean, relay: RelayPick | null, done: Partial<Record<Ev, Done>>,
  *   dayForm: number }} MeetState
  * @typedef {{ prs: Partial<Record<number, PR>>, events: number[], ievents: number[], chosen?: boolean,
- *   season?: string, cur?: MeetState | null }} TrackState
+ *   season?: string, cur?: MeetState | null, dl?: number }} TrackState (dl: the season whose Diamond League meets ask for a time)
  * @typedef {import('./career.js').Team} Team
  * @typedef {import('./workouts.js').Ath & { id: string, hrd?: number }} Ath
  * @typedef {K.Result} HistEntry
@@ -160,6 +161,7 @@ export function setEvents(c, evs) {
   const ok = pickEvents(evs, eventsFor(c));
   if (ok.length && I.isIndoor(c)) t.ievents = ok;
   else if (ok.length) { t.events = ok; t.chosen = true; }
+  if (c.part === 'track' && !I.isIndoor(c)) setSummer(c, c.wi + 1);
   return seasonEvents(c, t);
 }
 
@@ -234,15 +236,15 @@ export function trackSchedule(c) {
   return calendar([
     M(2, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 4, lvl: 0, clubs: true, events: COL_EV }),
     // the Pre's men run the Bowerman Mile and Bislett's the Dream Mile; the women a 1500
-    M(4, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: DL_EV }),
-    M(5, { key: 'tbislett', name: 'Bislett Games', course: 'bislett', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: DL_EV }),
-    M(7, { key: 'tnyc', name: 'NYC Grand Prix', course: 'icahn', n: 14, teams: 12, lvl: 0, depth: 2, big: true, intl: true,
+    M(4, { key: 'tpre', dl: true, name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: DL_EV }),
+    M(5, { key: 'tbislett', dl: true, name: 'Bislett Games', course: 'bislett', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: DL_EV }),
+    M(7, { key: 'tnyc', dl: true, name: 'NYC Grand Prix', course: 'icahn', n: 14, teams: 12, lvl: 0, depth: 2, big: true, intl: true,
       events: [800, 1500, 3000, SC3000, 5000] }),
     M(9, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National',
       qualify: { top: 3 }, events: COL_EV }),
-    M(11, { key: 'tmonaco', name: 'Herculis', course: 'louis2', n: 14, teams: 14, lvl: 2, depth: 2, big: true, intl: true,
+    M(11, { key: 'tmonaco', dl: true, name: 'Herculis', course: 'louis2', n: 14, teams: 14, lvl: 2, depth: 2, big: true, intl: true,
       events: [800, 1500, 3000, SC3000, 5000] }),
-    M(13, { key: 'tzurich', name: 'Weltklasse Zürich', course: 'letzigrund', n: 12, teams: 12, lvl: 2, depth: 2, big: true,
+    M(13, { key: 'tzurich', dl: true, name: 'Weltklasse Zürich', course: 'letzigrund', n: 12, teams: 12, lvl: 2, depth: 2, big: true,
       intl: true, champ: 'Diamond League', events: [800, 1500, SC3000, 5000] }),
   ]);
 }
@@ -385,6 +387,7 @@ export function startTrack(c, events) {
   K.syncBody(c);
   if (a.body) K.calmBody(a, fromIndoor ? 0.8 : 0.4, 'track');
   c.sched = trackSchedule(c);
+  if (c.tier === 'pro') { t.dl = c.season; setSummer(c, 0); }
   K.note(c, `Track season, the ${t.events.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
@@ -535,7 +538,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
+    teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet, placedHere(c, meet)), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {
@@ -566,14 +569,13 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
   const have = include.reduce((s, x) => s + x.athletes.length, 0);
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // a pool of runners, the best of it taken: a seeded section, or a final's qualifiers
-  const nT = meet.teams ?? need;
-  const f = makeField(rng, { divKey: K.divFor(tier, sex), nTeams: nT,
-    perTeam: Math.max(1, Math.ceil((need * (meet.depth ?? 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl,
+  const nT = meet.teams ?? need, per = Math.max(1, Math.ceil((need * (meet.depth ?? 1)) / nT)), out = [myTeam.id, ...include.map((x) => x.team.id)];
+  const col = tier === 'college' ? collegePool(meet, sex, prog, strength, has) : {};
+  const f = makeField(rng, { divKey: K.divFor(tier, sex), nTeams: nT, perTeam: per, level: BASE_LEVEL[tier] + meet.lvl,
     clubs: !!meet.clubs, avoid: include.flatMap((x) => x.athletes), event: ev,
     // only a few clubs: a rival's club still fields others
-    exclude: meet.clubs ? [myTeam.id] : [myTeam.id, ...include.map((x) => x.team.id)],
-    ...(tier === 'hs' && meet.local ? { region, pool } : {}),
-    ...(tier === 'college' ? collegePool(meet, sex, prog, strength, has) : {}) });
+    exclude: meet.clubs ? [myTeam.id] : out,
+    ...(tier === 'hs' && meet.local ? { region, pool } : {}), ...col, ...(col.only && prog ? guests(col.only, { out, per, need, prog, sex }) : {}) });
   // the event's specialists: speed for an 800, hurdling for a steeple
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   const real = tier === 'hs' ? realFront(meet, sex === 'F' ? 'hsG' : 'hsB', evMeters(ev)) : null;
@@ -591,6 +593,24 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
   }
   for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
   return { entrants, teams };
+}
+/** the most a school brings to an event at a conference meet too small to fill it by itself */
+const AT_CONF = 4;
+/**
+ * A conference of a few schools: four a school in each event, and the rest of the field from its region. They run as guests, and only the
+ * conference's own are placed (confPlace). @param {string[]} only the conference's @param {{ out: string[], per: number, need: number, prog: import('./programs.js').Program, sex: K.Sex }} o
+ */
+function guests(only, { out, per, need, prog, sex }) {
+  const own = only.filter((id) => !out.includes(id)).length;
+  if (own * per >= need) return {};
+  const each = Math.max(per, AT_CONF);
+  return { only: null, prefer: only, near: programsFor(sex, divOf(prog)).filter((p) => p.region === prog.region).map((p) => p.id), perTeam: each, nTeams: own + Math.max(0, Math.ceil((need - own * each) / each)) };
+}
+/** The schools whose runners are placed at a conference's meet, or null: everyone is. @param {{ pool?: string }} meet @param {K.Sex} sex @param {import('./programs.js').Program | null | undefined} prog @param {import('./programs.js').Has} [has] */
+export const placedAt = (meet, sex, prog, has = null) => (prog && meet.pool === 'conf' ? confIn(prog, sex, has) : null);
+/** Where someone came among those a conference places. @param {{ results(): { place: number, r: { teamId: string } }[] }} race @param {string[] | null} ids @param {number} place */
+export function confPlace(race, ids, place) {
+  return ids ? 1 + race.results().filter((x) => x.place < place && ids.includes(x.r.teamId)).length : place;
 }
 /**
  * College meets draw on the conference, the region or the best.
@@ -687,13 +707,15 @@ export function recordTrackRace(c, race, meet, ev0) {
 function raced(c, { race, meet, ev, P, entry, out: o, t, cur }) {
   Object.assign(entry, { place: P.place, time: P.time, rating: ratingOf(race, P.r) }); // performance rating (sim/rating.js)
   if (cur.unattached) entry.unattached = true;
+  const at = cur.unattached ? P.place : confPlace(race, placedHere(c, meet), P.place);
+  if (at !== P.place) { entry.cp = at; o.lines.push(`${ordinal(at)} of the ${confName(c)} runners. The others were guests, and don't score.`); }
   if (cur.events.indexOf(ev) > 0) { entry.double = true; o.lines.push('Second race of the double.'); }
   prOrSb(c, { ev, time: P.time, meet, entry, out: o, prev: t.prs[ev] });
   o.lines.push(...ratingLines(c, entry));
   if (c.raceForm) formLine(c, race.D, `${meet.name} ${eventName(ev)}`, entry, o);
   applyTrackRaceEffects(c.ath, race, ev, P.place);
   o.lines.push(...RV.afterRace(c, race, meet, ev)); // rivals and the head-to-head
-  trackTrophy(c, meet, ev, P.place);
+  trackTrophy(c, meet, ev, at);
   const tone = P.place <= 3 || entry.pr ? 'good' : '';
   K.note(c, `${meet.name}, ${eventName(ev)}: ${ordinal(P.place)} of ${entry.of} in ${fmtMark(P.time)}${entry.pr ? ' (PR)' : ''}.`, tone);
 }
@@ -739,6 +761,12 @@ function formLine(c, D, what, entry, o) {
   o.lines.push(`Race-day form: ${signPct(f)} (${L.label}), worth ${sec ? `about ${Math.abs(sec)} s ${sec > 0 ? 'in your favor' : 'against you'}` : 'less than a second'}.`);
   c.lastRaceForm = { ...rf, s: c.season, w: K.current(c)?.week ?? 0, meet: what, t: 1 };
 }
+/** @param {TCareer} c @param {TrackMeet} meet */
+const placedHere = (c, meet) => (c.tier === 'college' ? placedAt(meet, c.sex, K.program(c), hasOf(c)) : null);
+/** @param {TCareer} c */
+const hasOf = (c) => seasonHas(/** @type {Parameters<typeof seasonHas>[0]} */ (/** @type {unknown} */ (c)));
+/** @param {TCareer} c */
+const confName = (c) => { const p = K.program(c); return p ? confAt(p, c.sex).short : ''; };
 /** Whose champion you are: a Division III title is a Division III title. @param {TCareer} c @param {TrackMeet} meet */
 export function champOf(c, meet) {
   const p = meet.champ === 'NCAA' ? K.program(c) : null;
@@ -772,9 +800,11 @@ function recordRelay(c, race, meet, cur) {
   if (!rr.place) Object.assign(entry, { why: 'injured' });
   else {
     c.ath.fatigue = clamp(c.ath.fatigue + 0.04, 0, 1.6);
-    if (meet.champ && rr.place <= 3) {
-      c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: rr.place,
-        label: rr.place === 1 ? `${champOf(c, meet)} champions, ${eventIn(key)}` : `${ordinal(rr.place)} in the ${eventIn(key)}, ${meet.name}` });
+    const at = confPlace(race, placedHere(c, meet), rr.place);
+    if (at !== rr.place) { entry.cp = at; rr.lines.push(`${ordinal(at)} of the ${confName(c)} teams. The others were guests, and don't score.`); }
+    if (meet.champ && at <= 3) {
+      c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: at,
+        label: at === 1 ? `${champOf(c, meet)} champions, ${eventIn(key)}` : `${ordinal(at)} in the ${eventIn(key)}, ${meet.name}` });
     }
     K.note(c, `${meet.name}, ${CR.relayShort(key)}: ${c.team.name} ${ordinal(rr.place)} of ${rr.of} in ${fmtMark(rr.time)}. `
       + `Your leg: ${fmtMark(rr.split)}.`, rr.place <= 3 ? 'good' : '');
@@ -830,6 +860,7 @@ export const listStatus = (c) => (c.tier === 'college' ? listRows(c, LIST(c)) : 
  * @param {TCareer} c @param {TrackMeet | null} meet this week's, if you race in it
  */
 export function needLine(c, meet) {
+  if (c.part === 'track' && c.tier === 'pro' && !I.isIndoor(c)) return needTime(c);
   if (c.part !== 'track' || c.tier === 'pro' || c.ath.injury > 0) return '';
   const L = c.tier === 'college' ? LIST(c) : null, ind = I.isIndoor(c), key = L ? (ind ? 'iconf' : 'tconf') : ind ? 'istate' : 'tstate';
   const at = c.sched.findIndex((x) => x.type === 'meet' && x.meet.key === key), end = c.sched[at], over = c.wi === at + 1;
@@ -866,8 +897,10 @@ export function finishTrackMeet(c, meet) {
     if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push(`You didn't get under the ${listName(c, true)} standard, so your season is over.`);
   }
   c.results[`${c.season}:${meet.key}`] = meetResult(c, meet, cur);
+  const into = setSummer(c, c.wi + 1);
+  if (into) { out.lines.push(into); K.note(c, into, 'good'); }
   t.cur = null;
-  if (!c.mp && c.season >= (c.allEv ?? 1)) { const r = teamAt(c, meet, c.history.flatMap((h) => (h.s === c.season && h.key === meet.key && h.track && !h.relay && h.place ? [h.place] : [])), 'dist'); if (r) out.lines.push(r.line.t); }
+  if (!c.mp && c.season >= (c.allEv ?? 1)) { const r = teamAt(c, meet, c.history.flatMap((h) => (h.s === c.season && h.key === meet.key && h.track && !h.relay && h.place ? [h.cp ?? h.place] : [])), 'dist'); if (r) out.lines.push(r.line.t); }
   K.saveCareer(c);
   return out;
 }

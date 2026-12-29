@@ -91,7 +91,7 @@ export function partHonors(c, s, part) {
   /** @type {Honor[]} */
   const out = [];
   for (const h of rows) {
-    const place = h.place ?? 0;
+    const place = h.cp ?? h.place ?? 0; // (among the conference's own, where guests ran)
     for (const { from, to, label, kind } of honorsAt(h.tier, h.key, h.meet)) {
       if (place < from || place > to) continue;
       if (place > 15 && h.meet === 'National championship') continue; // (the high school final of older saves: first 15)

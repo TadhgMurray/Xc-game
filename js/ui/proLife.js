@@ -57,7 +57,7 @@ const deal = (c) => {
   let next = 'Do it and they offer more next winter. Miss it and the next one is smaller.';
   if (w.lvl === 1) next = 'Do it and they offer more next winter. Miss it and the contract ends.';
   if (w.lvl === P.CONTRACTS.length - 1) next = 'Do it and they sign you again. Miss it and the next one is smaller.';
-  return `<p>${esc(D.wants)}</p><p class="muted">${isLast(c) ? 'It\'s your last winter, so there\'s no next contract to race for.' : next}</p>`;
+  return `<p>${esc(D.wants)}</p><p class="muted">${isLast(c) ? 'It\'s your last winter, so there\'s no next contract to race for.' : `${next} A US team or a Diamond League podium in the summer counts the same.`}</p>`;
 };
 /** @param {App} app @param {Career} c @param {() => void} onDone */
 function moneyPage(app, c, onDone) {
@@ -123,13 +123,18 @@ export function proPanel(c) {
 
 /** @param {Career} c @param {P.Winter} w @param {P.WinterEnd} e */
 function offerHtml(c, w, e) {
-  const club = esc(c.team.name), to = P.nextClub(c), next = esc(to.name), moves = to.id !== c.team.id, D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
+  const club = esc(c.team.name), to = P.nextClub(c), next = esc(to.name), moves = to.id !== c.team.id, D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.track || e.how || 'You didn\'t get to race for it.')}</p>`;
   if (isLast(c)) return `${how}<p>That was your last winter as a pro, so there's nothing left to sign.</p>`;
   if (!w.lvl) return how + (e.lvl ? `<p><b>${next} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
   if (!e.lvl) return `${how}<p><b>${club} won't renew your contract.</b> You can still run for them, with a job to pay for it.</p>`;
   if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for${moves ? `, and ${club} won't renew` : ''}. <b>${next} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;
   if (e.lvl === w.lvl) return `${how}<p><b>${club} signs you again for ${P.usd(D.pay)}.</b></p>`;
-  return `${how}<p>That's what they asked for, and ${moves ? `<b>${next}</b> offers` : 'they offer'} more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay${moves ? ` with ${club}` : ''} on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
+  return `${how}<p>${e.track ? 'That counts the same as the winter\'s races' : 'That\'s what they asked for'}, and ${moves ? `<b>${next}</b> offers` : 'they offer'} more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay${moves ? ` with ${club}` : ''} on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
+}
+/** At the end of the track season: the contract, where the track has changed it. @param {Career} c */
+export function trackEndHtml(c) {
+  const w = P.winter(c), e = w?.end;
+  return w && e?.track && c.part === 'track' && !isLast(c) ? panel(e.lvl ? 'Next winter\'s contract' : 'No contract', offerHtml(c, w, e)) : '';
 }
 /** How the winter went, first on the season's last page. @param {Career} c */
 export function proEndHtml(c) {

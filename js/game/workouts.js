@@ -391,11 +391,12 @@ export function baseMiles(c) {
 }
 /** @param {number} x */
 const to5 = (x) => Math.round(x / 5) * 5;
-/** @param {Ath} a @param {number} target @param {{ min: number, max: number }} M */
-function ramp(a, target, M) {
-  const h = a.miHist.slice(-3), recent = h.length ? h.reduce((s, x) => s + x, 0) / h.length : 0;
-  return clamp(Math.min(target, Math.max(M.min, to5(recent * 1.1))), M.min, M.max);
-}
+/** The biggest of the last three weeks: what the next one is built on. (Their average went down with every race week and never came back up.) @param {{ miHist: number[] }} a */
+const lately = (a) => Math.max(0, ...a.miHist.slice(-3));
+/** A week built up to: a tenth more than lately at most. @param {{ miHist: number[] }} a @param {number} target @param {{ min: number, max: number }} M */
+export const rampTo = (a, target, M) => clamp(Math.min(target, Math.max(M.min, to5(lately(a) * 1.1))), M.min, M.max);
+/** A recovery week: three quarters of what you've been running, at most. @param {{ miHist: number[] }} a @param {number} miles the week asked for @param {{ min: number, max: number }} M */
+export const easeTo = (a, miles, M) => clamp(Math.min(miles, a.miHist.length ? to5(lately(a) * 0.75) : miles), M.min, M.max);
 /** @typedef {{ focus: string, miles: number, swaps: {}, doubles: boolean, through: boolean, why: string, phase: Phase }} CoachWeek */
 /** @param {WCareer} c @returns {CoachWeek | null} */
 export function coachWeek(c) {
@@ -409,7 +410,7 @@ export function coachWeek(c) {
   }
   if ((a.stale ?? 0) >= 0.25 && ph !== 'taper') [focus, why] = ['base', 'You\'ve gone stale, so this week is easy.'];
   if (a.fatigue > 1.05) [focus, miles, why] = ['recovery', to5(miles * 0.7), 'You\'re too tired for anything but a recovery week.'];
-  if (focus !== 'recovery') miles = ramp(a, miles, M);
+  miles = focus === 'recovery' ? easeTo(a, miles, M) : rampTo(a, miles, M);
   return { focus, miles: clamp(miles, M.min, M.max), swaps: {}, doubles: miles >= M.ref * 0.95,
     through: e.type === 'meet' && !e.meet.champ && ph === 'base', why, phase: ph };
 }

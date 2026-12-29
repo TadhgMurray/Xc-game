@@ -322,6 +322,8 @@ export const nextRace = (d) => meetNow(d)?.races.find((r) => !d.tm?.done[r.k]) ?
 /** @param {MeetDay} tm @param {string} id @param {string} k */
 const ranBefore = (tm, id, k) => tm.races.some((r) => r.k !== k && tm.done[r.k] && r.ids.includes(id));
 
+/** The conference's teams, at its meet: a small one has guests, who aren't placed. @param {Dynasty} d @param {TrackMeet} meet */
+const ownConf = (d, meet) => (d.tier === 'college' ? T.placedAt(meet, d.sex, programById(d.team.id)) : null);
 /** @param {Dynasty} d @param {TrackMeet} meet @param {string} k */
 export function buildRace(d, meet, k) {
   const tm = meetNow(d) ?? beginMeet(d, meet);
@@ -337,7 +339,7 @@ export function buildRace(d, meet, k) {
     .filter((x) => x.athletes.length);
   const { entrants, teams } = T.trackField(teamView(d), meet, ev, include, rng);
   const race = new Race({ course: T.venueCourse(meet), divKey: divOf(d), distance: ev, entrants, teams, playerIds: [],
-    ...easyFor(meet, ev, [d.seed, d.season, d.wi, d.part ?? ''], d.team.id), scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)) });
+    ...easyFor(meet, ev, [d.seed, d.season, d.wi, d.part ?? ''], d.team.id), scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet, ownConf(d, meet)), forecast: trackForecastFor(d, meet, T.venueCourse(meet)) });
   return Object.assign(race, { mgrKey: k });
 }
 /**
@@ -353,7 +355,8 @@ function buildRelay(d, meet, k, key, ids) {
   const ath = legs.at(0), mates = legs.slice(1);
   if (!ath) throw new Error('a relay with no legs');
   const c = { tier: d.tier, sex: d.sex, team: d.team, ath, mates };
-  const opts = { course: T.venueCourse(meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)), divKey: divOf(d), seed: d.seed + d.season * 1019 + d.wi * 29 + 13 };
+  const opts = { course: T.venueCourse(meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)), divKey: divOf(d), seed: d.seed + d.season * 1019 + d.wi * 29 + 13,
+    pool: d.tier === 'college' ? T.relayPool(meet, d.sex, programById(d.team.id)) : null };
   const race = CR.buildCareerRelay(c, meet, { key, leg: 0, mates: ids }, opts);
   for (const r of race.runners) { r.isPlayer = false; r.ctrl = null; }
   race.playerIds.clear();
@@ -369,8 +372,9 @@ export function recordRace(d, meet, built) {
   const tm = meetNow(d);
   const slot = tm?.races.find((r) => r.k === race.mgrKey);
   if (!tm || !slot || tm.done[slot.k]) return [];
-  for (const { r: { teamId: id }, place } of meet.champ ? race.results().slice(0, 8) : []) {
-    tm.pts[id] = (tm.pts[id] ?? 0) + POINTS[place - 1];
+  const own = ownConf(d, meet), counts = race.results().filter((x) => !own || own.includes(x.r.teamId));
+  for (const [i, { r: { teamId: id } }] of (meet.champ ? counts.slice(0, 8) : []).entries()) {
+    tm.pts[id] = (tm.pts[id] ?? 0) + POINTS[i];
     tm.names[id] = lookup(race.teams, id)?.name ?? id;
   }
   const { lines, done } = slot.relay != null
@@ -395,7 +399,7 @@ function recordRelay(d, meet, race, key, ids) {
   const lines = [{ t, k: P.place <= 3 ? 'good' : '' }];
   for (const id of ids) { const a = byId(d, id); if (a) a.fatigue = clamp(a.fatigue + 0.04, 0, 1.6); }
   if (d.tier === 'college' && P.time <= relayStd(d, key)) d.tq[`relay:${key}`] = true;
-  if (meet.champ && P.place === 1) title(d, `${meet.name}: ${CR.relayName(key)}`);
+  if (meet.champ && T.confPlace(race, ownConf(d, meet), P.place) === 1) title(d, `${meet.name}: ${CR.relayName(key)}`);
   if (relayRecord(d, meet, key, ids, P.time)) lines.push(good(`Program record in the ${CR.relayShort(key)}.`));
   return { lines, done };
 }
@@ -464,7 +468,9 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   const rk = `${d.part === 'indoor' ? 'i' : 'o'}:${ev}`;
   const broke = programRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
   rows.push({ id: a.id, place, time, pr: !!h.pr });
-  if (meet.champ && place === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
+  const at = isRedshirt(d, a) ? place : T.confPlace(race, ownConf(d, meet), place);
+  if (at !== place) h.cp = at;
+  if (meet.champ && at === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
   let mark = h.sb ? 'season best' : '';
   if (h.pr) mark = prev ? `PR by ${gapS(prev.time - time, 2)}` : 'first PR';
   const bits = [mark, broke ? 'program record' : ''].filter(Boolean).map((b) => `, ${b}`).join('');

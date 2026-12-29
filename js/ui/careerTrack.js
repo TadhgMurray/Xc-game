@@ -189,7 +189,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
 }
 
 /** @param {string} t */
-function finishK(t) { if (/through to|made the US team|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
+function finishK(t) { if (/through to|made the US team|^That gets you into|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 

@@ -2,7 +2,7 @@
 // Only a runner's own career has one (`c.pro`, made by newWinter as each cross country season starts): shared, team and
 // coached careers, and a save in the middle of a winter from before this, go on as they were.
 import { ordinal } from '../util.js';
-import { courseById } from '../data/courses.js';
+import { courseById, eventIn } from '../data/courses.js';
 import { ensureBody, liftEnd, recoverBody } from './training.js';
 import { proChoices } from './schedule.js';
 import { proOffer, joinClub, note, formSeconds } from './career.js';
@@ -11,8 +11,9 @@ import { clubById, clubFor } from './clubs.js';
 /** @typedef {import('./career.js').Career} Career @typedef {import('./career.js').Meet} Meet */
 /** @typedef {'camp' | 'therapy' | 'early'} Buy @typedef {'strong' | 'weak' | 'home'} Pick */
 /**
- * @typedef {{ met: boolean, how: string, lvl: number, pick: 'go' | 'stay', prizes: { t: string, d: number }[], left: number, club?: string }} WinterEnd
+ * @typedef {{ met: boolean, how: string, lvl: number, pick: 'go' | 'stay', prizes: { t: string, d: number }[], left: number, club?: string, track?: string }} WinterEnd
  *   `lvl`: the contract offered for next winter (0 none), by `club` (yours, or one that has a contract like that).
+ *   `track`: what the track season did for it, once that's over.
  *   `pick`: sign it, or stay on this one (when it grew)
  * @typedef {{ s: number, lvl: number, saved: number, picks: Record<string, Pick>, buy: Buy[], set?: boolean, med: number, end?: WinterEnd | null }} Winter
  *   `saved`: from the winters before. `med`: physical therapy paid week by week
@@ -20,7 +21,7 @@ import { clubById, clubFor } from './clubs.js';
 
 /** The contracts, by step (0: none, and a part-time job). */
 export const CONTRACTS = [
-  { pay: 0, us: true, abroad: 10, wants: 'Make the US team at the trials, or finish in the top 10 abroad, and a club will offer you one.' },
+  { pay: 0, us: true, abroad: 10, wants: 'Make the US team at the trials, or finish in the top 10 abroad, and a club will offer you one. A US team or a Diamond League podium on the track does it too.' },
   { pay: 15000, us: true, abroad: 20, wants: 'Make the US team at the trials, or finish in the top 20 abroad.' },
   { pay: 35000, us: true, abroad: 10, wants: 'Make the US team at the trials, or finish in the top 10 abroad.' },
   { pay: 70000, us: true, worlds: 20, wants: 'Make the US team at the trials, and finish in the top 20 at the World Championships.' },
@@ -207,6 +208,25 @@ export function settle(c) {
   const { met, how } = progress(c), won = prizes(c), step = met ? 1 : -1;
   const lvl = Math.max(0, Math.min(CONTRACTS.length - 1, w.lvl + step));
   w.end = { met, how, lvl, pick: 'go', prizes: won, left: left(c) + sum(won), ...(lvl ? { club: clubFor(c, lvl).id } : {}) };
+}
+/** The podiums that count with a club: the Diamond League's. */
+const DIAMOND = ['tpre', 'tbislett', 'tnyc', 'tmonaco', 'tzurich'];
+/** The best of this season's track, as a club sees it: a US team, indoors or out, or a Diamond League podium. '' without one. @param {Career} c */
+export function trackCase(c) {
+  const made = c.trophies.find((t) => t.s === c.season && t.track && /^US team/.test(t.label));
+  if (made) return `You made the ${made.label.replace(/^(US team[^,]*), /, '$1 in the ')}.`;
+  const h = c.history.filter((x) => x.s === c.season && x.tier === 'pro' && x.track && DIAMOND.includes(x.key) && !!x.place && x.place <= 3).sort((a, b) => Number(a.place) - Number(b.place))[0];
+  return h?.track ? `You were ${ordinal(Number(h.place))} in the ${eventIn(h.event)} at the ${h.meet}.` : '';
+}
+/** The track season is over: a US team or a podium brings what the winter would have, a step up. It doesn't add to a winter that did. @param {Career} c */
+export function settleTrack(c) {
+  const w = winter(c), e = w?.end, how = e && !e.track ? trackCase(c) : '';
+  if (!w || !e || !how) return;
+  e.track = how;
+  const lvl = Math.min(CONTRACTS.length - 1, w.lvl + 1);
+  if (lvl <= e.lvl) return;
+  Object.assign(e, { lvl, pick: 'go', club: clubFor(c, lvl).id });
+  note(c, `${how} ${nextClub(c).name} offers ${usd(CONTRACTS[lvl].pay)} for next winter.`, 'good');
 }
 /** Sign for more, or stay where you are. @param {Career} c @param {string} k */
 export function answerOffer(c, k) {

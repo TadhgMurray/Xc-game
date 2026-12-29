@@ -7,8 +7,9 @@ import { honorsAt } from './awards.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
 /** What a meet gives, put on its race as it is made. school: whose state a high school meet is in, unless it is a real state's own (st). champ: what that state calls this round's winner. small: a big invitational, its first three only.
+ * only: the teams it is for, where others ran as guests
  * keep: the season its picture is kept with, as its row of the seasons page has it (ui/seasons.js); keeps: each player's own, by runner, in a race of several careers
- * @typedef {{ tier: Tier, key: string, school?: string, st?: string, champ?: string, small?: true, keep?: string, keeps?: Record<string, string> }} Award */
+ * @typedef {{ tier: Tier, key: string, school?: string, st?: string, champ?: string, small?: true, only?: string[], keep?: string, keeps?: Record<string, string> }} Award */
 /** @typedef {import('../sim/types.js').Runner} Runner */
 /** @typedef {{ runners: Runner[], results(): { place: number, r: Runner }[], teamScores(live?: boolean): { teamId: string, score: number, runners: { place: number, r: Runner }[] }[],
  *   scoring: { scorers: number, max: number }, course: { track?: unknown, id?: string }, meetName: string, cfg: { award?: Award | null, relay?: string } }} HonoredRace */
@@ -40,7 +41,7 @@ export function awardOf(tier, meet, school) {
   return meet.big || DL.includes(key) ? { tier, key, small: true } : null;
 }
 /** The same for a career's own meet. @param {'c' | 'd'} kind a runner's, a coach's @param {{ tier: Tier, team: { id: string }, seed: number, season: number }} c @param {{ key: string, big?: boolean, champ?: string | null, st?: string }} meet */
-export const awardFor = (kind, c, meet) => { const a = awardOf(c.tier, meet, c.team.id); return a && { ...a, keep: `${kind}${c.seed}:${c.season}` }; };
+export const awardFor = (kind, c, meet, only = null) => { const a = awardOf(c.tier, meet, c.team.id); return a && { ...a, ...(only ? { only } : {}), keep: `${kind}${c.seed}:${c.season}` }; };
 /** The call its picture is of: a coach's team if it's called up, or your own moment. -1: none @param {Ceremony} c @param {Yours} y @param {boolean} coach */
 export const photoCall = (c, y, coach) => yourCall(c, coach && c.teams.some((t) => t.id === y.team) ? { team: y.team } : y);
 const AT_STATE = /^[ti]?state$/;
@@ -95,7 +96,7 @@ export function ceremonyOf(race) {
   const a = race.cfg.award;
   if (!a || race.cfg.relay) return null;
   const st = stateFor(a);
-  const who0 = race.results().filter((x) => x.r.time != null && !x.r.out).map((x) => x.r), rows = honored(a, !!race.course.track, race.meetName);
+  const who0 = race.results().filter((x) => x.r.time != null && !x.r.out && (!a.only || a.only.includes(x.r.teamId))).map((x) => x.r), rows = honored(a, !!race.course.track, race.meetName);
   const n = Math.min(who0.length, rows[rows.length - 1][1]), who = who0.slice(0, n);
   if (n < Math.min(3, rows[rows.length - 1][1])) return null;
   const set = settingOf(a, race);

@@ -395,7 +395,7 @@ const RULES = {
     clubs: { usa: 0.6 }, cinque: { intl: 0.7, usa: 0.5 }, italica: { intl: 0.7, usa: 0.5 }, atapuerca: { intl: 0.7, usa: 0.5 }, elgoibar: { intl: 0.7, usa: 0.5 },
     edinburgh: { intl: 0.7, usa: 0.5 }, parliament: { usa: 0.4 }, euro: { intl: 0.6 },
     trials: { usa: 1 }, worlds: { ...A(1), need: 1 },
-    tpj: { usa: 0.6 }, tpre: { usa: 0.5, intl: 0.7 }, tbislett: { usa: 0.5, intl: 0.7 }, tnyc: { usa: 0.6, intl: 0.5 },
+    tpj: { usa: 0.6 }, tfest: { usa: 0.4 }, tportland: { usa: 0.4 }, tsunset: { usa: 0.4 }, tmiler: { usa: 0.4 }, tpre: { usa: 0.5, intl: 0.7 }, tbislett: { usa: 0.5, intl: 0.7 }, tnyc: { usa: 0.6, intl: 0.5 },
     tmonaco: { usa: 0.5, intl: 0.7 }, tusa: { usa: 1 }, tzurich: { ...A(1), need: 1 },
     inbgp: { usa: 0.5, intl: 0.6 }, imillrose: { usa: 0.6, intl: 0.5 }, ivalentine: { usa: 0.6 }, iusa: { usa: 1 },
   },

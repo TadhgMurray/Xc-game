@@ -26,7 +26,7 @@ import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
 import { goodbyes } from './goal.js';
 import { workEnd } from './yearWork.js';
-import { settle } from './proLife.js';
+import { settle, settleTrack } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -121,6 +121,7 @@ export * from './careerMeet.js';
  * @property {Qualify} [qualify]
  * @property {string} [st] a real state's own meet: its postal code (homeState.js)
  * @property {boolean} [open]
+ * @property {boolean} [dl] a Diamond League meet: it asks for a time (diamond.js)
  * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
  * @property {string} [rather] the bigger meet the same weekend
  * @property {'region'|'conf'|'best'|'home'} [pool]
@@ -157,7 +158,7 @@ export * from './careerMeet.js';
  *   & Partial<Pick<import('../sim/rating.js').Rating, 't5'|'k'|'day'>> & {est?:1}} Rating
  *   est: rated on the course's usual day; a manager's runners keep only pts, flat and ev
  * @typedef {{s:number, tier:Tier, year:number, week:number, meet:string, key:string, course:string, dist:number,
- *   of:number, place?:number|null, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
+ *   of:number, place?:number|null, cp?:number, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
  *   form?:number, open?:boolean, jv?:boolean, firsts?:string}} ResultBase
  *   jv: run in the JV race; firsts: what it was the first of, a line each, said on the results (varsity.js)
  * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'} TrackWhy why you didn't race a track meet
@@ -728,20 +729,13 @@ export function redshirt(c, on = true) {
   return true;
 }
 
-// a good coach builds a new runner's mileage up gradually: 10% over the last three weeks' average
-/** @param {Athlete} a @param {number} target @param {{min:number, max:number}} M */
-const rampTo = (a, target, M) => {
-  const h = a.miHist.slice(-3), recent = h.length ? h.reduce((s, x) => s + x, 0) / h.length : 0;
-  return clamp(Math.min(target, Math.max(M.min, Math.round((recent * 1.1) / 5) * 5)), M.min, M.max);
-};
-
 /** @param {Career} c */
 export function coachPlanFor(c) {
   const p = program(c), e = current(c);
   if (!p || !e) return null;
   const nx = /** @type {SchedEntry|undefined} */ (c.sched[c.wi + 1]);
   const plan = coachPlan(p, c.sex, e, nx?.type === 'meet' && nx.meet.champ);
-  if (plan.focus !== 'recovery') plan.miles = rampTo(c.ath, plan.miles, MILES.college);
+  plan.miles = (plan.focus === 'recovery' ? W.easeTo : W.rampTo)(c.ath, plan.miles, MILES.college);
   // on the track, hill and trail days become track sessions
   if (c.part === 'track' && ['hills', 'terrain'].includes(plan.focus)) plan.focus = 'track';
   return plan;
@@ -783,6 +777,7 @@ export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === 
 /** @param {Career} c */
 export function endPart(c) {
   settle(c);
+  if (c.part === 'track' && !T.isIndoorSeason(c)) settleTrack(c);
   RV.endPart(c);
   const hon = partHonors(c, c.season, c.part === 'track' ? trackPart(c) : 'xc');
   if (hon.length) note(c, `Honors: ${hon.map((h) => honorText(h)).join('; ')}.`, 'good');
@@ -946,7 +941,7 @@ export function goToCollege(c, offer) {
   c.tier = 'college'; c.year = 1; c.season++;
   c.colSeasons = 0; c.redshirt = false; c.rsUsed = false; c.transfers = 0;
   joinProgram(c, p, sch);
-  c.plan.miles = rampTo(c.ath, MILES.college.def, MILES.college);
+  c.plan.miles = W.rampTo(c.ath, MILES.college.def, MILES.college);
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
   const rvNews = RV.toCollege(c, p, pro); // where your high school rivals went, and new ones
@@ -1021,7 +1016,7 @@ export function turnPro(c, { team } = {}) {
   rng.next(); // (the club was drawn here once: the runners after it are as they were)
   c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
-  c.plan.miles = hs ? rampTo(c.ath, MILES.pro.def, MILES.pro) : MILES.pro.def;
+  c.plan.miles = hs ? W.rampTo(c.ath, MILES.pro.def, MILES.pro) : MILES.pro.def;
   const rvNews = RV.toPro(c, hs); // some college rivals stop; runners from abroad join the cast
   // without an offer you still race, for a club, but nobody is paying you to
   if (hs) note(c, `You turned pro straight from high school, with ${stop(c.team.name)}`, 'good');
