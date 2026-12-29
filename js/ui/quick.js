@@ -350,10 +350,11 @@ if (typeof document !== 'undefined') document.addEventListener?.('keydown', (e) 
   e.preventDefault(); // (or the same press goes on to the start sheet's button)
   go.click();
 });
-/** @param {App} app @param {{ course?: string, track?: string }} [preset] */
+/** @param {App} app @param {{ course?: string, track?: string, tf?: boolean }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
   if (preset.course || preset.track) keepPick(st);
+  if (preset.tf) for (const { tier } of Object.values(DIVS)) st.ev[tier] ??= '100'; // (from the title page's Track and field: a sprint, until something was picked)
   let early = 0, cardsOf = '', find = '';
   /** the regions opened @type {Set<string>} */ const open = new Set();
   /** @type {ReturnType<typeof courseFolds> | null} */ let folds = null;
@@ -368,7 +369,7 @@ export function quickRace(app, preset = {}) {
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
     const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : []), ...(!rel && !dash && st.role === 'race' && st.players > 1 ? [`${st.players}\u00a0players`] : [])].join(', ');
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
+      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: trk ? 'Track and field' : 'Quick race', keep: same ? '.q-courses' : '',
       pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),

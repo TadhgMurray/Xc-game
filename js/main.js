@@ -195,7 +195,7 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
-  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { track: store.get('harrier.quick')?.track ?? 'hayward' })).catch(loadFailed); },
+  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { track: store.get('harrier.quick')?.track ?? 'hayward', tf: true })).catch(loadFailed); },
   daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   creator: (a) => { import('./ui/creator.js').then((m) => m.creatorHome(a)).catch(loadFailed); },

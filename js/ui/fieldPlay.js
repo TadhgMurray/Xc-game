@@ -142,6 +142,6 @@ export class FieldPlay {
 /** a color as the figure takes it, from one that may be rgb() @param {string} c */
 function hex(c) { if (c.startsWith('#')) return c; const n = c.match(/\d+/g)?.slice(0, 3) ?? ['26', '31', '48']; return `#${n.map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`; }
 /** how hard you went last, kept for the next event */
-export const pushKept = () => { const n = Number(store.get('harrier.fieldpush')); return n >= 0 && n <= 2 ? n : 1; };
+export const pushKept = () => { const n = Number(store.get('harrier.fieldpush') ?? 1); return n >= 0 && n <= 2 ? n : 1; };
 /** @param {number} n */
 export const keepPush = (n) => store.set('harrier.fieldpush', n);

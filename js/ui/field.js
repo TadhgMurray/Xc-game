@@ -48,7 +48,7 @@ export function fieldPage(app) {
   const render = () => {
     const s = settle(st), { course, evs, fields } = s, n = fieldN(s.tier, st.field), evBtns = (/** @type {number[]} */ xs) => segButtons(xs.map((e) => [e, EVENTS[e]?.name ?? '']), st.ev), row = (/** @type {string} */ k, /** @type {string} */ label, /** @type {string} */ html) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${html}</div></div>`;
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', pageCls: 'q-page', screen: 'field', bandStyle: courseLook(course),
+      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Track and field', pageCls: 'q-page', screen: 'field', bandStyle: courseLook(course),
       foot: footBar(esc(course.name), esc(`${DIVS[st.div].label} ${EVENTS[st.ev]?.name.toLowerCase()}, ${n} in it`), '<button class="btn go" id="q-go">Start</button>'),
       body: `<div class="q-courses"><div class="seg" data-k="kind">${segButtons([['xc', 'Cross country'], ['track', 'Track'], ['field', 'Field events']], 'field')}</div>
           ${row('ev', 'Jumps', evBtns(evs.jumps))}${row('ev', 'Throws', evBtns(evs.throws))}${evs.multis.length ? row('ev', 'Multis', evBtns(evs.multis)) : ''}<p class="muted fld-about">${esc(about(st, s))}</p>

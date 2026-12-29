@@ -34,7 +34,7 @@ export class Act {
   /** @param {Try} o */
   constructor(o) {
     this.ev = o.ev; this.me = o.me; this.push = o.push; this.form = o.form; this.noise = o.noise; this.marks = o.marks ?? []; this.wind = o.wind ?? 0; this.tier = o.tier ?? 'pro'; this.bar = o.bar ?? 0; this.tired = o.me.tired ?? 0; /** @type {Again | null} */ this.again = o.again ?? null; /** how slowly time runs at the mark */ this.k = R.slowAt(o.push, this.tired);
-    /** still standing there: the first tap starts them */ this.ready = !this.again; /** how fast it's being tapped, and the speed that has built, 0 to 1 */ this.eff = 0; this.build = this.again ? 0.93 : 0; this.side = -1; /** the two of them, down or not */ this.keys = [false, false]; /** how long one has been leant on, s */ this.leant = 0;
+    /** still standing there: the first tap starts them */ this.ready = !this.again; /** how fast it's being tapped, and the speed that has built, 0 to 1 */ this.eff = 0; this.build = this.again ? 0.93 : 0; this.side = -1; /** the two of them, down or not */ this.keys = [false, false]; /** how long one has been leaned on, s */ this.leaned = 0;
     this.t = 0; /** since this phase began, in real seconds */ this.since = 0; this.phase = 'run'; this.over = false; /** what was said of the last beat */ this.said = ''; this.blip = 0; this.held = false; /** where the picture's middle is @type {number | null} */ this.camx = null; /** cameras still to go off */ this.flashes = 0;
     /** what it came to, once it's known to everybody @type {Result | null} */ this.result = null;
     /** @type {{ al: number, ac: number, z: number, va: number, vc: number, vz: number, col: string, s: number }[]} */ this.dust = [];
@@ -45,11 +45,11 @@ export class Act {
   /** one of the two tapped for speed: by turns, the same one again worth little @param {number} i 0 left, 1 right */
   tap(i) { this.keys[i] = true; if (this.phase !== 'run' || this.again) return; this.eff += (i === this.side ? 0.3 : 1) / (R.FULL * 0.35); this.side = i; this.ready = false; }
   /** @param {number} i */
-  untap(i) { this.keys[i] = false; this.leant = 0; }
+  untap(i) { this.keys[i] = false; this.leaned = 0; }
   /** the speed the tapping has built, in real time. True while they still stand there @param {number} dt @param {boolean} live near enough to press: what they have is what they have */
   power(dt, live) {
     if (this.again) return false; if (this.ready) { this.ready = this.since < 8; return true; }
-    this.leant = this.keys[0] || this.keys[1] ? this.leant + dt : 0; this.eff = min(1.08, this.eff * Math.exp(-dt / 0.35)); if (this.leant > 0.3) this.eff = max(this.eff, 0.7);
+    this.leaned = this.keys[0] || this.keys[1] ? this.leaned + dt : 0; this.eff = min(1.08, this.eff * Math.exp(-dt / 0.35)); if (this.leaned > 0.3) this.eff = max(this.eff, 0.7);
     if (!live) this.build += (min(1, this.eff) - this.build) * (1 - Math.exp(-dt / 0.55)); return false;
   }
   /** no more of it: what it was worth */

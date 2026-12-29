@@ -8,17 +8,18 @@ import { clamp } from '../util.js';
  * in them, in ink; mid: the letter in its middle. round: what is laid around it, to the curb. jumps: along the sides, or across the ends.
  * @typedef {{ pitch: 'football' | 'soccer' | 'plain', half: [number, number], turf?: string, ends?: string, words?: [string, string], ink?: string, mid?: string, round?: string, jumps: 'sides' | 'ends' }} InField
  */
+// (A soccer field is a little smaller than the real one, or its corners would lie under the lanes.)
 /** @type {Record<string, InField>} */
 const FIELDS = {
   drake: { pitch: 'football', half: [54.9, 24.4], turf: '#2f6b38', ends: '#24458c', words: ['BULLDOGS', 'DRAKE'], ink: '#eef1f4', round: '#9aa1a5', jumps: 'sides' },
   franklinfield: { pitch: 'football', half: [54.9, 24.4], turf: '#41703a', ends: '#26315e', words: ['PENN', 'PENN'], ink: '#c9433c', mid: 'P', round: '#2f3a66', jumps: 'sides' },
   arcadia: { pitch: 'football', half: [54.9, 24.4], turf: '#3a6243', ink: '#eef1f4', mid: 'A', jumps: 'sides' },
   hilmer: { pitch: 'plain', half: [51, 28.4], jumps: 'sides' },
-  myers: { pitch: 'soccer', half: [52, 32.5], turf: '#46693f', jumps: 'ends' },
-  louis2: { pitch: 'soccer', half: [52, 32.5], turf: '#2f7d3c', round: '#979ea2', jumps: 'ends' },
-  letzigrund: { pitch: 'soccer', half: [52, 32.5], turf: '#418c3a', jumps: 'ends' },
-  bislett: { pitch: 'plain', half: [51, 32.5], jumps: 'ends' },
-  icahn: { pitch: 'plain', half: [50, 32.5], round: '#a4abae', jumps: 'ends' },
+  myers: { pitch: 'soccer', half: [47.5, 29], turf: '#46693f', jumps: 'ends' },
+  louis2: { pitch: 'soccer', half: [47.5, 29], turf: '#2f7d3c', round: '#979ea2', jumps: 'ends' },
+  letzigrund: { pitch: 'soccer', half: [47.5, 29], turf: '#418c3a', jumps: 'ends' },
+  bislett: { pitch: 'plain', half: [47.5, 29], jumps: 'ends' },
+  icahn: { pitch: 'plain', half: [47.5, 29], round: '#a4abae', jumps: 'ends' },
 };
 /** @param {{ id?: string, local?: boolean }} course @returns {InField | null} */
 export const inField = (course) => (!course.local && FIELDS[course.id ?? '']) || null;

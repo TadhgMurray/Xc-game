@@ -27,7 +27,7 @@ test('nothing laid in the infield reaches the lanes, whatever the race', () => {
     const race = /** @type {any} */ (new Race(/** @type {any} */ ({ course, divKey: 'colM', distance: D, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 7, weather: false })));
     /** @type {number[][][]} */ const laid = [];
     const v = Object.assign(Object.create(ChaseView.prototype), race.plan, { sc: { race: { steeple: true, weather: null }, track: race.track, course, theme: course.theme, W: 1280, H: 720 },
-      geom: ovalOf(course), indoor: !!course.indoor, proj: () => null, poly: (/** @type {any} */ _, /** @type {number[][]} */ q) => { laid.push(q); return true; } });
+      geom: ovalOf(course), indoor: !!course.indoor, cam: { x: 0, y: 0, z: 2 }, proj: () => null, poly: (/** @type {any} */ _, /** @type {number[][]} */ q) => { laid.push(q); return true; } });
     chaseInfield(v, /** @type {any} */ (new Proxy({}, { get: () => () => {}, set: () => true })), (/** @type {string} */ c) => c);
     const { curb, z } = infieldOf(v), things = laid.slice(1).filter((q) => q.some((p) => p[2] > z + 0.007)); // (the grass itself and its stripes: up to the curb)
     assert.ok(things.length > 12, `${course.id}: ${things.length} things`);
