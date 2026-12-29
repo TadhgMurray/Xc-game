@@ -361,3 +361,9 @@ await import('./scratches.test.js');
 // more than two events at a meet, and the clock (game/meetClock.js)
 await import('./meetClock.test.js');
 await import('./moreEvents.test.js');
+// coaching: every event seen again, the program, a pro club, the coach's job; and the roads from college on
+await import('./tfWatch.test.js');
+await import('./office.test.js');
+await import('./proClub.test.js');
+await import('./coachJob.test.js');
+await import('./careerRoads.test.js');
