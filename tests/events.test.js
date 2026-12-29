@@ -137,8 +137,8 @@ test('events: which meets hold which events, and entering by the nearest', () =>
   assert.ok(e1.runs && e1.events.includes(1600) && e1.events.includes(3200), JSON.stringify(e1));
   assert.deepEqual(e1.from[3200], [SC2000]);
   c.qual = { 'tstate:1600': true, 'tstate:2001': true };
-  const e2 = T.trackEntry(c, nats, { injured: false }); // one race at nationals
-  assert.deepEqual(e2.events, [MILE]);
+  const e2 = T.trackEntry(c, nats, { injured: false }); // both, having qualified in both
+  assert.deepEqual([...e2.events].sort((a, b) => a - b), [MILE, SC2000]);
   assert.deepEqual(e2.from[MILE], [1600]);
   T.setEvents(c, [SC2000]);
   assert.deepEqual(T.trackEntry(c, nats, { injured: false }).events, [SC2000]);
