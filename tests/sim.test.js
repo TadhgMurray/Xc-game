@@ -353,3 +353,7 @@ await import('./racetrack.test.js');
 await import('./site.test.js');
 // races not run flat out by everyone (sim/easyRace.js, game/easyMeets.js)
 await import('./easyRace.test.js');
+// the changes from three whole careers, followers and deals, and scratches
+await import('./threeCareers.test.js');
+await import('./followers.test.js');
+await import('./scratches.test.js');
