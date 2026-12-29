@@ -13,6 +13,7 @@
 // later ones only with the time for it; at most three a team in an event (four at a college invitational), the best suited first. Championship
 // meets score the distance events 10-8-6-5-4-3-2-1 for the top eight (relays too).
 
+import { staying } from './upgrades.js';
 import { gapS, RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
@@ -812,7 +813,7 @@ export function portalOut(d, rng) {
   for (const a of [...d.roster]) {
     if (a.yr >= yearsOf(d) || out.length >= 2) continue;
     const racer = a.pers === 'racer' && !d.lineup.includes(a.id) ? 0.08 : 0;
-    const p = clamp(0.32 - a.buy * 0.45 + racer + (d.project === a.id ? -0.2 : 0), 0, 0.25);
+    const p = clamp(0.32 - a.buy * 0.45 + racer + (d.project === a.id ? -0.2 : 0), 0, 0.25) * staying(d, a);
     if (!rng.chance(p)) continue;
     out.push(a);
     d.roster = d.roster.filter((x) => x !== a);

@@ -59,11 +59,11 @@ const ord = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 &
  * academics and campus life. Changes `adj` in place and returns what changed, with lines that say why.
  * @param {SchoolAdj} adj the school's changes so far (p: prestige, f: facilities, a: academics, l: campus life)
  * @param {{ name: string, prestige: number, facilities: number, div?: Div, season: Season,
- *   prestigeMoves?: boolean }} o prestige and facilities as they stand now; prestigeMoves: false when the
+ *   prestigeMoves?: boolean, own?: boolean }} o own: the coach spends the money (upgrades.js), so nothing is banked; prestige and facilities as they stand now; prestigeMoves: false when the
  *   caller moves prestige itself (coach mode)
  * @returns {{ dp: number, df: number, da: number, dl: number, lines: string[] }}
  */
-export function schoolSeason(adj, { name, prestige, facilities, div = 'D1', season, prestigeMoves = true }) {
+export function schoolSeason(adj, { name, prestige, facilities, div = 'D1', season, prestigeMoves = true, own = false }) {
   const { pts, why } = seasonSuccess(season, div);
   /** @type {string[]} */
   const lines = [];
@@ -85,13 +85,14 @@ export function schoolSeason(adj, { name, prestige, facilities, div = 'D1', seas
       : `${name}'s prestige slipped from ${prestige} to ${prestige - 1}: ${adj.bad} seasons in a row without a team at nationals, a conference title or an All-American.`);
   } else if (prestigeMoves && pts > 0) lines.push(`${name}'s prestige holds at ${prestige}${reasons}; it takes more to move it from here.`);
   // success is banked toward facilities: boosters and the athletic department pay for what wins
-  adj.bank = +((adj.bank ?? 0) + pts).toFixed(2);
-  if (adj.bank >= UPGRADE && facilities < 4) {
-    adj.bank = +(adj.bank - UPGRADE).toFixed(2);
+  const bank = (adj.bank = own ? 0 : +((adj.bank ?? 0) + pts).toFixed(2));
+  if (own) df = 0;
+  else if (bank >= UPGRADE && facilities < 4) {
+    adj.bank = +(bank - UPGRADE).toFixed(2);
     adj.f = (adj.f ?? 0) + 1; df = 1;
     lines.push(`Success paid for better facilities at ${name}: now ${facilitiesLabel(facilities + 1).toLowerCase()} (fewer injuries).`);
   } else if (pts > 0 && facilities < 4) {
-    lines.push(`Facilities fund: ${Math.min(100, Math.round((adj.bank / UPGRADE) * 100))}% of the way to an upgrade.`);
+    lines.push(`Facilities fund: ${Math.min(100, Math.round((bank / UPGRADE) * 100))}% of the way to an upgrade.`);
   }
   if (season.team === 1) {
     if ((adj.a ?? 0) < 5) { adj.a = (adj.a ?? 0) + 1; da = 1; }

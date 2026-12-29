@@ -11,7 +11,7 @@ import { QUOTES, FROM_THEM, SAY } from '../data/busWords.js';
  * @typedef {import('./manager.js').Dynasty} Team
  * @typedef {import('./manager.js').Member} TeamRunner
  * @typedef {'blew' | 'fell' | 'close' | 'faded' | 'flat'} Why
- * @typedef {'lift' | 'push' | 'rest'} Kind
+ * @typedef {'lift' | 'push' | 'rest' | 'ask'} Kind
  * @typedef {{ key: string, id: string, why: Why, q: string, meet: string, place: number, first: number | null, nth: number,
  *   team: number | null, off: number | null, says: Record<Kind, string>, order: Kind[] }} Ride
  *   key: the week it's shown (season:week); q: what they say; place, first: theirs at the line and the first split; nth: your
@@ -39,6 +39,7 @@ export const EFFECT = {
     racer: { mo: 0.02, buy: 0.05, t: 'A racer wants it straight' }, grinder: { buy: 0.04, t: 'Buy-in up. Grinders like a job to do' },
     free: { mo: -0.02, buy: -0.02, t: 'Freelancers don\'t like being told' }, steady: { buy: 0.02, t: 'Buy-in up a little' },
   },
+  ask: { worrier: { mo: 0.03, buy: 0.03, t: 'You may learn something. Worriers like being asked' }, racer: { buy: 0.01, t: 'You may learn something' }, steady: { buy: 0.02, t: 'You may learn something' } },
   rest: {
     worrier: { t: 'Fresher legs, a little fitness given up' }, leader: { t: 'Fresher legs, a little fitness given up' },
     racer: { t: 'Fresher legs, a little fitness given up' }, grinder: { buy: -0.03, t: 'Fresher legs. A grinder hates it' },
@@ -100,10 +101,10 @@ export function busHome(d, race, meet, ours) {
   const c = can.find((y) => (u -= y.h.w) <= 0) ?? can[0], { why } = c.h;
   // their own way of putting it now and then, or what the race did to them
   const q = why !== 'close' && rng.chance(0.3) ? fresh(b, rng, `p.${c.a.pers}`, FROM_THEM[c.a.pers] ?? FROM_THEM.steady) : fresh(b, rng, `q.${why}`, QUOTES[why]);
-  const says = { lift: fresh(b, rng, `l.${why}`, SAY.lift[why]), push: fresh(b, rng, `u.${why}`, SAY.push[why]), rest: fresh(b, rng, 'r', SAY.rest) };
+  const says = { lift: fresh(b, rng, `l.${why}`, SAY.lift[why]), push: fresh(b, rng, `u.${why}`, SAY.push[why]), rest: fresh(b, rng, 'r', SAY.rest), ask: fresh(b, rng, 'k', SAY.ask) };
   b.who = [...(b.who ?? []), c.a.id].slice(-TURN);
   b.now = { key: next, id: c.a.id, why, q, meet: meet.name, place: c.o.place, first: c.o.r.kmPlace[0] ?? null, nth: c.nth, team: i < 0 ? null : i + 1, off,
-    says, order: rng.shuffle(/** @type {Kind[]} */ (['lift', 'push', 'rest'])) };
+    says, order: rng.shuffle(/** @type {Kind[]} */ (['lift', 'push', 'rest', 'ask'])) };
   return b.now;
 }
 
@@ -113,7 +114,18 @@ export function rideOf(d) {
   return ride && a ? { ride, a } : null;
 }
 /** The three answers: what you say, and what it does. @param {TeamRunner} a @param {Ride} ride */
-export const answers = (a, ride) => ride.order.map((k) => ({ k, say: ride.says[k], sub: fxOf(a, k).t }));
+export const answers = (a, ride) => ride.order.filter((k) => ride.says[k]).map((k) => ({ k, say: ride.says[k], sub: fxOf(a, k).t }));
+
+/** What a runner says about their own training when asked: the thing about them furthest from most runners (coaching.js). @param {TeamRunner} a */
+function opened(a) {
+  /** @type {[number, string, string][]} */
+  const T = [[a.resp ?? 1, 'I think I need more miles. Every time we go up, I feel better.', 'The miles don\'t do much for me. I just get tired.'],
+    [a.qr ?? 1, 'The hard workouts are what works. I can feel it the week after.', 'I do the workouts and nothing happens. I don\'t know why.'],
+    [a.grit ?? 1, 'You can push me harder than this. I mean it.', 'I need you to go a little easier on me.'],
+    [a.dur ?? 1, 'I never get hurt. You could give me more.', 'My shins are always about a week from going. I should have said.']];
+  const [v, more, less] = T.reduce((x, y) => (Math.abs(Math.log(y[0])) > Math.abs(Math.log(x[0])) ? y : x));
+  return v > 1 ? more : less;
+}
 
 /** What you said. @param {Team} d @param {Kind} k @returns {{ t: string, k: string } | null} the notebook's line */
 export function answerRide(d, k) {
@@ -125,6 +137,7 @@ export function answerRide(d, k) {
   if (k === 'rest') { a.fatigue = clamp(a.fatigue - REST.fatigue, 0, 1.6); a.fitness = clamp(a.fitness - REST.fitness, 0, 1.3); }
   const b = d.bus ?? {};
   b.now = null; b.told = { id: a.id, meet: ride.meet, place: ride.place, said: ride.says[k], k, s: d.season };
+  if (k === 'ask') return { t: `On the bus home ${fullName(a)} told you: "${opened(a)}"`, k: '' };
   return { t: `On the bus home you told ${fullName(a)}: "${ride.says[k]}"`, k: '' };
 }
 

@@ -2,6 +2,8 @@
 // rest), meet day (each race watched or simulated), the end of the indoor and outdoor
 // seasons, and the panels for honors, program records, rival programs and the lists.
 
+import { cashLine, nilButton, onProgram, programBody } from './program.js';
+import { hasFunds } from '../game/upgrades.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { eventName, courseById } from '../data/courses.js';
 import { EVENTS } from '../data/events.js';
@@ -14,7 +16,6 @@ import { slower } from './careerTrack.js';
 import * as CR from '../game/careerRelay.js';
 import * as CO from '../game/coaching.js';
 import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } from '../game/programs.js';
-import { UPGRADE } from '../game/schools.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
 import { onPage, q, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
@@ -340,7 +341,7 @@ function prospectStatus(d, p) {
   const call = inSeason ? `<button class="btn small" data-call="${p.id}" ${d.points < 1 || p.called === D.weekKeyOf(d) ? 'disabled' : ''} title="1 point, once a week">${p.called === D.weekKeyOf(d) ? 'Called' : 'Call'}</button> ` : '';
   const vcost = inSeason ? 3 : 1;
   const visit = `<button class="btn small" data-visit="${p.id}" ${p.visited || d.points < vcost || (inSeason && (d.visits ?? 0) <= 0) ? 'disabled' : ''} title="${vcost} point${vcost > 1 ? 's' : ''}">${p.visited ? 'Visited' : 'Visit'}</button> `;
-  return `${call}${visit}<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Offered' : 'Offer'}</button>`;
+  return `${call}${visit}<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Offered' : 'Offer'}</button>${p.offered ? nilButton(d, p) : ''}`;
 }
 /**
  * The prospects' table: what they run now (5K), the miles they've been running, and for college
@@ -372,6 +373,7 @@ export function onProspectClick(app, d, b) {
   if (sort) { SORT = sort; return true; }
   if (call) return D.call(d, call) || true;
   if (visit) return D.visit(d, visit) || true;
+  if (onProgram(app, d, b)) return true;
   if (offer) {
     const r = D.offer(d, offer);
     if (r === 'full') app.toast(d.tier === 'college' ? 'You can have three more offers out than spots open. Take one back first.' : 'No roster spots left.');
@@ -393,19 +395,18 @@ export function recruitTab(d) {
  * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
  */
 export function schoolPanel(d, news = false) {
-  const s = D.schoolNow(d), adj = d.school ?? {};
+  const s = D.schoolNow(d);
   const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
-  const fund = d.tier === 'college' && s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
   /** @type {[string, string][]} */
   const rows = [
     ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
     ['Prestige', `${s.prestige}`],
     ...(/** @type {[string, string][]} */ (s.acad ? [['Academics', `${gradeLabel(s.acad)} (${s.acad})`],
       ['Campus life', `${gradeLabel(s.life)} (${s.life}): ${s.life >= 70 ? 'lifts' : 'weighs on'} morale`]] : [])),
-    ['Facilities', `${facilitiesLabel(s.facilities)}${s.facilities >= 3 ? ' (fewer injuries)' : ''}${fund}`],
+    ['Facilities', `${facilitiesLabel(s.facilities)}${s.facilities >= 3 ? ' (fewer injuries)' : ''}`],
     ...(/** @type {[string, string][]} */ (s.climate ? [['Climate', s.climate]] : [])),
   ];
-  const said = (d.schoolNews ?? []).filter((t) => !t.startsWith('Facilities fund')); // (the fund is in the table)
+  const said = (d.schoolNews ?? []).filter((t) => !t.startsWith('Facilities fund'));
   const lines = news && said.length ? `<div style="margin-top:10px">${said.map((t) => `<p style="margin:4px 0">${esc(t)}</p>`).join('')}</div>` : '';
   return panel('The school', `<div style="display:grid;gap:4px">${rows.map(([k, v]) => `<div><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}</div>${lines}`,
     ' data-school');
@@ -426,7 +427,7 @@ export function recruiting(app, d, grads, signed) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasFunds(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {

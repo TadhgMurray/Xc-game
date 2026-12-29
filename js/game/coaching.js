@@ -115,7 +115,8 @@ export const planOf = (d, g) => (g === 'v' ? d.plan : d.jv);
 /** The plan a runner trains on this week. @param {Team} d @param {TeamRunner} a @returns {Plan} */
 export function planFor(d, a) {
   const g = planOf(d, groupOf(d, a));
-  const o = a.plan;
+  const o = a.plan, most = !o && d.auto ? d.chem?.proms?.find((p) => p.k === 'miles' && p.id === a.id)?.n : 0; // (left to itself, the plan keeps your promises)
+  if (most && g.miles > most) return { ...g, miles: most };
   return o ? { ...g, focus: o.focus, miles: o.miles, swaps: o.swaps ?? {}, reps: o.reps ?? {}, strides: !!o.strides, doubles: o.doubles ?? g.doubles } : g;
 }
 /**
@@ -416,10 +417,10 @@ function quitCheck(d, a, { jump, rng, rep }) {
  * Train one runner. `raceWeek`: the varsity races on Saturday.
  * @param {Team} d
  * @param {TeamRunner} a
- * @param {{ rng: RNG, raceWeek: boolean, rep: WeekReport, fac?: number, life?: number }} o fac: the facilities'
+ * @param {{ rng: RNG, raceWeek: boolean, rep: WeekReport, fac?: number, life?: number, dev?: number, rest?: number }} o fac: the facilities'
  *   effect on injury risk; life: campus life's on morale, a week
  */
-export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
+export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0, dev = 1, rest = 0 }) {
   ensureRunner(a);
   mileCeiling(a, d.tier);
   // summer in high school: they run on their own, as much of the plan as they bother to
@@ -437,7 +438,7 @@ export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
   if (mended) { rep.settled.push(a); a.sore = null; }
   // more than their base can take: each runner's body by its own measure
   const jump = jumpOf(a, miles), riskMul = fac * (a.sore ? 2.5 : 1) * (1 + (Math.max(0, jump - 1.25) * 3) / (a.dur ?? 1));
-  const devMul = buyMul(a) * (d.project === a.id ? 1.3 : 1);
+  const devMul = buyMul(a) * (d.project === a.id ? 1.3 : 1) * dev;
   const was = a.injury;
   const r = trainWeek(a, { focus: plan.focus, miles, tier: d.tier, rng, week: wk, devMul, riskMul });
   if (r.injured) a.sore = null;
@@ -458,6 +459,7 @@ export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
   afterWeek(a, r.risk, rng, rep);
   buyWeek(d, a, plan, raceWeek, g);
   if (life) a.morale = clamp(a.morale + life, 0.1, 1);
+  if (rest) a.fatigue = clamp(a.fatigue - rest, 0, 1.6);
   rampOn(d, a);
   if (mended && a.eased) easeOff(a, false); // the easy week done, and right again: back on what they were on
   return { r, wk, g: own ? 'own' : g };

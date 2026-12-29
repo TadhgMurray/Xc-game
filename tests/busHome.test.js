@@ -32,11 +32,11 @@ test('the bus home: only after a race that hurt, one runner, and not every time'
   assert.equal(talk(fresh(), { slide: 3, fall: 2, bonk: 2 }).why === 'flat', false);
 });
 test('the bus home: each answer does what its line says, by who hears it', () => {
-  for (const pers of ['worrier', 'racer', 'grinder', 'free', 'leader', 'steady']) for (const kind of ['lift', 'push', 'rest']) {
+  for (const pers of ['worrier', 'racer', 'grinder', 'free', 'leader', 'steady']) for (const kind of ['lift', 'push', 'rest', 'ask']) {
     const d = fresh(); talk(d); const { a } = B.rideOf(d); a.pers = pers; a.morale = 0.6; a.buy = 0.5; a.fatigue = 0.8; a.fitness = 0.9;
-    const fx = B.EFFECT[kind][pers], said = B.answers(a, B.rideOf(d).ride);
-    assert.equal(said.length, 3); assert.equal(said.find((x) => x.k === kind).sub, fx.t);
-    const line = B.answerRide(d, kind); assert.match(line.t, /^On the bus home you told /);
+    const fx = B.EFFECT[kind][pers] ?? B.EFFECT[kind].steady, said = B.answers(a, B.rideOf(d).ride);
+    assert.equal(said.length, 4); assert.equal(said.find((x) => x.k === kind).sub, fx.t);
+    const line = B.answerRide(d, kind); assert.match(line.t, kind === 'ask' ? /^On the bus home .+ told you: / : /^On the bus home you told /);
     assert.ok(Math.abs(a.morale - 0.6 - (fx.mo ?? 0)) < 1e-9 && Math.abs(a.buy - 0.5 - (fx.buy ?? 0)) < 1e-9);
     assert.equal(a.fatigue < 0.8, kind === 'rest');
     if (/(Morale|Buy-in) up/.test(fx.t)) assert.ok((fx.mo ?? 0) > 0 || (fx.buy ?? 0) > 0);
@@ -61,7 +61,7 @@ test('the bus home: nothing is said twice in years, and a card is fit to print',
     B.answerRide(d, 'push');
   }
   assert.ok(seen.length > 15);
-  const all = [...Object.values(W.QUOTES), ...Object.values(W.FROM_THEM), ...Object.values(W.SAY.lift), ...Object.values(W.SAY.push), W.SAY.rest].flat();
+  const all = [...Object.values(W.QUOTES), ...Object.values(W.FROM_THEM), ...Object.values(W.SAY.lift), ...Object.values(W.SAY.push), W.SAY.rest, W.SAY.ask].flat();
   assert.equal(new Set(all).size, all.length); assert.ok(all.length > 110); assert.ok(all.every((t) => t.length < 90 && !/[\u2013\u2014"]/.test(t)));
 });
 test('the bus home: no coach question the same week, and a save without any of it loads', (t) => {

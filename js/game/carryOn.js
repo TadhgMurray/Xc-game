@@ -4,6 +4,7 @@ import * as K from './career.js';
 import * as D from './manager.js';
 import * as CE from './coachEvents.js';
 import { rideOf } from './busHome.js';
+import { sceneOf } from './chemistry.js';
 import { weekDecision } from './workouts.js';
 import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
@@ -43,7 +44,7 @@ export function stopCoach(d, rep, st) {
   // (one of the racing seven sore or hurt; on a big team somebody always is, and the report has them all)
   if (rep.fedUp.length || rep.quit.length || [...rep.injuries, ...rep.sore].some((a) => d.lineup.includes(a.id))) return 'team';
   if (rideOf(d)) return 'bus';
-  if (CE.eventOf(d)) return 'question';
+  if (CE.eventOf(d) || sceneOf(d)) return 'question';
   const e = D.current(d);
   return e.type === 'meet' && !D.meetSkipped(d, e) ? 'race' : null;
 }
