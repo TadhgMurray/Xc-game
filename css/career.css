@@ -12,7 +12,7 @@
 .fb-txt p { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
 .fb-txt p:last-child { margin-bottom: 0; }
 .selline { margin: 10px 0 0; padding: 4px 0 4px 12px; border-left: 4px solid var(--good); font-size: 15px; }
-.wk-scr { margin: 8px 0 0; gap: 8px; }
+.wk-day { margin: 10px 0 0; } .wk-day li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .selline.out { border-left-color: var(--flag); }
 .picks { width: 100%; max-width: 480px; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
 .picks th { text-align: left; font-size: 14px; color: var(--mute); }

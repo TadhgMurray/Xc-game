@@ -9,6 +9,8 @@ import { ATTRS } from '../sim/athlete.js';
 import * as D from '../game/manager.js';
 import * as TM from '../game/managerTrack.js';
 import * as T from '../game/track.js';
+import { restText } from '../game/meetClock.js';
+import { slower } from './careerTrack.js';
 import * as CR from '../game/careerRelay.js';
 import * as CO from '../game/coaching.js';
 import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } from '../game/programs.js';
@@ -87,9 +89,10 @@ const runnerRow = (d, meet, en) => (/** @type {Ath} */ a) => {
   const outs = meet ? mine.filter((/** @type {number} */ ev) => TM.scratched(d, a.id, ev)) : [];
   const mark = (/** @type {number} */ ev, /** @type {boolean} */ out) => `<button class="tag mt-in${out ? '' : ' green'}" data-tscr="${a.id}:${ev}" title="${out ? 'Put them back in' : 'Scratch them from'} the ${esc(evShort(ev))}">${esc(evShort(ev))}${out ? ' scratched' : ' ×'}</button>`;
   if (ins.length || outs.length) st = [...ins.map((ev) => mark(ev, false)), ...outs.map((/** @type {number} */ ev) => mark(ev, true))].join(' '); else if (why) st = `<span class="tag">${esc(WHY[why] ?? 'Out')}</span>`;
+  const P = meet ? TM.runnerDay(d, meet, en, a.id) : [], clock = meet ? T.clockOf(d, meet, en.races.map((r) => r.relay ?? r.ev ?? 0)) : String, day = meet && P.length > 1 ? `<small class="muted mt-day">${P.map((x) => `${esc(evShort(x.ev))} ${clock(x.at)}${x.gap == null ? '' : `, ${restText(x.gap)} later, ${slower(x.cost)}`}`).join('. ')}.</small>` : '';
   const rest = meet && !(a.injury > 0) && !TM.isRedshirt(d, a) ? `<button class="btn small ghost mt-rest" data-trest="${a.id}">${TM.resting(d, a) ? 'Race them' : 'Rest'}</button>` : '';
   const chips = TM.eventChoices(d).map((/** @type {number} */ ev) => { const i = mine.indexOf(ev); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-tev="${a.id}:${ev}" aria-pressed="${i >= 0}">${esc(evShort(ev))}${i === 0 && mine.length > 1 ? ' ★' : ''}</button>`; }).join('');
-  return `<li><div class="mt-r-h"><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button><small>${esc(TM.yrText(d, a, D.yrLabel))}, ${ovr(a.a)}</small>${st}${rest}</div><div class="chips small">${chips}</div></li>`;
+  return `<li><div class="mt-r-h"><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button><small>${esc(TM.yrText(d, a, D.yrLabel))}, ${ovr(a.a)}</small>${st}${rest}</div><div class="chips small">${chips}</div>${day}</li>`;
 };
 /** @param {Dynasty} d */
 export function entriesPanel(d) {
@@ -100,7 +103,7 @@ export function entriesPanel(d) {
   // (at a meet you have to qualify for, those who did come first and the rest are behind a row)
   const not = meet?.needs ? all.filter((/** @type {Ath} */ a) => en.why[a.id] === 'dnq') : [], rows = all.filter((/** @type {Ath} */ a) => !not.includes(a));
   const rel = meet ? relayPickers(d, meet, en) : [], relOut = rel.filter((r) => r.out), dnq = [...(not.length ? [plural(not.length, 'runner')] : []), ...(relOut.length ? [plural(relOut.length, 'relay')] : [])].join(', ');
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each, or one if the meet allows no double. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
+  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">${d.tier === 'hs' ? 'Up to four events each. ' : ''}${meet && !meet.double && !meet.needs ? 'A second event here takes the time for it. ' : ''}The closer together two races are, the slower the second. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 export function onEntryClick(d, b) {

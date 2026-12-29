@@ -357,3 +357,6 @@ await import('./easyRace.test.js');
 await import('./threeCareers.test.js');
 await import('./followers.test.js');
 await import('./scratches.test.js');
+// more than two events at a meet, and the clock (game/meetClock.js)
+await import('./meetClock.test.js');
+await import('./moreEvents.test.js');

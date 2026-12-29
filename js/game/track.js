@@ -2,13 +2,13 @@
 // season) comes outdoors: early invitationals, the big meets in real stadiums, conference, then
 // the championship path (high school: sectional, state, outdoor nationals; college: conference,
 // the NCAA First Round and the championships at Hayward; pros: the Diamond League, the US
-// championships and the final in Zurich). You pick one event or a double; PRs and season bests are
+// championships and the final in Zurich). You pick one event or more; PRs and season bests are
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
 import { RNG, clamp, gapS, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
-import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
+import { courseById, courseFor, eventName, eventIn, DIVISIONS } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
@@ -30,7 +30,9 @@ import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { teamAt } from './tfCareer.js';
 import { noteFinish } from './followers.js';
-import { setSummer, needTime } from './diamond.js';
+import { setSummer, needTime, ENTRY } from './diamond.js';
+import { timetable, startOf, runsFirst, tired, clockAt } from './meetClock.js';
+import { startTime } from '../data/hours.js';
 import { movesUp, alternate, outOf, notEntered, isOut, setOut } from './scratches.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
@@ -128,12 +130,13 @@ export function meetEvents(meet, sex) {
 const STD_LABEL = { state: 'state', nats: 'nationals', ncaa: 'NCAA First Round', pro: 'national-class' };
 const REF_STD = { hs: 'state', college: 'ncaa', pro: 'pro' };
 
-export const DOUBLE_COST = 0.01; // the second race of a double, on the same day or the same weekend
+/** How many events you can race in a season: high school rules allow four a meet, relays and all; after that there's no limit but the clock. @param {string} tier */
+export const maxEvents = (tier) => (tier === 'hs' ? 4 : 6);
 export { UNATTACHED };
 
 // --- state ------------------------------------------------------------------------
 /** @param {unknown} evs @param {number[]} ok */
-export const pickEvents = (evs, ok) => [...new Set((Array.isArray(evs) ? evs : []).map(Number).filter((e) => ok.includes(e)))].slice(0, 2);
+export const pickEvents = (evs, ok) => [...new Set((Array.isArray(evs) ? evs : []).map(Number).filter((e) => ok.includes(e)))].slice(0, 6);
 
 /** The track state, filled in for older or mangled saves. @param {TCareer} c @returns {TrackState} */
 export function ensureTrack(c) {
@@ -142,7 +145,7 @@ export function ensureTrack(c) {
   c.track = t;
   if (!isObj(/** @type {unknown} */ (t.prs))) t.prs = {};
   if (typeof c.ath.hrd !== 'number') c.ath.hrd = hurdling(c.ath); // saves from before the steeple
-  t.events = pickEvents(t.events, CAREER_EVENTS[c.tier]);
+  t.events = pickEvents(t.events, CAREER_EVENTS[c.tier]).slice(0, maxEvents(c.tier));
   if (!t.events.length) { t.events = suggestEvents(c, c.ath, false); t.chosen = false; }
   I.ensureIndoor(c, t); // the winter indoor season: its own events (see indoor.js)
   if (!isObj(/** @type {unknown} */ (t.cur))) t.cur = null;
@@ -160,7 +163,7 @@ export const seasonEvents = (c, t = ensureTrack(c)) => (I.isIndoor(c) ? t.ievent
 /** @param {TCareer} c @param {unknown[] | null | undefined} evs */
 export function setEvents(c, evs) {
   const t = ensureTrack(c);
-  const ok = pickEvents(evs, eventsFor(c));
+  const ok = pickEvents(evs, eventsFor(c)).slice(0, maxEvents(c.tier));
   if (ok.length && I.isIndoor(c)) t.ievents = ok;
   else if (ok.length) { t.events = ok; t.chosen = true; }
   if (c.part === 'track' && !I.isIndoor(c)) setSummer(c, c.wi + 1);
@@ -396,8 +399,6 @@ export function startTrack(c, events) {
 }
 
 // --- who races what -----------------------------------------------------------------------
-/** The 10,000 is run on the first day. @param {number} a @param {number} b */
-export const evOrder = (/** @type {number} */ a, /** @type {number} */ b) => Number(b >= 10000) - Number(a >= 10000) || a - b;
 /**
  * @typedef {{ runs: false, why: K.TrackWhy, events: [] } | { runs: true, events: Ev[], from: Partial<Record<Ev, number[]>>,
  *   unattached: boolean, relay: RelayPick | null, why?: undefined }} Entry
@@ -410,8 +411,36 @@ function whyNot(c, meet, injured) {
   if (c.tier === 'college' && c.redshirt && !meet.open) return 'redshirt';
   return meet.invite && !I.invited(c) ? 'notinvited' : null;
 }
-/** The events you run at a meet, and which of yours each stands for. @param {TrackMeet} meet @param {number[]} evs @param {string} sex */
-function runsAt(meet, evs, sex) {
+/**
+ * What a meet asks before it takes you in an event besides your first (null: nothing, or it goes by who has qualified). Big invitationals and
+ * the pro meets ask; a meet with your league, conference or neighbors doesn't.
+ * @param {TCareer} c @param {TrackMeet} meet @param {number} ev
+ */
+export function entryTime(c, meet, ev) {
+  if (meet.double || meet.needs) return null;
+  if (meet.dl) return ENTRY[c.sex]?.[ev] ?? null;
+  const ref = REF_STD[c.tier], std = meet.indoor ? I.indoorStd(c, ev) : STANDARDS[ref][K.divFor(c.tier, c.sex)][ev];
+  return std ? +(std * easeOf(c)).toFixed(2) : null;
+}
+/** Your best for an event, this season's or last's, a mile standing for a 1500 or 1600 and so on. @param {TCareer} c @param {number[]} evs */
+function lately(c, evs) {
+  let best = Infinity;
+  for (const h of c.history) if (h.track && !h.relay && h.time && h.s >= c.season - 1 && evs.includes(Number(h.event))) best = Math.min(best, h.time);
+  return best;
+}
+/** Will a meet take you in an event? Your first one always; another if you have the time. @param {TCareer} c @param {TrackMeet} meet @param {number} x as the meet holds it @param {number[]} from which of yours it stands for */
+function takes(c, meet, x, from) {
+  if (meet.double || meet.needs) return true;
+  return [x, ...from].some((ev) => { const std = entryTime(c, meet, ev); return !!std && lately(c, [ev]) <= std; });
+}
+/** The events you'd run at a meet if you had the time for them, and the time. @param {TCareer} c @param {TrackMeet} meet @returns {{ ev: number, std: number }[]} */
+export function shortOf(c, meet) {
+  if (meet.double || meet.needs || c.part !== 'track') return [];
+  const { run, from } = runsAt(meet, seasonEvents(c), c.sex);
+  return run.slice(1).filter((x) => !takes(c, meet, x, from[x] ?? [])).flatMap((x) => { const std = entryTime(c, meet, x) ?? entryTime(c, meet, from[x]?.[0] ?? x); return std ? [{ ev: x, std }] : []; });
+}
+/** The events you run at a meet, and which of yours each stands for. @param {TrackMeet} meet @param {number[]} evs @param {string} sex @param {TCareer} [c] whose times count, where a meet asks for one */
+function runsAt(meet, evs, sex, c) {
   const offered = meetEvents(meet, sex);
   /** @type {Partial<Record<Ev, number[]>>} */
   const from = {};
@@ -424,7 +453,7 @@ function runsAt(meet, evs, sex) {
     if (!from[x]) run.push(x);
     (from[x] ??= []).push(ev);
   }
-  return { run: meet.double ? run : run.slice(0, 1), from };
+  return { run: c ? run.filter((x, i) => !i || takes(c, meet, x, from[x] ?? [])) : run, from };
 }
 
 /**
@@ -439,24 +468,46 @@ export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 
   if (why) return notRunning(why);
   const needs = meet.needs;
   const evs = needs ? seasonEvents(c, t).filter((ev) => c.qual[`${needs}:${ev}`]) : [...seasonEvents(c, t)];
-  const { run, from } = runsAt(meet, evs, c.sex);
+  const { run, from } = runsAt(meet, evs, c.sex, c);
   if (!run.length) return notRunning(evs.length ? 'none' : 'dnq');
   const left = run.filter((ev) => !isOut(t, weekKey(c), String(ev)));
   if (!left.length) return notRunning('scratched');
   const unattached = c.tier === 'college' && !!c.redshirt;
-  return { runs: true, events: left.sort(evOrder), from, unattached,
-    relay: unattached ? null : CR.pickRelay(c, meet, seasonEvents(c, t)[0]) };
+  const relay = unattached || left.length >= maxEvents(c.tier) ? null : CR.pickRelay(c, meet, seasonEvents(c, t)[0]);
+  return { runs: true, events: left.sort((a, b) => runsFirst(meet, c.tier, a, b)), from, unattached, relay: relay && isOut(t, weekKey(c), relay.key) ? null : relay };
 }
 
 /** @param {TCareer} c */
 const weekKey = (c) => `${c.season}:${I.isIndoor(c) ? 'i' : 'o'}:${c.wi}`;
-/** The races you are down for at a meet, and which you've scratched from. @param {TCareer} c @param {TrackMeet} meet @returns {{ ev: number, out: boolean }[]} */
+/** The races you are down for at a meet, and which you've scratched from. @param {TCareer} c @param {TrackMeet} meet @returns {{ ev: Ev, out: boolean }[]} */
 export function entered(c, meet) {
   if (whyNot(c, meet, !!(c.weekInjured ?? c.ath.injury > 0))) return [];
   const t = ensureTrack(c), k = weekKey(c), evs = meet.needs ? seasonEvents(c, t).filter((ev) => c.qual[`${meet.needs}:${ev}`]) : [...seasonEvents(c, t)];
-  return runsAt(meet, evs, c.sex).run.sort(evOrder).map((ev) => ({ ev, out: isOut(t, k, String(ev)) }));
+  /** @type {{ ev: Ev, out: boolean }[]} */
+  const L = runsAt(meet, evs, c.sex, c).run.sort((a, b) => runsFirst(meet, c.tier, a, b)).map((ev) => ({ ev, out: isOut(t, k, String(ev)) }));
+  const relay = (c.tier === 'college' && c.redshirt) || L.filter((x) => !x.out).length >= maxEvents(c.tier) || !L.some((x) => !x.out) ? null : CR.pickRelay(c, meet, seasonEvents(c, t)[0]);
+  return relay ? [...L, { ev: relay.key, out: isOut(t, k, relay.key) }] : L;
 }
-/** Scratch from a race this week, or go back in: before it is run. @param {TCareer} c @param {TrackMeet} meet @param {number} ev @param {boolean} on */
+/** Your day (or days): each race, when it goes off, the rest before it and about what the ones before it cost. @param {TCareer} c @param {TrackMeet} meet @returns {{ ev: Ev, at: number, gap: number | null, cost: number }[]} */
+export function plan(c, meet) {
+  const cur = meetInProgress(c, meet), en = cur ? null : trackEntry(c, meet), evs = cur ? cur.events : [...(en?.events ?? []), ...(en?.runs && en.relay ? [en.relay.key] : [])];
+  const L = timetable(meet, c.tier, evs);
+  return L.map((x, i) => ({ ...x, gap: i ? x.at - L[i - 1].at : null, cost: tired(L.slice(0, i), x.at, c.ath.a.end) }));
+}
+/** The time of day of anything at a meet, going by what is known of its first race here. @param {{ tier: Tier, sex: K.Sex }} c @param {TrackMeet} meet @param {Ev[]} evs @returns {(at: number) => string} */
+export function clockOf(c, meet, evs) {
+  const ev = evs.find((e) => !CR.isRelayKey(e)), s = ev == null || meet.indoor ? null : startTime({ course: venueCourse(meet), meetName: meet.name, D: evMeters(ev), div: DIVISIONS[K.divFor(c.tier, c.sex)] });
+  const known = s && ev != null ? { at: startOf(meet, c.tier, ev), t: s.t } : null;
+  return (at) => clockAt(meet, c.tier, at, known);
+}
+/** What the races you've run at this meet cost the next one. @param {TCareer} c @param {TrackMeet} meet */
+export function costNow(c, meet) { const cur = meetInProgress(c, meet), ev = nextEvent(c, meet); return cur && ev != null ? legsOff(c, meet, cur, ev) : 0; }
+/** What your races at this meet so far cost the next one. @param {TCareer} c @param {TrackMeet} meet @param {MeetState} cur @param {Ev} ev */
+function legsOff(c, meet, cur, ev) {
+  const ran = cur.events.filter((e) => e !== ev && cur.done[e]?.time).map((e) => ({ ev: e, at: startOf(meet, c.tier, e) }));
+  return tired(ran, startOf(meet, c.tier, ev), c.ath.a.end);
+}
+/** Scratch from a race this week, or go back in: before it is run. @param {TCareer} c @param {TrackMeet} meet @param {Ev} ev @param {boolean} on */
 export function scratch(c, meet, ev, on) {
   const cur = meetInProgress(c, meet);
   if (cur ? !on || !!cur.done[ev] || !cur.events.includes(ev) : !entered(c, meet).some((x) => x.ev === ev)) return false;
@@ -482,7 +533,7 @@ export function beginMeet(c, meet) {
   const en = trackEntry(c, meet);
   const rng = new RNG(c.seed + c.season * 1013 + c.wi * 37 + 11);
   const relay = en.runs ? en.relay : null;
-  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: relay ? [...en.events, relay.key] : en.events,
+  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: relay ? timetable(meet, c.tier, [...en.events, relay.key]).map((x) => x.ev) : en.events,
     from: en.runs ? en.from : null, why: en.why ?? null, unattached: en.runs && en.unattached, relay, done: {},
     dayForm: bestDay(c, dayFormRoll(rng, c.ath) + (c.ath.morale - 0.6) * 0.01) };
   return t.cur;
@@ -550,7 +601,7 @@ export function buildTrackRace(c, meet, ev0) {
   if (CR.isRelayKey(ev) && relay?.key === ev) return buildRelay(c, meet, cur, relay);
   const runs = cur.events.includes(ev);
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7 + Number(ev));
-  const include = runs ? [mySide(c, cur, ev)] : [];
+  const include = runs ? [mySide(c, meet, cur, ev)] : [];
   if (!runs) Object.assign(c, { raceForm: null, raceWhy: cur.why });
   for (const rv of rivalsAt(c, meet, ev, evs)) {
     const ex = include.find((x) => x.team.id === rv.team.id);
@@ -561,10 +612,10 @@ export function buildTrackRace(c, meet, ev0) {
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
     teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet, placedHere(c, meet)), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
 }
-/** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
-function mySide(c, cur, ev) {
+/** You, on your form (what you've raced already at the meet costs you, by the clock), for your team. @param {TCareer} c @param {TrackMeet} meet @param {MeetState} cur @param {Ev} ev @returns {Include} */
+function mySide(c, meet, cur, ev) {
   const me = c.ath;
-  const mine = { freshness: freshness(me) - (cur.events.indexOf(ev) > 0 ? DOUBLE_COST : 0), dayForm: cur.dayForm };
+  const mine = { freshness: freshness(me) - legsOff(c, meet, cur, ev), dayForm: cur.dayForm };
   c.raceForm = { f: mine.freshness, fit: me.fitness, fat: me.fatigue };
   c.raceWhy = cur.unattached ? 'unattached' : null;
   return { team: cur.unattached ? UNATTACHED : c.team, athletes: [me], extra: { [me.id]: mine } };
@@ -657,13 +708,13 @@ function collegePool(meet, sex, prog, strength, has = null) {
  */
 export const relayPool = (meet, sex, prog, has = null) => ({ ...drawOn(sex, divOf(prog), has), ...(prog && meet.pool === 'conf' ? { prefer: confIn(prog, sex, has) } : {}) });
 /**
- * Your school's relay at the end of the meet: you on your leg, after your own races (which cost
- * about 1%, as the second race of a double does), on your form, hurt or not.
+ * Your school's relay: you on your leg, with what your races before it at the meet took out of you, on your
+ * form, hurt or not.
  * @param {TCareer} c @param {TrackMeet} meet @param {MeetState} cur @param {RelayPick} relay
  */
 function buildRelay(c, meet, cur, relay) {
   const h = K.hurtPenalty(c);
-  const f = freshness(c.ath) - (cur.events.indexOf(relay.key) > 0 ? DOUBLE_COST : 0);
+  const f = freshness(c.ath) - legsOff(c, meet, cur, relay.key);
   c.raceForm = { f, fit: c.ath.fitness, fat: c.ath.fatigue };
   c.raceHurt = h ? { pen: h.pen, why: h.why, s: c.season, wi: c.wi } : null;
   c.raceWhy = null;
@@ -730,7 +781,9 @@ function raced(c, { race, meet, ev, P, entry, out: o, t, cur }) {
   if (cur.unattached) entry.unattached = true;
   const at = cur.unattached ? P.place : confPlace(race, placedHere(c, meet), P.place);
   if (at !== P.place) { entry.cp = at; o.lines.push(`${ordinal(at)} of the ${confName(c)} runners. The others were guests, and don't score.`); }
-  if (cur.events.indexOf(ev) > 0) { entry.double = true; o.lines.push('Second race of the double.'); }
+  const off = legsOff(c, meet, cur, ev);
+  if (off) entry.double = true;
+  if (off >= 0.002) o.lines.push(`Racing earlier in the meet cost you ${(off * 100).toFixed(1)}%.`);
   prOrSb(c, { ev, time: P.time, meet, entry, out: o, prev: t.prs[ev] });
   o.lines.push(...ratingLines(c, entry));
   if (c.raceForm) formLine(c, race.D, `${meet.name} ${eventName(ev)}`, entry, o);
@@ -904,7 +957,7 @@ export function needLine(c, meet) {
   if (over && c.sched[c.wi].type === 'meet' && meet) return '';
   const to = c.sched.find((x) => x.type === 'meet' && x.meet.needs === key), name = L ? L.name : to?.type === 'meet' ? to.meet.name : '';
   const S = (ind ? I.INDOOR_STANDARDS : STANDARDS).nats[K.divFor(c.tier, c.sex)], list = L ? listRows(c, L) : [];
-  const rows = (L ? seasonEvents(c) : runsAt(end.meet, seasonEvents(c), c.sex).run).flatMap((ev) => {
+  const rows = (L ? seasonEvents(c) : runsAt(end.meet, seasonEvents(c), c.sex, c).run).flatMap((ev) => {
     const std = L ? list.find((x) => x.ev === ev)?.std : S?.[ev];
     return std ? [{ ev, std, sb: seasonBest(c, ev)?.time ?? null }] : [];
   });
@@ -922,7 +975,7 @@ export function finishTrackMeet(c, meet) {
   /** @type {{ lines: string[] }} */
   const out = { lines: [] };
   if (!cur.events.length) {
-    const mine = seasonEvents(c, t), ev0 = runsAt(meet, mine, c.sex).run[0] ?? mine[0]; // as this meet holds it (Zurich has no 10,000)
+    const mine = seasonEvents(c, t), ev0 = runsAt(meet, mine, c.sex, c).run[0] ?? mine[0]; // as this meet holds it (Zurich has no 10,000)
     c.history.push({ ...rowBase(c, meet), dist: ev0, event: ev0, place: null, why: cur.why ?? 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why ?? 'injured'] ?? 'Injured.');
   }
@@ -966,7 +1019,7 @@ function qualify(c, meet, q, cur) {
   const all = meet.indoor ? I.INDOOR_STANDARDS : STANDARDS;
   const stds = all[q.std ?? '']?.[K.divFor(c.tier, c.sex)] ?? {};
   // (a state that goes by the season's best takes one from a meet you missed, too)
-  const evs = q.best && !cur.events.length ? runsAt(meet, seasonEvents(c), c.sex).run : cur.events.filter((x) => !CR.isRelayKey(x)).map(Number);
+  const evs = q.best && !cur.events.length ? runsAt(meet, seasonEvents(c), c.sex, c).run : cur.events.filter((x) => !CR.isRelayKey(x)).map(Number);
   for (const ev of evs) {
     const ran = cur.done[ev], sb = q.best ? seasonBest(c, ev)?.time : null;
     const d = sb && sb < (ran?.time ?? Infinity) ? { ...ran, time: sb } : ran;

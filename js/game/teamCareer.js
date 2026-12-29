@@ -447,7 +447,7 @@ function meetRivals(c, meet) {
 const EVS_ALL = new Set([...Object.values(T.CAREER_EVENTS).flat(), ...Object.values(INDOOR_EVENTS).flat()]);
 /** @param {unknown} x @returns {number[]} */
 export const cleanEvs = (x) => (Array.isArray(x)
-  ? [...new Set(x.map(Number).filter((ev) => EVS_ALL.has(ev)))].slice(0, 2) : []);
+  ? [...new Set(x.map(Number).filter((ev) => EVS_ALL.has(ev)))].slice(0, 6) : []);
 /** @param {unknown} x @returns {EvKey|null} */
 export function cleanEvKey(x) {
   if (CR.isRelayKey(x)) return x;

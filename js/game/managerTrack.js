@@ -1,6 +1,6 @@
 // Team manager: the rest of the year. After cross country a program runs an indoor season
 // (where there is one: see indoor.js) and an outdoor track season on the career's calendars and
-// meet rules (track.js), with its whole roster: each runner picks one or two events, the meet's
+// meet rules (track.js), with its whole roster: each runner picks their events, the meet's
 // entry rules decide who runs what, qualifying goes runner by runner and event by event, and the
 // program enters relays at the meets that hold them. Also here: redshirts, transfers, rival
 // programs, personal and program records (honors and coach of the year: managerHonours.js).
@@ -9,8 +9,8 @@
 // gets a view in that shape (runnerView), so the career's entry rules, season bests, lists and
 // honors work on it unchanged.
 //
-// Entry rules: two individual events a runner where a meet allows a double, else one; at most
-// three a team in an event (four at a college invitational), the best suited first. Championship
+// Entry rules: as many events a runner as they can stand (four in high school), a big invitational's second and
+// later ones only with the time for it; at most three a team in an event (four at a college invitational), the best suited first. Championship
 // meets score the distance events 10-8-6-5-4-3-2-1 for the top eight (relays too).
 
 import { gapS, RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
@@ -40,6 +40,7 @@ import { teamsIn } from './tfCareer.js';
 import { easyFor } from './easyMeets.js';
 import { tempoTeams } from '../sim/easyRace.js';
 import { isOut, setOut, movesUp } from './scratches.js';
+import { timetable, startOf, runsFirst, tired } from './meetClock.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -127,23 +128,23 @@ export const eventsOf = (d, a) => (ensureRunner(d, a), d.part === 'indoor' ? a.t
 /** @param {Dynasty} d @returns {number[]} */
 export const eventChoices = (d) => (d.part === 'indoor' ? I.indoorEvents(teamView(d)) : T.CAREER_EVENTS[d.tier]);
 /**
- * A runner's events for this part: one or two (the first is their main event).
+ * A runner's events for this part, their main event first.
  * @param {Dynasty} d @param {Member} a @param {unknown[] | null} evs
  */
 export function setEvents(d, a, evs) {
-  const ok = T.pickEvents(evs, eventChoices(d));
+  const ok = T.pickEvents(evs, eventChoices(d)).slice(0, T.maxEvents(d.tier));
   if (!ok.length) return eventsOf(d, a);
   if (d.part === 'indoor') a.trk.ievents = ok; else a.trk.events = ok;
   return ok;
 }
 /**
- * Taps an event: adds it (as the second) or drops it (never the last one).
+ * Taps an event: adds it or drops it (never the last one).
  * @param {Dynasty} d @param {Member} a @param {number} ev
  */
 export function toggleEvent(d, a, ev) {
   const cur = [...eventsOf(d, a)];
   if (cur.includes(ev)) return setEvents(d, a, cur.length > 1 ? cur.filter((x) => x !== ev) : cur);
-  return setEvents(d, a, cur.length < 2 ? [...cur, ev] : [cur[0], ev]);
+  return setEvents(d, a, cur.length < T.maxEvents(d.tier) ? [...cur, ev] : [...cur.slice(0, -1), ev]);
 }
 
 // --- the program's state ---------------------------------------------------------------------
@@ -248,7 +249,7 @@ export function meetEntries(d, meet) {
   const { cand, why } = candidates(d, meet), per = perEvent(d, meet);
   /** @type {Slot[]} */
   const races = [];
-  for (const [ev, as] of [...cand].sort(([x], [y]) => T.evOrder(x, y))) {
+  for (const [ev, as] of [...cand].sort(([x], [y]) => runsFirst(meet, d.tier, x, y))) {
     as.sort((x, y) => eventFit(y, ev) - eventFit(x, ev));
     const n = ev <= 1000 ? Math.min(per, 3) : per; // the short races have small fields
     for (const a of as.slice(n)) why[a.id] ??= 'full';
@@ -259,6 +260,7 @@ export function meetEntries(d, meet) {
     const ids = meet.needs && !d.tq[`relay:${key}`] ? null : relaySquad(d, key);
     if (ids) races.push({ k: key, relay: key, ids });
   }
+  races.sort((x, y) => runsFirst(meet, d.tier, x.relay ?? x.ev ?? 0, y.relay ?? y.ev ?? 0));
   return { races, why };
 }
 /** Who would run each event, and why the rest won't. @param {Dynasty} d @param {TrackMeet} meet */
@@ -324,8 +326,16 @@ export function beginMeet(d, meet) {
 }
 /** @param {Dynasty} d */
 export const nextRace = (d) => meetNow(d)?.races.find((r) => !d.tm?.done[r.k]) ?? null;
-/** @param {MeetDay} tm @param {string} id @param {string} k */
-const ranBefore = (tm, id, k) => tm.races.some((r) => r.k !== k && tm.done[r.k] && r.ids.includes(id));
+/** What a runner's races so far at the meet cost the next one. @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @param {Member} a @param {string} k */
+const legsOff = (d, meet, tm, a, k) => {
+  const ran = tm.races.filter((r) => r.k !== k && tm.done[r.k] && r.ids.includes(a.id)).map((r) => ({ ev: r.relay ?? r.ev ?? 0, at: startOf(meet, d.tier, r.relay ?? r.ev ?? 0) })), me = tm.races.find((r) => r.k === k);
+  return me ? tired(ran, startOf(meet, d.tier, me.relay ?? me.ev ?? 0), a.a.end) : 0;
+};
+/** A runner's races at a meet by the clock: when, the rest before each and about what the ones before it cost. @param {Dynasty} d @param {TrackMeet} meet @param {{ races: Slot[] }} en @param {string} id */
+export function runnerDay(d, meet, en, id) {
+  const L = timetable(meet, d.tier, en.races.filter((r) => r.ids.includes(id)).map((r) => r.relay ?? r.ev ?? 0)), end = byId(d, id)?.a.end;
+  return L.map((x, i) => ({ ...x, gap: i ? x.at - L[i - 1].at : null, cost: tired(L.slice(0, i), x.at, end) }));
+}
 
 /** The conference's teams, at its meet: a small one has guests, who aren't placed. @param {Dynasty} d @param {TrackMeet} meet */
 const ownConf = (d, meet) => (d.tier === 'college' ? T.placedAt(meet, d.sex, programById(d.team.id)) : null);
@@ -338,7 +348,7 @@ export function buildRace(d, meet, k) {
   const { ev } = slot, rng = new RNG(d.seed + d.season * 1009 + d.wi * 31 + 7 + ev + (d.part === 'indoor' ? 3 : 0));
   const runners = slot.ids.map((id) => byId(d, id)).filter((a) => a !== undefined).filter((a) => !(a.injury > 0));
   const extra = Object.fromEntries(runners.map((a) => [a.id,
-    { freshness: freshness(a) - (ranBefore(tm, a.id, k) ? T.DOUBLE_COST : 0), dayForm: tm.form[a.id] ?? 0 }]));
+    { freshness: freshness(a) - legsOff(d, meet, tm, a, k), dayForm: tm.form[a.id] ?? 0 }]));
   const att = runners.filter((a) => !isRedshirt(d, a)), rs = runners.filter((a) => isRedshirt(d, a));
   const include = [{ team: d.team, athletes: att, extra }, { team: T.UNATTACHED, athletes: rs, extra }]
     .filter((x) => x.athletes.length);

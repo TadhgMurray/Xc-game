@@ -16,6 +16,7 @@ import { trackForecastFor } from '../game/weekWeather.js';
 import { wayLine } from '../game/homeState.js';
 import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
+import { restText } from '../game/meetClock.js';
 import { evMeters, evShort, biggerWins } from '../data/events.js';
 import { markOf, markText } from '../data/marks.js';
 import { runRace } from './raceScreen.js';
@@ -74,11 +75,15 @@ export function trackMeetHead(c, meet, en, going) {
     .map(([ev, t], _, all) => (all.length > 1 ? `${eventName(ev)}: ${t}` : t)).join(' '))}${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
-/** What you're down for at a meet, to scratch from or go back to: '' in a shared career, and once a meet has begun. @param {Career} c @param {import('../game/track.js').TrackMeet} meet */
+/** @param {number} x */
+export const slower = (x) => (x >= 0.0005 ? `${(x * 100).toFixed(1)}% slower` : 'fresh legs');
+/** Your races at a meet by the clock, each to scratch from or go back to: '' in a shared career, and once a meet has begun. @param {Career} c @param {import('../game/track.js').TrackMeet} meet */
 export function scratchRow(c, meet) {
   if (c.mp || T.meetInProgress(c, meet)) return { html: '', shown: false };
-  const L = T.entered(c, meet);
-  return { shown: L.length > 1 || L.some((x) => x.out), html: L.length ? `<div class="btn-row wk-scr">${L.map((x) => `<button class="btn small ghost" data-scratch="${x.ev}" aria-pressed="${x.out}">${x.out ? `Run the ${esc(eventIn(String(x.ev)))} after all` : `Scratch the ${esc(eventIn(String(x.ev)))}`}</button>`).join('')}</div>` : '' };
+  const P = T.plan(c, meet), clock = T.clockOf(c, meet, P.map((x) => x.ev)), out = T.entered(c, meet).filter((x) => x.out), need = T.shortOf(c, meet), name = (/** @type {Ev} */ ev) => (isRelayKey(ev) ? evShort(ev) : eventIn(String(ev)));
+  const row = (/** @type {Ev} */ ev, /** @type {string} */ when, /** @type {boolean} */ off) => `<li><span class="t"><b>${esc(isRelayKey(ev) ? evShort(ev) : eventName(String(ev)))}</b><small>${when}</small></span><button class="btn small ghost" data-scratch="${ev}" aria-pressed="${off}" aria-label="${off ? 'Run' : 'Scratch'} the ${esc(name(ev))}">${off ? 'Run it' : 'Scratch'}</button></li>`;
+  const html = P.length + out.length ? `<ul class="sched wk-day">${P.map((x) => row(x.ev, `${clock(x.at)}${x.gap == null ? '' : `, ${restText(x.gap)} later. ${slower(x.cost).replace(/^./, (s) => s.toUpperCase())}`}`, false)).join('')}${out.map((x) => row(x.ev, 'Scratched', true)).join('')}</ul>${need.map((x) => `<p class="muted" style="margin:0">To run the ${esc(eventIn(x.ev))} here too you need ${markT(x.std)}.</p>`).join('')}` : '';
+  return { shown: P.length > 1 || out.length > 0, html };
 }
 /** Who goes on from a real state's meet. @param {string} t */
 export const wayHtml = (t) => (t ? `<p class="muted" style="margin:4px 0 0">${esc(t)}</p>` : '');
@@ -116,7 +121,7 @@ export function trackSchedPanel(c, e) {
   const evs = /** @type {Ev[]} */ (T.eventsFor(c));
   return panel('Track schedule', `<ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => {
     const q = x.meet.qualify ? evs.filter((ev) => c.qual[x.meet.key + ':' + ev]).map((ev) => eventName(ev).replace(/ m$/, '')) : [];
-    return `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(T.venueName(x.meet))}${x.meet.needs ? ', qualifiers' : ''}${x.meet.double ? ', doubles' : ''}${x.meet.relays?.length ? `, ${esc(x.meet.relays.map(evShort).join(', '))}` : ''}${q.length ? `, <b>Q ${esc(q.join(', '))}</b>` : ''}</small></span><span class="rs">${schedResult(c, x, e)}</span></li>`;
+    return `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(T.venueName(x.meet))}${x.meet.needs ? ', qualifiers' : ''}${x.meet.relays?.length ? `, ${esc(x.meet.relays.map(evShort).join(', '))}` : ''}${q.length ? `, <b>Q ${esc(q.join(', '))}</b>` : ''}</small></span><span class="rs">${schedResult(c, x, e)}</span></li>`;
   }).join('')}</ul>`);
 }
 
@@ -159,13 +164,13 @@ function pickerBody(c, outlook, pick, indoor) {
   };
   const plans = outlook.map((o) => {
     const i = pick.indexOf(o.ev), note = T.eventNote(c, o.ev, indoor);
-    let role = i === 1 ? ', double' : ''; if (i === 0) role = ', main';
+    const role = i === 0 && pick.length > 1 ? ', main' : '';
     return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${role}</b><span>Trial ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdOf(o.ev)} (${markT(o.std)})${o.ev === best ? '<br><b class="cpick">Coach\'s pick</b>' : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</span></button>`;
   }).join('');
-  return `<p>${c.tier === 'pro' ? 'Pick an event.' : 'Pick one event, or two to double.'}</p><div class="plan-grid">${plans}</div>${indoor && I.relaysLine(c) ? `<p class="muted" style="font-size:14px;margin:0">${esc(I.relaysLine(c))}</p>` : ''}`;
+  return `<p>${c.tier === 'hs' ? 'Pick up to four. The closer together two races are, the slower the second.' : 'Pick as many as you like. The closer together two races are, the slower the second.'}</p><div class="plan-grid">${plans}</div>${indoor && I.relaysLine(c) ? `<p class="muted" style="font-size:14px;margin:0">${esc(I.relaysLine(c))}</p>` : ''}`;
 }
-/** @param {number[]} pick @param {number} ev */
-function togglePick(pick, ev) { if (pick.includes(ev)) return pick.length > 1 ? pick.filter((x) => x !== ev) : pick; return pick.length < 2 ? [...pick, ev] : [pick[0], ev]; }
+/** @param {number[]} pick @param {number} ev @param {number} max */
+function togglePick(pick, ev, max) { if (pick.includes(ev)) return pick.length > 1 ? pick.filter((x) => x !== ev) : pick; return pick.length < max ? [...pick, ev] : [...pick.slice(0, -1), ev]; }
 
 /** @param {App} app @param {Career} c @param {{ modal?: boolean, onDone?: () => void, indoor?: boolean }} o */
 export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoorSeason(c) }) {
@@ -180,7 +185,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
       const b = hit(e);
       if (e.target === m || b?.dataset.no) { app.closeModal(); return; }
       if (b?.dataset.ok) { app.closeModal(); done(); return; }
-      if (b?.dataset.ev) { pick = togglePick(pick, Number(b.dataset.ev)); $('.card', m).innerHTML = html(); }
+      if (b?.dataset.ev) { pick = togglePick(pick, Number(b.dataset.ev), T.maxEvents(c.tier)); $('.card', m).innerHTML = html(); }
     };
     return;
   }
@@ -191,7 +196,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
     body: `${pickerBody(c, outlook, pick, indoor)}<div class="btn-row"><button class="btn go" data-ok="1" ${BIG}>Start</button></div>`,
   });
   render();
-  onPage({ click: (b) => { if (b.dataset.ok) return done(); if (b.dataset.ev) { pick = togglePick(pick, Number(b.dataset.ev)); render(); } } });
+  onPage({ click: (b) => { if (b.dataset.ok) return done(); if (b.dataset.ev) { pick = togglePick(pick, Number(b.dataset.ev), T.maxEvents(c.tier)); render(); } } });
 }
 
 /** @param {string} t */
@@ -253,16 +258,17 @@ function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
 
 /** @param {App} app @param {Meet} meet @param {Career} c @param {Line[]} lines @param {(live: boolean) => void} run */
 function between(app, meet, c, lines, run) {
-  const ev = T.nextEvent(c, meet), cur = T.meetInProgress(c, meet);
+  const ev = T.nextEvent(c, meet), cur = T.meetInProgress(c, meet), P = T.plan(c, meet), me = P.find((x) => x.ev === ev), ago = me && [...P].reverse().find((x) => x.at < me.at && cur?.done[x.ev]?.time);
+  const legs = me && ago ? `${T.clockOf(c, meet, P.map((x) => x.ev))(me.at)}, ${restText(me.at - ago.at)} after the ${isRelayKey(ago.ev) ? evShort(ago.ev) : eventIn(String(ago.ev))}. ${T.costNow(c, meet) >= 0.0005 ? `Your legs make you ${slower(T.costNow(c, meet))}.` : 'Your legs are fresh.'}` : '';
   bandPage(app, {
     crumbs: `<span class="tag">${esc(meet.name)}</span>`,
     title: esc(isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventIn(String(ev))}`),
-    head: `<p class="lead">${esc(isRelayKey(ev) ? `You run ${relayLine(cur?.relay)}.` : "Your second race of the meet, so your legs won't be quite fresh.")}</p>`,
+    head: `<p class="lead">${esc(`${isRelayKey(ev) ? `You run ${relayLine(cur?.relay)}. ` : ''}${legs}`)}</p>`,
     style: 'display:grid;gap:18px', screen: 'career-double',
-    body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button>${c.mp || isRelayKey(ev) ? '' : '<button class="btn ghost" data-x="out">Scratch it</button>'}</div>`,
+    body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button>${c.mp ? '' : '<button class="btn ghost" data-x="out">Scratch it</button>'}</div>`,
   });
   onPage({ sel: '[data-x]', click: (b) => {
-    if (b.dataset.x === 'out') { T.scratch(c, meet, Number(ev), true); K.saveCareer(c); lines.push({ t: `You scratched the ${eventIn(String(ev))}.` }); }
+    if (b.dataset.x === 'out') { if (ev != null) T.scratch(c, meet, ev, true); K.saveCareer(c); lines.push({ t: `You scratched the ${isRelayKey(ev) ? evShort(ev) : eventIn(String(ev))}.` }); }
     run(b.dataset.x === 'race');
   } });
 }

@@ -128,9 +128,9 @@ function firstGun(meet, tier) {
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 /** How many days a meet takes. @param {ClockMeet} meet @param {string} tier */
 export const daysOf = (meet, tier) => 1 + Math.max(...orderOf(meet, tier).map(([, t]) => Math.floor(t / DAY)));
-/** When that is: "Friday 1:10 pm", or "1:10 pm" at a one-day meet. A meet ends on a Saturday (a small one is midweek). @param {ClockMeet} meet @param {string} tier @param {number} at */
-export function clockAt(meet, tier, at) {
-  const n = daysOf(meet, tier), day = Math.floor(at / DAY), m = (firstGun(meet, tier) + (at % DAY)) % DAY, h = Math.floor(m / 60);
+/** When that is: "Friday 1:10 pm", or "1:10 pm" at a one-day meet. A meet ends on a Saturday (a small one is midweek). @param {ClockMeet} meet @param {string} tier @param {number} at @param {{ at: number, t: string } | null} [known] a race whose time of day is known (data/hours.js), 'HH:MM': the rest go by it */
+export function clockAt(meet, tier, at, known = null) {
+  const n = daysOf(meet, tier), day = Math.floor(at / DAY), gun = known ? Number(known.t.slice(0, 2)) * 60 + Number(known.t.slice(3)) - (known.at % DAY) : firstGun(meet, tier), m = (gun + (at % DAY) + DAY) % DAY, h = Math.floor(m / 60);
   const t = `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
   return n > 1 ? `${DAYS[(6 - (n - 1) + day + 7) % 7]} ${t}` : t;
 }

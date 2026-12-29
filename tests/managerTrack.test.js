@@ -49,7 +49,7 @@ function entryRules(d, meet, en) {
       if (meet.needs) assert.ok(Object.entries(a.tq).some(([k, v]) => v && k.startsWith(meet.needs + ':')), `${a.last} qualified for the ${meet.name}`);
     }
   }
-  for (const n of Object.values(per)) assert.ok(n <= (meet.double ? 2 : 1), `${meet.name}: no more events than the meet allows`);
+  for (const n of Object.values(per)) assert.ok(n <= T.maxEvents(d.tier), `${meet.name}: no more events than the meet allows`);
 }
 
 test('manager: a college year, cross country, indoors, outdoors, then recruiting with transfers', () => {
@@ -145,12 +145,12 @@ test('manager: entries, events, rest, relay legs and redshirts', () => {
   assert.notEqual(TM.meetEntries(d, open).why[a.id], 'redshirt', 'a redshirt may race an open meet');
   assert.equal(TM.meetEntries(d, conf).why[a.id], 'redshirt', 'but not the conference meet');
   assert.ok(!TM.relaySquad(d, 'dmr').includes(a.id), 'nor a relay');
-  // events: one or two, never none
+  // events: one or more, never none
   const b = d.roster.find((x) => x !== a);
   TM.setEvents(d, b, [800]);
   assert.deepEqual(TM.toggleEvent(d, b, 800), [800], 'the last event stays');
   assert.deepEqual(TM.toggleEvent(d, b, 3000), [800, 3000]);
-  assert.deepEqual(TM.toggleEvent(d, b, 5000), [800, 5000], 'a third replaces the second');
+  assert.deepEqual(TM.toggleEvent(d, b, 5000), [800, 3000, 5000], 'a third as well');
   // resting a runner for a meet
   TM.setResting(d, b.id, true);
   assert.equal(TM.meetEntries(d, open).why[b.id], 'rest');

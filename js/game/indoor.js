@@ -298,7 +298,7 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
   const t = ensureTrack(c);
   const evs = indoorEvents(c);
   const pick = [...new Set((Array.isArray(events) ? events : []).map(Number).filter((e) => evs.includes(e)))];
-  t.ievents = pick.length ? pick.slice(0, 2) : suggest(c);
+  t.ievents = pick.length ? pick.slice(0, 4) : suggest(c);
   t.season = 'indoor';
   c.part = 'track'; c.wi = 0; c.qual = {}; c.weekInjured = null; t.cur = null;
   const a = c.ath;
@@ -325,7 +325,7 @@ export function ensureIndoor(c, t) {
   if (t.season !== 'indoor' && t.season !== 'outdoor') t.season = 'outdoor';
   const evs = indoorEvents(c);
   const ok = [...new Set((Array.isArray(t.ievents) ? t.ievents : []).map(Number).filter((e) => evs.includes(e)))];
-  t.ievents = ok.length ? ok.slice(0, 2) : [evs.includes(MILE) ? MILE : evs[0]];
+  t.ievents = ok.length ? ok.slice(0, 4) : [evs.includes(MILE) ? MILE : evs[0]];
   if (t.season === 'indoor' && !schedOf(c).some((e) => e.meet?.indoor)) t.season = 'outdoor';
   return t;
 }

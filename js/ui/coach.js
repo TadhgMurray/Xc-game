@@ -366,7 +366,7 @@ function officeHandlers(app, g, e) {
   });
 }
 /** @param {number[]} cur @param {number} ev */
-function toggleEvent(cur, ev) { if (cur.includes(ev)) return cur.length > 1 ? cur.filter((x) => x !== ev) : cur; return cur.length < 2 ? [...cur, ev] : [cur[0], ev]; }
+function toggleEvent(cur, ev) { if (cur.includes(ev)) return cur.length > 1 ? cur.filter((x) => x !== ev) : cur; return cur.length < 4 ? [...cur, ev] : [...cur.slice(0, -1), ev]; }
 /** @param {App} app @param {Coach} g @param {Ath} e @param {HTMLElement} b */
 function onAthClick(app, g, e, b) {
   const c = e.c, { niggle, rehab, rs, skip, ev, season } = b.dataset;

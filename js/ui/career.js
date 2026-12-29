@@ -244,8 +244,8 @@ function weekButtons(c, W, mp) {
     // every race run but the meet not wrapped up (the game reloaded on the last results)
     if (W.going && !W.tRuns) return `<button class="btn go" data-act="t-sim" ${BIG}>Finish the meet</button>`;
     if (!W.tRuns) return `<button class="btn dark" data-act="t-rest">${outLabel(a, W.outWhy, ['Rest up (injured)', `Rest up (resting your ${esc(siteName(a, a.body.modeSite))})`, 'Train through the meet'])}</button>`;
-    const many = (W.going ? 1 : W.ten?.events.length ?? 0) > 1;
-    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventIn(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
+    const many = W.going || !W.ten?.runs ? 1 : W.ten.events.length + (W.ten.relay ? 1 : 0);
+    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventIn(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many > 1 ? (many > 2 ? `Simulate all ${many} races` : 'Simulate both races') : 'Simulate the race'}</button>`;
   }
   if (W.raceWeek && W.sq?.runs) return `<button class="btn go" data-act="race" ${BIG}>Race it</button><button class="btn" data-act="sim">Simulate the race</button>`;
   if (W.raceWeek) return `<button class="btn dark" data-act="sim">${outLabel(a, W.outWhy, ['Watch from the side (injured)', 'Watch from the side (resting)', 'Watch the team race'])}</button>`;
@@ -412,7 +412,7 @@ function wireHub(app, c, W, mp) {
       if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
       const { niggle, rehab, act } = b.dataset;
-      if (b.dataset.scratch && W.meet) { const ev = Number(b.dataset.scratch); T.scratch(c, W.meet, ev, !T.entered(c, W.meet).find((x) => x.ev === ev)?.out); save(); return hub(app, c); }
+      if (b.dataset.scratch && W.meet) { const ev = Number(b.dataset.scratch) || b.dataset.scratch; T.scratch(c, W.meet, ev, !T.entered(c, W.meet).find((x) => x.ev === ev)?.out); save(); return hub(app, c); }
       if (niggle) { if (isNiggleMode(niggle)) K.setNiggleMode(c, niggle); return hub(app, c); }
       if (rehab) { if (isRehab(rehab)) K.setRehab(c, rehab); return hub(app, c); }
       if (mp?.onAct?.(act)) return;
