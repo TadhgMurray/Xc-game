@@ -714,6 +714,8 @@ function landingBed(G, al, dir, ac, [deep, half, h, bar, post]) {
     }
     rod(G, [f, ac - (vault ? half + 0.3 : w), bar], [f, ac + (vault ? half + 0.3 : w), bar], '#ffd21f', 0.07);
   };
+  const pads = PADS.get(G.view) ?? new Map(), at = `${al} ${ac} ${G.I.ux}`; PADS.set(G.view, pads);
+  if (!pads.has(at)) pads.set(at, { z: G.I.z + h, Q: [[al, ac - half], [al + dir * deep, ac - half], [al + dir * deep, ac + half], [al, ac + half]].map(([a, c]) => W2(G.I, a, c)) });
   const nearFront = Math.hypot(fx - cam.x, fy - cam.y) < Math.hypot(bx - cam.x, by - cam.y);
   if (nearFront) { pad(); if (vault) arms(); stands(); } else { stands(); if (vault) arms(); pad(); }
 }
@@ -732,7 +734,7 @@ function fieldOutdoors(G, Lmax) {
 /** The frame turned a quarter: along it is across the oval. @param {Infield} I @returns {Infield} */
 const turned = (I) => ({ ...I, ux: I.nx, uy: I.ny, nx: -I.ux, ny: -I.uy });
 /** @param {ChaseCam} view */ const planOf = (view) => { const F = inField(view.sc.course), I = infieldOf(view); return F ? { F, runs: runsOf(F, I.Rk) } : null; };
-/** where the high jump's pad begins @param {Infield} I @param {ReturnType<typeof planOf>} plan */ const highAt = (I, plan) => (plan?.F.jumps === 'ends' ? I.sh + 28.5 : I.sh + 21);
+/** where the high jump's pad begins @param {Infield} I @param {ReturnType<typeof planOf>} plan */ const highAt = (I, plan) => (plan?.F.jumps === 'ends' ? I.sh + 26.8 : I.sh + 21);
 /** What stands on it: the pole vaults' beds, the high jump's and the shot's stop board. @param {Ground} G */
 function bedsOf(G) {
   const { I } = G, sh = I.sh, d2 = -sh - THROW.al, plan = planOf(G.view);
@@ -1103,6 +1105,26 @@ export function chaseTrackGrain(view, ctx, cs) {
 // ------------------------------------------------------------------ standing in the infield
 /** what the athletes keep warm in */ const SWEATS = ['#23262e', '#22304f', '#8b8f98', '#c8102e', '#2b2d33', '#3f68ac', '#5a1f28', '#dedbd2', '#2e5f48', '#17191f', '#d08a24', '#3b3f48', '#6a1f3a', '#26334f'];
 /** who is on the infield @typedef {{ x: number, y: number, z: number, who: import('./sceneryShared.js').Fan }} Person */
+/** each view's jump mats, their corners and how high they are @type {WeakMap<object, Map<string, { z: number, Q: [number, number][] }>>} */ const PADS = new WeakMap();
+/**
+ * How far down someone standing in the infield is seen, where a mat between is before them. @param {ChaseCam} view @param {number} x @param {number} y
+ * @returns {number} the row of the screen their legs are hidden from
+ */
+export function padBefore(view, x, y) {
+  const { x: X, y: Y } = /** @type {{ x: number, y: number }} */ (view.cam), dx = x - X, dy = y - Y; let low = Infinity;
+  for (const { z, Q } of PADS.get(view)?.values() ?? []) { // (the line of sight, where it leaves the mat)
+    let far = -1;
+    for (let i = 0; i < 4; i++) {
+      const [ax, ay] = Q[i], [bx, by] = Q[(i + 1) & 3], ex = bx - ax, ey = by - ay, det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-9) continue;
+      const t = ((ax - X) * ey - (ay - Y) * ex) / det, u = ((ax - X) * dy - (ay - Y) * dx) / det;
+      if (u >= 0 && u <= 1 && t > far && t > 0 && t < 1) far = t;
+    }
+    const p = far > 0 ? view.proj(X + dx * far, Y + dy * far, z) : null;
+    if (p && p.y < low) low = p.y;
+  }
+  return low;
+}
 /** @type {WeakMap<object, { sc: unknown, wet: unknown, cold: unknown, L: Person[] }>} */ const PEOPLE = new WeakMap();
 /**
  * Those on a hall's floor, warming up and waiting, clear of the curb, the runways, the pads and the sprint lanes. @param {Infield} I @param {number} n @param {number} seed @param {(al: number, ac: number, official: boolean) => void} put

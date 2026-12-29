@@ -39,7 +39,7 @@ import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { venueLook } from './venueLook.js';
-import { infieldPeople, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
+import { infieldPeople, padBefore, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
 import { drawGround, groundOn } from './trackGround.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
@@ -2315,7 +2315,7 @@ export class ChaseView {
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
       if (this._S?.length && !this.sc.staged) for (const q of infieldPeople(this)) { // the officials and those waiting their turn
         const f = this.ahead(q.x, q.y, 1);
-        if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (!p || p.k <= 1.2 || p.d <= 2.5) return; if (!q.who.rail) { ctx.fillStyle = 'rgba(12,16,24,.3)'; ctx.beginPath(); ctx.ellipse(p.x + 0.1 * p.k, p.y, 0.36 * p.k, Math.max(1, 0.085 * p.k), 0, 0, 7); ctx.fill(); } spectator(this, ctx, p, q.who); } });
+        if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (!p || p.k <= 1.2 || p.d <= 2.5) return; const low = padBefore(this, q.x, q.y); if (low < p.y) { ctx.save(); ctx.beginPath(); ctx.rect(-1e4, -1e4, 3e4, 1e4 + this.cutAt(ctx, low)); ctx.clip(); } if (!q.who.rail) { ctx.fillStyle = 'rgba(12,16,24,.3)'; ctx.beginPath(); ctx.ellipse(p.x + 0.1 * p.k, p.y, 0.36 * p.k, Math.max(1, 0.085 * p.k), 0, 0, 7); ctx.fill(); } spectator(this, ctx, p, q.who); if (low < p.y) ctx.restore(); } });
       }
     } else this.courseItems(items, cs, sMax);
     if (race.sprint) items.push(...(sprintArt.ahead?.(this, cs, sMax) ?? []));
