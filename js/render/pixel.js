@@ -90,7 +90,7 @@ export function dist2(a, b) {
 /**
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
- * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
+ * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[], mat?: string, hall?: { wall: string[] } }} theme
  * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[], s?: any[] }} [course]
  * @param {boolean | 'fog' | 'wet'} [gray] whether the sky is gray at any time in the race ('wet': and its ground wet), or it is run in fog
  * @param {string[]} [more] colors of its own
@@ -108,7 +108,10 @@ export function scenePalette(theme, course = {}, gray = course.weather === 'fog'
   // shade to the next at a hard edge, in dark and light patches no real grass has
   const ground = [theme.grass, theme.rough, theme.dirt, mix(theme.dirt, '#3e2b1d', 0.5), mix(theme.grass, theme.rough, 0.5),
     mix(theme.rough, theme.dirt, 0.5)];
-  if (course.surface) ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
+  if (course.surface) { // (a track: its pads' reds and blues and its sand too, or they went to the brown nearest them)
+    ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
+    for (const h of [theme.mat ?? '#b8322e', '#2b5fa8', '#d9c08e', ...(theme.hall ? [theme.hall.wall[0]] : [])]) ramp(h, 15, 0.6, 0.6).forEach((c) => add(c, 30));
+  }
   for (const h of ground) ramp(h, 33).forEach((c) => add(c, 14));
   // (and its grass paler and grayer, as the aerial photograph has it beside a road or in a dry field: with only the full greens
   // there, such grass went to a stone gray in patches)

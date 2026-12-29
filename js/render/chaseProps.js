@@ -212,7 +212,8 @@ export function railings(v, F, a, b) {
  */
 export function drawHall(v, ctx, W, horizon, hl) {
   const z0 = v.cam.z - 2.35, H = hl.h, g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
-  g.addColorStop(0, '#121418'); g.addColorStop(1, '#2b2e35');
+  const look = v.sc.theme.hall;
+  g.addColorStop(0, look?.roof[0] ?? '#121418'); g.addColorStop(1, look?.roof[1] ?? '#2b2e35');
   ctx.fillStyle = g; ctx.fillRect(-W * 0.3, -W * 0.3, W * 1.6, Math.max(0, horizon + 2 + W * 0.3));
   // past the edges, for a rolled camera
   /** @param {number[]} a @param {number[]} b @param {number} n */
@@ -224,7 +225,7 @@ export function drawHall(v, ctx, W, horizon, hl) {
     for (let i = 0; i < 12; i++) {
       const [a, b] = [pts[i], pts[i + 1]];
       v.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z0 + H], [a[0], a[1], z0 + H]], i % 2 ?
-          '#2f3239' : '#2c2f36');
+          look?.wall[0] ?? '#2f3239' : look?.wall[1] ?? '#2c2f36');
     }
   }
   hallBanners(v, ctx, z0); // banners hung along the walls (trackScenery.js)
@@ -233,7 +234,7 @@ export function drawHall(v, ctx, W, horizon, hl) {
   ctx.lineCap = 'butt';
   for (let u = along[0] + 6; u < along[1] - 3; u += 9) {
     const P = seg(hl.long ? [u, hl.y0] : [hl.x0, u], hl.long ? [u, hl.y1] : [hl.x1, u], 10);
-    ctx.strokeStyle = '#5b606a';
+    ctx.strokeStyle = look?.truss ?? '#5b606a';
     for (const [zz, lw] of [[H - 0.3, 0.25], [H - 2.0, 0.18]]) {
       for (let i = 0; i < 10; i++) v.line(ctx, v.proj(P[i][0], P[i][1], z0 + zz),
           v.proj(P[i + 1][0], P[i + 1][1], z0 + zz), lw);

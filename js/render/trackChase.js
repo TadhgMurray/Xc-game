@@ -32,7 +32,7 @@ import {
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
  * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
- *   eyes?: boolean, staged?: unknown, dpr?: number }, laid?: boolean, cam?: { x: number, y: number }, vergeW: (q: any) => number,
+ *   eyes?: boolean, staged?: unknown, dpr?: number }, laid?: boolean, floor?: boolean, cam?: { x: number, y: number }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -51,7 +51,7 @@ function ovalOfView(view) {
  */
 /** What a venue keeps per camera. */
 /**
- * @typedef {{ stex: Map<string, StandTex>, ads?: Tex[], planes?: Planes, inf?: Infield, marks?: Mark[],
+ * @typedef {{ stex: Map<string, StandTex>, ads?: Tex[], lines?: [number, number, number][], planes?: Planes, inf?: Infield, marks?: Mark[],
  *   nums?: HTMLCanvasElement, above?: HTMLCanvasElement, far?: import('./trackGround.js').Far }} ViewCache
  */
 /** @type {WeakMap<object, ViewCache>} */
@@ -438,7 +438,8 @@ function lineW(view, ctx, pts, col, wid) {
  * point's distance, a line on the ground at `z` (a, b in the frame), and the surface color.
  * @typedef {{ view: ChaseCam, ctx: CanvasRenderingContext2D, I: Infield, fog: Fog, surf: string, z: number,
  *   fogP: (q: P3[], col: string) => void,
- *   line: (p: [number, number, number, number], col: string, wid: number, dz?: number) => void }} Ground
+ *   line: (p: [number, number, number, number], col: string, wid: number, dz?: number) => void,
+ *   flat?: { x: CanvasRenderingContext2D, k: number, w: number, h: number } }} Ground flat: seen from above (fieldFromAbove), k pixels a meter
  */
 /**
  * The infield, in world space: the curb's oval filled with mown stripes (indoors, the arena floor)
@@ -446,6 +447,7 @@ function lineW(view, ctx, pts, col, wid) {
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
+  if (view.floor) { arenaBeds(groundFor(view, ctx, fog)); return; }
   if (view.laid) { bedsOf(groundFor(view, ctx, fog)); infieldPit(groundFor(view, ctx, fog)); return; }
   const sc = view.sc, I = infieldOf(view), th = sc.theme, z = I.z + 0.005;
   // the curb's outline, projected and clipped at the near plane
@@ -492,8 +494,9 @@ export function fieldFromAbove(view) {
   G.view = flat; G.surf = view.sc.course.surface ?? SURFACE;
   G.fogP = (q, col) => { flat.poly(x, q, col); };
   G.line = ([a0, c0, a1, c1], col, wid) => { x.strokeStyle = col; x.lineWidth = wid * k; x.beginPath(); x.moveTo(w / 2 + a0 * k, h / 2 + c0 * k); x.lineTo(w / 2 + a1 * k, h / 2 + c1 * k); x.stroke(); };
-  fieldFlat(G);
-  const S = !view.sc.race.steeple ? waterJump(view.sc.course) : null;
+  G.flat = { x, k, w, h };
+  if (view.indoor) arenaFlat(G); else fieldFlat(G);
+  const S = !view.indoor && !view.sc.race.steeple ? waterJump(view.sc.course) : null;
   if (S && !S.out) waterPath(G, S);
   C.above = c;
   return { field: c, half, far };
@@ -532,13 +535,34 @@ function rod({ view, ctx, I, fog }, p, q, col, wid) {
   ctx.strokeStyle = fog(col, A.d); ctx.lineWidth = Math.max(0.8, wid * A.k);
   ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
 }
+/** @param {string} c */ const bluish = (c) => { const n = parseInt(c.slice(1), 16); return (n & 255) > (n >> 16) + 20; };
 /** A landing bed with its two standards and the bar over its front. @param {Ground} G @param {number} al its front, along @param {number} dir which way it is jumped
  * @param {number} ac @param {[number, number, number, number, number]} m deep, half wide, high, the bar, the standards */
 function landingBed(G, al, dir, ac, [deep, half, h, bar, post]) {
-  block(G, [Math.min(al, al + dir * deep), Math.max(al, al + dir * deep), ac - half, ac + half], h, MAT_BLUE, mix(MAT_BLUE, '#ffffff', 0.16));
-  const f = al - dir * 0.15;
-  for (const e of [-1, 1]) rod(G, [f, ac + e * 2.15, 0], [f, ac + e * 2.15, post], '#e6e7e8', 0.09);
-  rod(G, [f, ac - 2.1, bar], [f, ac + 2.1, bar], '#f4d84a', 0.05);
+  const th = G.view.sc.theme, mat = th.mat ?? (bluish(G.view.sc.course.surface ?? SURFACE) ? MAT_RED : MAT_BLUE), top = mix(mat, '#ffffff', 0.2), seam = mix(mat, '#ffffff', 0.55), side = mix(mat, '#101522', 0.28);
+  const vault = bar > 3, f = al - dir * 0.15, front = vault ? 1.5 : 0, w = Math.min(half - 0.1, 2.3), cam = /** @type {any} */ (G.view).cam, [fx, fy] = W2(G.I, al, ac), [bx, by] = W2(G.I, al + dir * deep, ac);
+  const box = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ c0, /** @type {number} */ c1, /** @type {number} */ hh) => {
+    const r = /** @type {[number, number, number, number]} */ ([Math.min(a0, a1), Math.max(a0, a1), c0, c1]);
+    block(G, r, hh, side, top);
+    const Q = [[r[0], c0], [r[1], c0], [r[1], c1], [r[0], c1]];
+    for (let i = 0; i < 4; i++) rod(G, [Q[i][0], Q[i][1], hh], [Q[(i + 1) % 4][0], Q[(i + 1) % 4][1], hh], seam, 0.07); // (its piping)
+  };
+  const pad = () => {
+    box(al, al + dir * deep, ac - half, ac + half, h);
+    for (const t of [1 / 3, 2 / 3]) rod(G, [al + dir * deep * t, ac - half, h], [al + dir * deep * t, ac + half, h], shade(mat, -0.1), 0.05);
+  };
+  // the vault's pad comes forward on both sides of the box the pole is planted in, its bar over the box
+  const arms = () => { for (const e of [-1, 1]) box(al - dir * front, al, ac + e * 0.5, ac + e * half, h * 0.85); };
+  const stands = () => {
+    for (const e of [-1, 1]) {
+      const c = ac + e * (vault ? half + 0.35 : w);
+      block(G, [f - 0.45, f + 0.45, c - 0.16, c + 0.16], 0.12, '#3a3f48', '#565c66');
+      rod(G, [f, c, 0.1], [f, c, post], '#aeb4bb', 0.13); rod(G, [f, c, 0.1], [f, c, post], '#eef0f1', 0.06);
+    }
+    rod(G, [f, ac - (vault ? half + 0.3 : w), bar], [f, ac + (vault ? half + 0.3 : w), bar], '#ffd21f', 0.07);
+  };
+  const nearFront = Math.hypot(fx - cam.x, fy - cam.y) < Math.hypot(bx - cam.x, by - cam.y);
+  if (nearFront) { pad(); if (vault) arms(); stands(); } else { stands(); if (vault) arms(); pad(); }
 }
 /**
  * Outdoors, laid out as an arena is: mown stripes; beside each straight the long and triple jump and inside it the pole vault, the one the other way
@@ -559,6 +583,70 @@ function bedsOf(G) {
   landingBed(G, sh + 21, 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
   block(G, [d2 + 1.07, d2 + 1.2, THROW.ac - 0.6, THROW.ac + 0.6], 0.1, '#e8e6df', '#f6f5f0');
 }
+/**
+ * A jumping pit from above: raked sand in a sunk box with a rubber lip, dug up where they land. @param {Ground} G @param {number} a0 its end by the board @param {number} a1 @param {number} c its middle, across
+ */
+function sandPit(G, a0, a1, c) {
+  const { x, k, w, h } = /** @type {NonNullable<Ground['flat']>} */ (G.flat), l = Math.min(a0, a1), r = Math.max(a0, a1), X = (/** @type {number} */ a) => w / 2 + a * k, Y = (/** @type {number} */ q) => h / 2 + q * k, half = 1.45, R = new RNG(Math.round(a0 * 31 + c * 7) + 900);
+  const rect = (/** @type {number} */ b, /** @type {string} */ col) => { x.fillStyle = col; x.fillRect(X(l - b), Y(c - half - b), (r - l + 2 * b) * k, (2 * half + 2 * b) * k); };
+  rect(0.45, shade(G.surf, -0.12)); rect(0.14, '#c9c6bd'); rect(0, SAND);
+  x.save(); x.beginPath(); x.rect(X(l), Y(c - half), (r - l) * k, 2 * half * k); x.clip();
+  const u = 0.09, tones = [-0.09, -0.045, 0, 0.04, 0.08];
+  for (let a = l; a < r; a += u) for (let q = -half; q < half; q += u) { x.fillStyle = shade(SAND, tones[Math.floor(R.next() * 5)] - 0.05); x.fillRect(X(a), Y(c + q), u * k + 1, u * k + 1); }
+  for (let q = -half + 0.1; q < half; q += 0.22) { // (the rake's furrows, each with a light and a dark side)
+    for (const [dq, col] of /** @type {[number, string][]} */ ([[0, shade(SAND, -0.2)], [0.08, shade(SAND, 0.14)]])) {
+      x.strokeStyle = rgba(col, 0.5); x.lineWidth = 0.05 * k; x.beginPath();
+      for (let a = l; a <= r; a += 0.5) x.lineTo(X(a), Y(c + q + dq + Math.sin(a * 1.7 + q * 9) * 0.03));
+      x.stroke();
+    }
+  }
+  const s = Math.sign(a1 - a0);
+  for (let i = 0; i < 7; i++) { // where they came down: a hollow, and what was pushed out of it
+    const a = a0 + s * R.range(3.6, 6.6), q = c + R.range(-0.7, 0.7), e = R.range(0.22, 0.42);
+    for (const [da, m, col] of /** @type {[number, number, string][]} */ ([[0.22, 1.15, shade(SAND, 0.13)], [0, 1, shade(SAND, -0.2)]])) { x.fillStyle = rgba(col, 0.75); x.beginPath(); x.ellipse(X(a + s * da), Y(q), e * m * k, e * 0.62 * k, 0, 0, TAU); x.fill(); }
+  }
+  x.fillStyle = 'rgba(60,40,20,.38)'; x.fillRect(X(l), Y(c - half), (r - l) * k, 0.13 * k); x.fillRect(X(l), Y(c - half), 0.13 * k, 2 * half * k);
+  x.restore();
+}
+/** The lines painted along the infield, which are drawn as lines and not as part of its picture. @param {ChaseCam} view @returns {[number, number, number][]} from, to, across */
+export function infieldLines(view) {
+  const C = cacheOf(view), I = infieldOf(view), { sh, Rk } = I, L = /** @type {[number, number, number][]} */ ([]);
+  if (C.lines) return C.lines;
+  const two = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ c, /** @type {number} */ e) => { for (const s of [-e, e]) L.push([Math.min(a, b), Math.max(a, b), c + s]); };
+  if (view.indoor) {
+    const n = view.sc.theme.sprint ?? 6, lw = 1.13;
+    for (let i = 0; i <= n; i++) L.push([-sh - 12, sh + 8, (i - n / 2) * lw]);
+    for (const dir of [-1, 1]) { two(-sh - 2, sh + 2, dir * (Rk - 5.2), 0.61); two(-sh + 2, sh - 2, dir * ARENA_JUMP, 0.61); }
+  } else {
+    for (const dir of [-1, 1]) { two(-dir * 34, dir * 12, dir * (Rk - JUMP.in), 0.61); two(dir * 20, -dir * 24, dir * (Rk - VAULT), 0.61); }
+    two(-sh - 23, -sh + 3, 0, 2);
+  }
+  return (C.lines = L);
+}
+/** how far across the long jump is under a roof, m */ const ARENA_JUMP = 8;
+/** A hall's floor from above. @param {Ground} G */
+function arenaFlat(G) {
+  const { view, I, fogP, line, surf } = G, { sh, Rk } = I, th = view.sc.theme, n = th.sprint ?? 6, lw = 1.13, hw = n / 2 * lw, own = th.sprint ? shade(th.grass, -0.03) : surf;
+  fogP(rectW(I, [-sh - 12, sh + 8, -hw, hw]), own);
+  for (const al of [-sh - 8, sh + 2]) line([al, -hw, al, hw], '#f4f4ee', 0.1);
+  for (const [a, col] of /** @type {[number, string][]} */ ([[-sh - 6.5, '#e8c93a'], [-sh - 5, '#e8c93a']])) for (let i = 0; i < n; i++) line([a, (i - n / 2) * lw + 0.3, a, (i - n / 2) * lw + 0.8], col, 0.08);
+  const { x, k, w, h } = /** @type {NonNullable<Ground['flat']>} */ (G.flat);
+  x.fillStyle = '#f4f4ee'; x.font = `800 ${0.95 * k}px Archivo, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const al of [-sh - 9.4, sh + 4]) for (let i = 0; i < n; i++) { x.save(); x.translate(w / 2 + al * k, h / 2 + (i - n / 2 + 0.5) * lw * k); x.rotate(Math.PI / 2); x.fillText(String(i + 1), 0, 0); x.restore(); }
+  for (const dir of [-1, 1]) {
+    const cp = dir * (Rk - 5.2), cl = dir * ARENA_JUMP, p0 = dir > 0 ? -sh - 6 : sh - 2;
+    fogP(rectW(I, [-sh - 2, sh + 2, cp - 0.61, cp + 0.61]), surf); fogP(rectW(I, [-sh + 2, sh - 2, cl - 0.61, cl + 0.61]), surf);
+    sandPit(G, dir > 0 ? p0 + 8 : p0, dir > 0 ? p0 : p0 + 8, cl);
+    fogP(rectW(I, [dir > 0 ? -sh + 4 : sh - 4.2, dir > 0 ? -sh + 4.2 : sh - 4, cl - 0.61, cl + 0.61]), '#f6f6f0');
+  }
+  fogP(discW(I, [-sh - 12.5, 0, 1.3], { n: 24 }), '#8f8d88');
+}
+/** What stands on it: the vaults' pads and the high jump's. @param {Ground} G */
+function arenaBeds(G) {
+  const { I } = G;
+  for (const dir of [-1, 1]) landingBed(G, dir * (I.sh + 3.4), dir, dir * (I.Rk - 5.2), [4.4, 2.4, 0.8, 4.4, 5.2]);
+  landingBed(G, I.sh + 10, 1, 0, [2.6, 2.4, 0.7, 2, 2.4]);
+}
 /** What is laid flat on it. @param {Ground} G */
 function fieldFlat(G) {
   const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, white = (/** @type {number} */ d) => fog('#ffffff', d);
@@ -566,19 +654,21 @@ function fieldFlat(G) {
   for (const dir of [-1, 1]) {
     const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end; // long and triple jump, well clear of the curb
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
-    for (const e of [-0.61, 0.61]) line([a0, c + e, a1, c + e], white(60), view.laid === undefined ? 0.13 : 0.05);
+    if (G.flat) { sandPit(G, a1, ap, c); for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61]), '#f6f6f0'); } else {
+    for (const e of [-0.61, 0.61]) line([a0, c + e, a1, c + e], white(60), 0.05);
     fogP(rectW(I, [Math.min(a1, ap), Math.max(a1, ap), c - 1.6, c + 1.6], 0.012), '#d9d6cd'); // (the pit's edging)
     fogP(rectW(I, [Math.min(a1, ap) + 0.12, Math.max(a1, ap) - 0.12, c - 1.48, c + 1.48], 0.014), SAND);
     for (let i = 1; i < 6; i++) line([a1 + dir * (0.5 + i * 1.35), c - 1.3, a1 + dir * (0.2 + i * 1.35), c + 1.3], shade(SAND, -0.12), 0.1, 0.012); // (raked)
     for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61], 0.016), '#f6f6f0');
+    }
     const v = dir * (Rk - VAULT), v0 = dir * 20, v1 = -dir * 24; // the pole vault, run the other way
     fogP(rectW(I, [Math.min(v0, v1), Math.max(v0, v1), v - 0.61, v + 0.61], 0.01), surf);
-    for (const e of [-0.61, 0.61]) line([v0, v + e, v1, v + e], white(60), view.laid === undefined ? 0.13 : 0.05);
+    if (!G.flat) for (const e of [-0.61, 0.61]) line([v0, v + e, v1, v + e], white(60), 0.05);
   }
   // the javelin: two lines on the surface and the arc it is thrown from
   const j1 = -sh - 23, j0 = -sh + 3;
   fogP(rectW(I, [-sh - APRON - 0.1, j0, -2, 2], 0.01), surf);
-  for (const e of [-2, 2]) line([j1, e, j0, e], white(50), 0.06);
+  if (!G.flat) for (const e of [-2, 2]) line([j1, e, j0, e], white(50), 0.06);
   lineW(view, ctx, discW(I, [j0 - 7.75, 0, 8], { a0: -0.2527, a1: 0.2527, n: 10, z: 0.014 }).slice(1), white(40), 0.09);
   for (const e of [-1, 1]) line([j0, e * 2, j0 + 56, e * 16], rgba('#ffffff', 0.5), 0.05);
   // the cage's circle and the shot put's, each with its sector; the shot's is laid with cinders
@@ -721,7 +811,10 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); kk = Math.max(kk, p1.k);
   }
   if (kk && !(sc.staged && kk < 25)) { // (straight across the infield they'd be all there was to see of the far one)
-    ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke();
+    // (as fine as a pixel, and fainter where the lanes close up: whole, they ran together into white on the far bend)
+    const q0 = view.proj(...edge(a, -a.hw + lwA, 0.03)), q1 = view.proj(...edge(a, -a.hw + 2 * lwA, 0.03)), e1 = view.proj(...edge(b, -b.hw + lwB, 0.03));
+    const l = q0 && e1 ? Math.hypot(e1.x - q0.x, e1.y - q0.y) : 0, gap = q0 && q1 && e1 && l > 0.01 ? Math.abs((q1.x - q0.x) * (e1.y - q0.y) - (q1.y - q0.y) * (e1.x - q0.x)) / l : 99, px = gap * (sc.dpr || 1);
+    ctx.globalAlpha = clamp((px - 1) / 6, 0.22, 1); ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke(); ctx.globalAlpha = 1;
   }
   const off = -a.hw, offB = -b.hw;
   view.poly(ctx, [edge(a, off - 0.16, 0.02), edge(b, offB - 0.16, 0.02), edge(b, offB - 0.02, 0.02),
@@ -806,6 +899,18 @@ export function chaseTrackGrain(view, ctx, cs) {
 /** who is on the infield @typedef {{ x: number, y: number, z: number, who: import('./sceneryShared.js').Fan }} Person */
 /** @type {WeakMap<object, { sc: unknown, wet: unknown, cold: unknown, L: Person[] }>} */ const PEOPLE = new WeakMap();
 /**
+ * Those on a hall's floor, warming up and waiting, clear of the curb, the runways, the pads and the sprint lanes. @param {Infield} I @param {number} n @param {number} seed @param {(al: number, ac: number, official: boolean) => void} put
+ */
+function floorPeople(I, n, seed, put) {
+  const { sh, Rk } = I, had = /** @type {[number, number][]} */ ([]);
+  for (let i = 0; i < n * 12 && had.length < n; i++) {
+    const al = (hash(seed, i, 1) * 2 - 1) * (sh + Rk - 3), ac = (hash(seed, i, 2) * 2 - 1) * (Rk - 2.8), b = Math.abs(ac), over = Math.max(0, Math.abs(al) - sh);
+    if (Math.hypot(over, ac) > Rk - 3.2 || b < 5.2 && Math.abs(al) < sh + 13 || Math.abs(b - ARENA_JUMP) < 1.9 && Math.abs(al) < sh + 7 || Math.abs(b - (Rk - 5.2)) < (over ? 3.2 : 1.1) && Math.abs(al) < sh + 9) continue;
+    if (had.some(([x, y]) => Math.hypot(x - al, y - ac) < 0.8)) continue;
+    had.push([al, ac]); put(al, ac, had.length % 9 === 0);
+  }
+}
+/**
  * The officials at the field events and the athletes waiting their turn, all well inside the curb. @param {ChaseCam} view @returns {Person[]}
  */
 export function infieldPeople(view) {
@@ -818,16 +923,19 @@ export function infieldPeople(view) {
     const kit = SWEATS[L.length % SWEATS.length];
     L.push({ x, y, z: I.z, who: { ...sc.fan(m), sign: undefined, flag: null, cheer: 0, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && r(4) < 0.7 ? '#f4f1e8' : null } });
   };
-  for (const dir of [-1, 1]) {
+  if (view.indoor) floorPeople(I, sc.theme.floor ?? 22, seed, put);
+  else for (const dir of [-1, 1]) {
     const c = dir * (I.Rk - JUMP.in), v = dir * (I.Rk - VAULT);
     for (const [al, out] of [[JUMP.end - 6, 2.6], [13, 2.2]]) put(dir * al, c - dir * out, true); // at the sand
-    for (let i = 0; i < 5; i++) put(-dir * (29 + i * 2.6), c - dir * (2.4 + i % 2 * 1.3), false); // by the end of the runway
+    for (let i = 0; i < 5; i++) put(-dir * (35.5 + i * 1.9), c - dir * (2.4 + i % 2 * 1.3), false); // by the end of the runway
     put(-dir * 21, v - dir * 3.4, true);
     for (let i = 0; i < 4; i++) put(dir * (14 + i * 2.8), v - dir * (2.4 + i % 2 * 1.2), false);
   }
   const t = -I.sh - THROW.al;
+  if (!view.indoor) {
   put(t + 1, THROW.ac - 4, true); put(t + 14, THROW.ac - 7, true); put(t + 17, THROW.ac - 7.6, true);
   for (let i = 0; i < 4; i++) put(t - 2 - i * 0.3, THROW.ac - 4 + i * 1.5, false);
+  }
   PEOPLE.set(view, { sc: sc.race, wet: sc.wet, cold: sc.cold, L });
   return L;
 }
@@ -907,7 +1015,7 @@ function discusCage(view, ctx, fog, I) {
 export function hallBanners(view, ctx, z0) {
   const hl = view.hall;
   if (!hl) return;
-  const cols = ['#7a1f2b', '#1f3a68', '#2a2d33', '#8a6d1f', '#1f5a3a'];
+  const cols = view.sc.theme.hall?.banners ?? ['#7a1f2b', '#1f3a68', '#2a2d33', '#8a6d1f', '#1f5a3a'];
   const [u0, u1] = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1];
   const top = hl.h - 3.2, bot = hl.h - 9.5, bw = 2.4;
   for (const side of [0, 1]) {

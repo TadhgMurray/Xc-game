@@ -226,9 +226,9 @@ function stadium(sc, ctx) {
 function arena(sc, ctx) {
   const { opp, Hv, tileH } = farSide(sc, 0.34), base = sc.farTreeBase, W = sc.W;
   const roofY = Math.max(Hv * 0.08, base - tileH * 1.25);
-  drawArenaRoof(ctx, W, roofY + 4, sc.camS * sc.ppm * 0.12, sc.theme.roof);
+  drawArenaRoof(ctx, W, roofY + 4, sc.camS * sc.ppm * 0.12, sc.theme.roof, sc.theme.hall);
   // the hall's back wall where there is no stand, then the stands over it
-  ctx.fillStyle = '#2a2d33'; ctx.fillRect(0, roofY, W, base - roofY + 2);
+  ctx.fillStyle = sc.theme.hall?.wall[0] ?? '#2a2d33'; ctx.fillRect(0, roofY, W, base - roofY + 2);
   stands(sc, ctx, opp, (k) => kindH({ arena: base - roofY, none: tileH * 0.55 }, k));
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);

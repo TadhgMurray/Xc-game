@@ -252,16 +252,16 @@ const BANNERS = ['#7a1f2b', '#1f3a68', '#8a6d1f', '#1f5a3a', '#3a3e46', '#6b2a5a
  * length of the hall with rows of lights hung from them, and banners between them. It scrolls
  * with the camera at `scroll` px; `y1` is where the far stand's back wall meets the roof.
  * @param {CanvasRenderingContext2D} ctx @param {number} W @param {number} y1 @param {number} scroll
- * @param {string} [roof]
+ * @param {string} [roof] @param {Theme['hall']} [look]
  */
-export function drawArenaRoof(ctx, W, y1, scroll, roof = 'flat') {
+export function drawArenaRoof(ctx, W, y1, scroll, roof = 'flat', look) {
   const g = ctx.createLinearGradient(0, 0, 0, y1);
-  g.addColorStop(0, '#0d0f13'); g.addColorStop(0.7, '#20232a'); g.addColorStop(1, '#2c2f36');
+  g.addColorStop(0, look?.roof[0] ?? '#0d0f13'); g.addColorStop(0.7, look?.roof[1] ?? '#20232a'); g.addColorStop(1, look?.roof[1] ?? '#2c2f36');
   boxes(ctx, g, [0, 0, W, y1 + 2]);
   ctx.fillStyle = 'rgba(255,255,255,0.025)'; // deck panels: faint bands across the underside
   for (let k = 1; k < 7; k++) ctx.fillRect(0, y1 * (1 - Math.pow(0.78, k)), W, Math.max(1, y1 * 0.012));
   const span = 150, x0 = -((scroll % span) + span) % span - span;
-  ctx.strokeStyle = '#3a3e46'; ctx.lineWidth = 3; // ribs or beams across the roof
+  ctx.strokeStyle = look?.roof[0] ?? '#3a3e46'; ctx.lineWidth = 3; // ribs or beams across the roof
   for (let x = x0; x < W + span; x += span) {
     ctx.beginPath();
     if (roof === 'barrel') {
@@ -272,16 +272,16 @@ export function drawArenaRoof(ctx, W, y1, scroll, roof = 'flat') {
     ctx.stroke();
   }
   for (let x = x0 + span * 0.25, i = Math.floor(-(x0 - scroll) / span); x < W + span; x += span * 2, i += 2) {
-    roofBanner(ctx, x, y1, BANNERS[((i % 6) + 6) % 6]);
+    { const B = look?.banners ?? BANNERS, n = B.length; roofBanner(ctx, x, y1, B[((i % n) + n) % n]); }
   }
   // two deep trusses along the hall: top and bottom chords with a zigzag web, lights hung under each
   for (const [ty, th] of [[y1 * 0.18, Math.max(7, y1 * 0.08)], [y1 * 0.52, Math.max(9, y1 * 0.1)]]) {
-    ctx.strokeStyle = '#5b606a'; ctx.lineWidth = 2;
+    ctx.strokeStyle = look?.truss ?? '#5b606a'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, ty); ctx.lineTo(W, ty);
     ctx.moveTo(0, ty + th); ctx.lineTo(W, ty + th);
     ctx.stroke();
-    ctx.strokeStyle = '#4a4f58'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = look?.truss ?? '#4a4f58'; ctx.lineWidth = 1; ctx.beginPath();
     const st = th * 1.2, xs = -(scroll % (2 * st)) - 2 * st;
     for (let x = xs; x < W + st; x += 2 * st) {
       ctx.moveTo(x, ty + th); ctx.lineTo(x + st, ty); ctx.lineTo(x + 2 * st, ty + th);

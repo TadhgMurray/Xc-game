@@ -30,7 +30,8 @@
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
  *   heat?: boolean, packed?: boolean, clouds?: number, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
- *   crowdBy?: number[][] }} Theme
+ *   crowdBy?: number[][], hall?: { roof: [string, string], wall: [string, string], truss: string, banners: string[] }, mat?: string, sprint?: number, floor?: number }} Theme
+ * hall: what is around an indoor track. mat: its landing pads. sprint: how many sprint lanes are painted on the floor. floor: how many people are on it
  */
 
 /** An indoor oval: straight length, lanes, lane width (m), banking (degrees). */

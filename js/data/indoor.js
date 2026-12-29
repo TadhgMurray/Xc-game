@@ -19,7 +19,8 @@
 //   The TRACK at New Balance: a hydraulically banked 200 m track in Brighton, Boston; New
 //     Balance Nationals Indoor and the 2024 NCAA Indoor Championships.
 // Bank angles other than Albuquerque's are World Athletics' standard 10 degrees; lane widths
-// are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colors are not claimed.
+// are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colors are not claimed, but
+// BU's, from its own photos of February 2023: the track, the green floor, the pads and the hall.
 
 import { ovalOf, ovalSections, ovalMapPts } from './oval.js';
 import { MILE, TWO_MILE } from './events.js';
@@ -69,12 +70,13 @@ export const INDOOR_TRACKS = [
     theme: ARENA({ grass: '#666a71', roof: 'barrel', crowd: 2.2, board: 132 }),
   }),
   venue({
-    id: 'bu', name: 'BU Track & Tennis Center', place: 'Boston, Massachusetts', region: 'Northeast', surface: '#b23a33',
+    id: 'bu', name: 'BU Track & Tennis Center', place: 'Boston, Massachusetts', region: 'Northeast', surface: '#a04a42',
     blurb: 'Maybe the fastest indoor track anywhere. 52 sub-4 miles in one day in 2023.',
     meets: 'David Hemery Valentine Invitational · Terrier DMR Challenge',
     alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 },
     stands: [[164.6, 200, 8, 6, 'arena'], [64.6, 100, 6, 4, 'arena']],
-    theme: ARENA({ grass: '#5b6d7e', roof: 'flat', crowd: 1.5, board: 82 }),
+    theme: ARENA({ grass: '#3f7a56', roof: 'flat', crowd: 1.9, board: 82, sprint: 8, mat: '#c8202c', floor: 60,
+      hall: { roof: ['#84888c', '#b3b7b9'], wall: ['#c3c7c8', '#bcc0c2'], truss: '#dfe2e3', banners: ['#b81d2a', '#e9e7e2', '#b81d2a', '#b81d2a', '#e9e7e2'] } }),
   }),
   venue({
     id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central',
