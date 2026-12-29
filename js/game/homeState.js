@@ -18,6 +18,8 @@ import * as HL from './hsLeague.js';
 /** Every state, by name: [postal code, name, region]. @type {[string, string, string][]} */
 export const ALL_STATES = [...Object.entries(REGION_STATES), ...Object.entries(LATE_STATES)].flatMap(([r, list]) => list.map(([k, n]) => /** @type {[string, string, string]} */ ([k, n, r])))
   .sort((a, b) => a[1].localeCompare(b[1]));
+/** @param {string} code */
+export const stateName = (code) => ALL_STATES.find(([k]) => k === code)?.[1] ?? code;
 /** @param {string | null | undefined} code */
 export const regionOfState = (code) => ALL_STATES.find(([k]) => k === code)?.[2] ?? null;
 

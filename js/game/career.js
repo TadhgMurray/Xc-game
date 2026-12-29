@@ -27,6 +27,7 @@ import * as RV from './rivals.js';
 import { goodbyes } from './goal.js';
 import { workEnd } from './yearWork.js';
 import { settle, settleTrack } from './proLife.js';
+import { fameDays, mendFame } from './followers.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -209,6 +210,7 @@ export * from './careerMeet.js';
  * @property {Team} team
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
+ * @property {import('./followers.js').Fame} [fame] followers, deals and the money from them: only your own career
  * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
  * @property {{ s: number, by: Record<string, number[]> }} [ran] the college season's last three cross country races, as places on the team
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
@@ -481,6 +483,7 @@ function migrateFields(c, s) {
   for (const p of PROGRAMS) if (isFirst(p.id)) c.coaches[p.id] ||= p.coach;
   for (const k of OBJ_KEYS) if (!isObj(s[k])) c[k] = {};
   for (const k of LIST_KEYS) if (!Array.isArray(s[k])) c[k] = [];
+  mendFame(c);
   unpackResults(c.results, c.history); // results saved as places in the history
   if (!isObj(s.plan)) c.plan = { focus: 'base', miles: MILES[c.tier].def };
   if (!Object.hasOwn(FOCUS, c.plan.focus)) c.plan.focus = 'base';
@@ -657,7 +660,7 @@ export function thisWeek(c, plan = c.plan) {
   });
   if (plan !== c.plan) return wk;
   W.weekDecision(c, wk, () => racingNext(c));
-  return W.decidedWeek(c, wk);
+  return fameDays(c, W.decidedWeek(c, wk));
 }
 /** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
 function racingNext(c) {

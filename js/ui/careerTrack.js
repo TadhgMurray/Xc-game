@@ -74,7 +74,7 @@ export function trackMeetHead(c, meet, en, going) {
     .map(([ev, t], _, all) => (all.length > 1 ? `${eventName(ev)}: ${t}` : t)).join(' '))}${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
-/** What you're down for at a meet, to scratch from or go back to: '' in a shared career, and once a meet has begun. @param {Career} c @param {TrackMeet} meet */
+/** What you're down for at a meet, to scratch from or go back to: '' in a shared career, and once a meet has begun. @param {Career} c @param {import('../game/track.js').TrackMeet} meet */
 export function scratchRow(c, meet) {
   if (c.mp || T.meetInProgress(c, meet)) return { html: '', shown: false };
   const L = T.entered(c, meet);

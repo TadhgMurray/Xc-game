@@ -37,6 +37,8 @@ import { todoPage, todoPanel } from './stillToDo.js';
 import { askNow } from '../game/stillToDo.js';
 import { workPage } from './yearWork.js';
 import { askWork } from '../game/yearWork.js';
+import { fansPage, famePeek } from './followers.js';
+import { startFame, fame, postDue } from '../game/followers.js';
 import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
@@ -262,8 +264,13 @@ function weekNote(c, W) {
   if (W.pending === 'rehab') return to('#rehab', 'Pick a rehab plan first');
   if (W.pending) return to('#niggle', `Decide about your ${siteName(c.ath, c.ath.body.flare?.site)} first`);
   const ev = c.ath.injury > 0 ? null : WO.weekDecision(c, K.thisWeek(c)), un = c.tier === 'hs' ? R.unread(c) : 0;
-  const L = [TL.trialNow(c) ? to('#trial', 'A place on the team is open') : '', ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
+  const L = [TL.trialNow(c) ? to('#trial', 'A place on the team is open') : '', ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : '', fameNote(c)].filter(Boolean);
   return L.join('');
+}
+/** An offer to answer, or a post someone paid for. @param {Career} c */
+function fameNote(c) {
+  const f = fame(c), t = postDue(c) ? 'A post is due' : f?.offers.some((o) => !o.wait) ? 'An offer for you' : '';
+  return t && `<button type="button" class="foot-to" data-act="fans">${t}</button>`;
 }
 /** @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
 function weekCard(c, W, flash, mp) {
@@ -354,6 +361,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${open ? '' : foldRow('ratings', 'Ratings', 'Speed, hills, kick', ratings)}
     ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
     ${open ? '' : schedule}
+    ${fame(c) ? `<button type="button" class="frow-go" data-act="fans"><b>Followers</b><span${postDue(c) ? ' class="warn"' : ''}>${esc(famePeek(c))}</span></button>` : ''}
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
     ${careerSeasons(c, foldRow)}
     ${open ? '' : diary}</div>
@@ -369,7 +377,7 @@ export function hub(app, c, flash, mp = null) {
   const route = c.mp && 'team' in c.mp ? teamRoute : sharedRoute;
   if (c.mp && !mp && route) { route(app, c, flash); return; }
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) ?? null;
-  setCareerOwner(c.profile); setBookCareer(c); K.autoPlan(c);
+  setCareerOwner(c.profile); setBookCareer(c); K.autoPlan(c); startFame(c);
   const W = weekOf(c), { under, side } = sideHtml(c, W);
   app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
@@ -420,6 +428,7 @@ const ACTS = new Map(Object.entries({
   'trial-sim': (app, c) => runTrial(app, c, false),
   'trial-coach': (app, c) => { TL.coachPicks(c); hub(app, c); },
   todo: (app, c) => todoPage(app, c, () => hub(app, c), true),
+  fans: (app, c) => fansPage(app, c, () => hub(app, c)),
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),

@@ -67,7 +67,7 @@ test('a list goes a few places deeper than it says, the same for everyone on a t
 });
 
 test('a coach who scratches a runner gives the place to the next one', () => {
-  const d = D.newDynasty({ tier: 'hs', sex: 'M', region: 'Northeast', school: HS_TEAMS.Northeast[0], coach: 'Sam Reed', seed: 9 });
+  const d = D.newDynasty({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[0], build: 'contender', coach: 'Sam Reed' });
   TM.startPart(d, 'outdoor'); d.wi = d.sched.findIndex((e) => e.type === 'meet');
   const meet = /** @type {any} */ (d.sched[d.wi]).meet, r = TM.meetEntries(d, meet).races.find((x) => !x.relay && x.ids.length === 3 && Number(x.ev) > 1000);
   assert.ok(r); const id = r.ids[0], ev = Number(r.ev);

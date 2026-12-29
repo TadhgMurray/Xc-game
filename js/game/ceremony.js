@@ -40,7 +40,7 @@ export function awardOf(tier, meet, school) {
   if (key === 'regional') return { tier, key, ...of };
   return meet.big || DL.includes(key) ? { tier, key, small: true } : null;
 }
-/** The same for a career's own meet. @param {'c' | 'd'} kind a runner's, a coach's @param {{ tier: Tier, team: { id: string }, seed: number, season: number }} c @param {{ key: string, big?: boolean, champ?: string | null, st?: string }} meet */
+/** The same for a career's own meet. @param {'c' | 'd'} kind a runner's, a coach's @param {{ tier: Tier, team: { id: string }, seed: number, season: number }} c @param {{ key: string, big?: boolean, champ?: string | null, st?: string }} meet @param {string[] | null} [only] the teams whose runners are called up: a small conference's own */
 export const awardFor = (kind, c, meet, only = null) => { const a = awardOf(c.tier, meet, c.team.id); return a && { ...a, ...(only ? { only } : {}), keep: `${kind}${c.seed}:${c.season}` }; };
 /** The call its picture is of: a coach's team if it's called up, or your own moment. -1: none @param {Ceremony} c @param {Yours} y @param {boolean} coach */
 export const photoCall = (c, y, coach) => yourCall(c, coach && c.teams.some((t) => t.id === y.team) ? { team: y.team } : y);

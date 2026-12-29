@@ -838,3 +838,11 @@ export function championshipHistory(career = store.get('harrier.career')) {
 }
 /** @param {Career | null} [career] */
 export const careerName = (career = store.get('harrier.career')) => (career?.ath ? fullName(career.ath) : null);
+
+const TIER_DIVS = /** @type {const} */ ({ hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] });
+/** Whether this took a course's or stadium's real record, and not one you already held. @param {import('./career.js').Career} c @param {import('./career.js').Result} h */
+export function tookRecord(c, h) {
+  const D = Number(h.event ?? h.dist), div = TIER_DIVS[h.tier][c.sex === 'F' ? 1 : 0], real = realRecord(h.course, div, D), t = h.time;
+  if (h.place !== 1 || !t || !real || t >= real.t) return false;
+  return !c.history.some((x) => x !== h && x.course === h.course && Number(x.event ?? x.dist) === D && x.tier === h.tier && !!x.time && x.time <= t && !x.relay);
+}

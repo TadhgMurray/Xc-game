@@ -26,6 +26,7 @@ import { meetForecastFor } from './weekWeather.js';
 import { awardFor } from './ceremony.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
+import { noteFinish } from './followers.js';
 import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
 import { easyFor } from './easyMeets.js';
 import { isTempo, tempoTeams } from '../sim/easyRace.js';
@@ -289,7 +290,7 @@ export function recordMeet(c, race, meet) {
   /** @param {NonNullable<Meet['qualify']>} q */
   const how = (q) => qualifyHow(c, q, { P, res, teams, tRes }, meet.key);
   if (meet.qualify) noteQual(c, meet, how(meet.qualify), out.lines, meet.st && meet.key !== 'state' ? missLine(meet, meet.qualify, { P, res, teams, tRes }) : '');
-  c.history.push(entry);
+  c.history.push(entry); noteFinish(c, race, entry.key);
   if (P) firsts(c, entry, tRes, out.lines);
   if (P && meet.key === 'nationals' && inJuco(c)) { const wrote = jucoLetters(c); if (wrote) out.lines.push(wrote); }
   hooks.recorded?.(c, race, meet, entry);

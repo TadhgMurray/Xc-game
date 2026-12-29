@@ -225,6 +225,11 @@ function hsTeamSchedule(R, region) {
   ];
 }
 
+/** A big invitational in another part of the country, for a high school runner who flies there alone. @param {string} region @param {number} season @returns {Meet} */
+export function farMeet(region, season) {
+  const own = regionOf(region).big, [r, R] = turn(Object.entries(REGIONS).filter(([, x]) => x.big !== own && !!BIG_NAME[x.big]), season);
+  return { key: 'invite', name: BIG_NAME[R.big] ?? 'Invitational', course: R.big, region: r, nTeams: 22, lvl: 5, big: true, guest: true };
+}
 /** a college's season opens at 8K for men and 6K for women, whatever its home course's own race is (a longer one's last part) */
 const OPENER = { M: 8000, F: 6000 };
 /** @param {string} region @param {number} season @param {SchedOpts} o @returns {SchedEntry[]} */

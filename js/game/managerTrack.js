@@ -618,7 +618,7 @@ function qualifyRunner(d, meet, a, { q, tm, S, through }) {
 }
 /**
  * College: the national (indoors) or regional (outdoors) list, from season bests.
- * @param {Dynasty} d @returns {Line[]}
+ * @param {Dynasty} d @param {TrackMeet} meet @returns {Line[]}
  */
 function collegeList(d, meet) {
   const indoor = d.part === 'indoor', key = indoor ? 'ilist' : 'tlist', on = [], late = [], closing = meet.key === (indoor ? 'iconf' : 'tconf');

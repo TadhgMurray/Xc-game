@@ -11,6 +11,7 @@ import * as R from './recruiting.js';
 import { isIndoor } from './indoor.js';
 import { meetKey } from './schedule.js';
 import { lifeWeek, therapyCost, pay } from './proLife.js';
+import { fameWeek, followWeek } from './followers.js';
 import { chaseWeek } from './stillToDo.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
@@ -115,7 +116,8 @@ export function advanceWeek(c) {
   if (ev) { ev.f(a); note(c, ev.t, ev.k); report.events.push(ev.t); }
   collegeLife(c, cp, report);
   const e = current(c);
-  lifeWeek(c, e?.type === 'meet' && !c.weekOut && !meetSkipped(c, e) ? e.meet : null);
+  const goes = e?.type === 'meet' && !c.weekOut && !meetSkipped(c, e) ? e.meet : null;
+  lifeWeek(c, goes); fameWeek(c, goes);
   a.fatigue = clamp(a.fatigue, 0, 1.6); a.fitness = clamp(a.fitness, 0, 1.3); a.morale = clamp(a.morale, 0, 1);
   // (indoor weeks marked: the indoor and outdoor calendars both count from week 1, and the form chart finds races by week)
   const t = c.part === 'track' ? { t: /** @type {const} */ (1), ...(isIndoor(c) ? { i: /** @type {const} */ (1) } : {}) } : {};
@@ -168,6 +170,7 @@ export function nextWeek(c) {
   const done = meet ? chaseWeek(c) : '';
   if (done) { c.news.push(done); note(c, done, 'good'); }
   if (meet) raceLoad(c, meet);
+  c.news.push(...followWeek(c));
   c.wi++;
   c.weeks = (c.weeks ?? 0) + 1; // weeks played, all told (a shared career uses it to tell when a turn is over)
   if (c.wi >= c.sched.length) { endPart(c); return 'season-end'; }
