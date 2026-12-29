@@ -4,6 +4,7 @@
 // around the lap, and the soft light sprites under an indoor roof. Everything is seeded, so
 // nothing shimmers.
 
+import { racecastBoard } from './racecast.js';
 import { RNG, clamp, hashStr, mix, shade } from '../util.js';
 import { ovalOf } from '../data/oval.js';
 import { eventPlan } from '../sim/trackEvents.js';
@@ -262,8 +263,12 @@ export function paintAds(x, [x0, y0, w, h], { pxm, seed, hz = (c) => c, boardM =
   const cols = adCols(seed);
   let px = x0, i = Math.floor(R.range(0, cols.length));
   x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip();
-  while (px < x0 + w) {
-    const bw = Math.max(30, boardM * pxm * R.range(0.85, 1.2));
+  for (let n = 0; px < x0 + w; n++) {
+    const bw = Math.max(30, boardM * pxm * R.range(0.85, 1.2) * (n % 4 === 3 ? 2.1 : 1));
+    if (n % 4 === 1 || n % 4 === 3) { // (every other one Racecast's: its logo, then its address)
+      racecastBoard(x, [px, y0, bw - 1, h], n % 4 === 1, hz); boxes(x, 'rgba(0,0,0,0.35)', [px + bw - 1, y0, 1, h]);
+      px += bw; continue;
+    }
     const col = cols[i % cols.length], light = col === '#f2f2f2' || col === '#f2c230';
     boxes(x, hz(col), [px, y0, bw - 1, h]);
     boxes(x, 'rgba(0,0,0,0.35)', [px + bw - 1, y0, 1, h]);

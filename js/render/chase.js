@@ -38,6 +38,7 @@ import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
+import { venueLook } from './venueLook.js';
 import { infieldPeople, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
 import { drawGround, groundOn } from './trackGround.js';
 import { groundKey, keptGround } from './groundStore.js';
@@ -1044,7 +1045,7 @@ export class ChaseView {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let p = 0; p < this.lap; p++) { x0 = Math.min(x0, X[p]); x1 = Math.max(x1, X[p]); y0 =
         Math.min(y0, Y[p]); y1 = Math.max(y1, Y[p]); }
-    const m = ((g?.lanes ?? 0) * (g?.laneW ?? 0)) / 2 + 3.5 + Math.max(6, ...stands.map((st) => st[2])) + 1.5;
+    const m = ((g?.lanes ?? 0) * (g?.laneW ?? 0)) / 2 + 3.5 + Math.max(6, ...stands.map((st) => st[2])) + 1.5 + (venueLook(this.sc.course).walk ?? 0);
     const h = Math.max(14, ...stands.map((st) => st[3] + 6)) * EX * 0.75;
     return { x0: x0 - m, x1: x1 + m, y0: y0 - m, y1: y1 + m, h, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, long: x1 - x0 >
         y1 - y0 };

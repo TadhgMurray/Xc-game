@@ -11,6 +11,7 @@ import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { standSize, venueLook } from './venueLook.js';
+import { bankAmount } from '../data/oval.js';
 import { rowTex, seenOf, hull, ROW, KINDS } from './crowdRows.js';
 import { inField, runsOf } from './infields.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
@@ -80,8 +81,8 @@ class Planes {
  * @param {ChaseCam} view @param {Edge} edge @param {StripEnd} a @param {StripEnd} b @param {number[]} lines (the second's at the far end too, if it is another there) @param {[number, number]} push how far
  * an outside water jump pushes it back at each end @returns {{ Q: Proj[], w: [number, number] } | null} w: how long it is along each line
  */
-function cornersOf(view, edge, a, b, [o1, h1, o2, h2, o3 = o2, h3 = h2], [pA, pB]) {
-  const P = [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o3 + pB, h3), edge(a, o2 + pA, h2)], Q = [];
+function cornersOf(view, edge, a, b, [o1, h1, o2, h2, o3 = o2, h3 = h2], [pA, pB], [lA, lB] = [0, 0]) {
+  const P = [edge(a, o1 + pA, h1 + lA), edge(b, o1 + pB, h1 + lB), edge(b, o3 + pB, h3 + lB), edge(a, o2 + pA, h2 + lA)], Q = [];
   for (const p of P) { const q = view.proj(...p); if (!q) return null; Q.push(q); }
   const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.max(0.01, Math.hypot(q[0] - p[0], q[1] - p[1]));
   return { Q, w: [far(P[0], P[1]), far(P[3], P[2])] };
@@ -90,6 +91,9 @@ function cornersOf(view, edge, a, b, [o1, h1, o2, h2, o3 = o2, h3 = h2], [pA, pB
 const sizeOf = ([A0, B0, , A1], rows, len) => Math.max(Math.hypot(A1.x - A0.x, A1.y - A0.y) / rows, Math.hypot(B0.x - A0.x, B0.y - A0.y) / (len * PXM));
 /** the seats' foot by the kind of stand: how far behind the wall, how high, and how near they are drawn one by one (m) @type {Record<StandKind, [number, number, number]>} */
 const SEATS = { berm: [0.5, 0, 260], bleach: [0.6, 0.7, 260], arena: [0.3, 1, 200], grand: [0.5, 1, 260], open: [0.5, 1, 260], none: [0.5, 1, 260] };
+/** how much of a straight there is at a point of the lap, 0 to 1: the floor along it is wider there, the bends' banks reach the rail @param {ChaseCam} view @param {number} s */
+const walkAt = (view, s) => (view.geom ? 1 - bankAmount(view.geom, view.lapPos(s)) : 1);
+/** how much higher a stand is behind that wider floor, m */ const LIFT = 0.95;
 const WALL = 3.5; // from the outside lane to the padded wall
 /** a strip begins where it is cut: a hair on, or it could be told as the end of the one before */ const CUT = 1e-4;
 /** a strip's place along its 40 m tile of texture, in its pixels @param {ChaseCam} view @param {number} s */
@@ -116,10 +120,11 @@ export function chaseStands(view, ctx, S, depth, edge) {
   const look = venueLook(sc.course), own = seatsFor(sc.course).c[0], big = Math.abs(ctx.getTransform().a) || 1, flat = /** @type {[number, number]} */ ([0, 0]);
   for (let j = S.length - 2; j >= 0; j--) {
     const a = S[j], b = S[j + 1], d = depth[j], lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL, len = b.s - a.s, u0 = tileAt(view, a.s);
-    /** @type {[number, number]} */ const push = steeple ? [standPush(view, a.s), standPush(view, b.s)] : [0, 0];
+    /** @type {[number, number]} */ const push = steeple ? [standPush(view, a.s), standPush(view, b.s)] : look.walk ? [walkAt(view, a.s) * look.walk, walkAt(view, b.s) * look.walk] : [0, 0];
+    /** @type {[number, number]} */ const lift = look.walk && st ? [walkAt(view, a.s) * LIFT, walkAt(view, b.s) * LIFT] : [0, 0];
     if (st) {
       const kind = standKind(st), [o, h0, near] = SEATS[kind], h = venueLook(sc.course).foot ?? h0, za = standSize(sc.course, st, lp), zb = standSize(sc.course, st, lp + len - 2 * CUT);
-      const K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + za[0], za[1], o0 + zb[0], zb[1]], push) : null;
+      const K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + za[0], za[1], o0 + zb[0], zb[1]], push, lift) : null;
       if (K) {
         const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.95 ? 0 : r > 0.48 ? 1 : r > 0.24 ? 2 : 3;
         // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
@@ -129,7 +134,7 @@ export function chaseStands(view, ctx, S, depth, edge) {
           if (up) { // near enough to be told apart: in rows, the farthest first
             const berm = kind === 'berm', n = berm ? 6 : clamp(Math.round(st[2] / 0.85), 6, 40), pts = [...K.Q];
             for (let i = n - 1; i >= 0; i--) {
-              const f = (i + 0.12) / n, kd = i * 3 % KINDS, [lo, hi] = seenOf(true, kd, berm ? 2 : lv, !i), R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + lo, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + hi, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + hi], push);
+              const f = (i + 0.12) / n, kd = i * 3 % KINDS, [lo, hi] = seenOf(true, kd, berm ? 2 : lv, !i), R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + lo, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + hi, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + hi], push, lift);
               if (!R) continue;
               const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(true, kd, berm ? 2 : lv, w, berm ? flat : [stairsOf(kind), 1.1], own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
               layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h * (1 - lo / ROW.high), row.h * (1 - hi / ROW.high)], w: R.w, cut: true });
@@ -150,7 +155,7 @@ export function chaseStands(view, ctx, S, depth, edge) {
       }
       if (pts.length) P.seats.set(a, hull(pts));
     }
-    const K = d < 150 ? cornersOf(view, edge, a, b, [o0, 0, o0, 1], push) : null;
+    const rb = look.walk && st ? [1, 2] : [0, 1], K = d < 150 ? cornersOf(view, edge, a, b, [o0, rb[0], o0, rb[1]], push, lift) : null; // (before a raised stand, along its front)
     // (the boards read left to right as seen from the track)
     if (K) {
       const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip), cut = look.front === 'rail';
@@ -275,18 +280,19 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
   const P = cacheOf(view).planes, seats = P?.seats.get(a), wall = P?.wall.get(a);
   // room for an outside water jump
-  const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
+  const { walk } = venueLook(sc.course), fA = walk ? walkAt(view, a.s) : 0, fB = walk ? walkAt(view, b.s) : 0;
+  const pA = steeple ? standPush(view, a.s) : fA * (walk ?? 0), pB = steeple ? standPush(view, b.s) : fB * (walk ?? 0);
   // (the grass past it, over the foot of the boards farther on)
   const w = view.vergeW(a);
   view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), -0.08), d), true); // (its joins closed: no grass between)
+  view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), walk ? -0.2 : -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL;
   /** @type {Side['quad']} */ let quad;
   const za = st ? standSize(sc.course, st, lp) : null, zb = st ? standSize(sc.course, st, lp + b.s - a.s - 2 * CUT) : null, off = o0, ft = st ? venueLook(sc.course).foot ?? SEATS[standKind(st)][1] : 0;
   // (a point of the stand as if it were as big all the way along, put where it is at that end)
   const at = (/** @type {StripEnd} */ e, /** @type {number} */ p, /** @type {[number, number] | null} */ z, /** @type {number} */ o, /** @type {number} */ h) =>
-    (st && z ? edge(e, off + (o - off) * z[0] / st[2] + p, h <= ft ? h : h <= st[3] ? ft + (h - ft) * (z[1] - ft) / (st[3] - ft) : z[1] + h - st[3]) : edge(e, o + p, h));
+    (st && z ? edge(e, off + (o - off) * z[0] / st[2] + p, (h <= ft ? h : h <= st[3] ? ft + (h - ft) * (z[1] - ft) / (st[3] - ft) : z[1] + h - st[3]) + (h >= ft ? (e === a ? fA : fB) * LIFT : 0)) : edge(e, o + p, h));
   quad = (o1, h1, o2, h2, col) => {
     view.poly(ctx, [at(a, pA, za, o1, h1), at(b, pB, zb, o1, h1), at(b, pB, zb, o2, h2), at(a, pA, za, o2, h2)], col);
   };
@@ -311,7 +317,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       const slopes = [SEATS[standKind(st)], [st[2], st[3]], [next[2], next[3]], SEATS[standKind(next)]];
       view.poly(ctx, slopes.map(([o, h]) => edge(b, o0 + o + pB, h)), fog(standTex(view, st).avg, d), true);
     }
-    if (S.look.front === 'rail' && standKind(st) !== 'berm') { const [o, h0] = SEATS[standKind(st)], h = S.look.foot ?? h0; quad(o0 - 0.6, 0.015, o0 + o, 0.015, fog('#8d9194', d)); quad(o0 + o, 0, o0 + o, h, fog(shade(S.look.wall, -0.12), d)); } // (what is under the rail)
+    if (S.look.front === 'rail' && standKind(st) !== 'berm') { const [o, h0] = SEATS[standKind(st)], h = S.look.foot ?? h0; quad(o0 - 0.6, 0.015, o0 + o, 0.015, fog('#8d9194', d)); if (walk) quad(o0, h, o0 + o, h, fog('#8d9194', d)); quad(o0 + (walk ? 0 : o), 0, o0 + (walk ? 0 : o), h, fog(shade(S.look.wall, -0.12), d)); } // (what is under the rail)
     standSide(S, standKind(st), st, standTex(view, st));
     // where it begins and where it ends, what is seen of it end on
     const before = standAt(sc.course, view.lapPos(a.s - 0.05)), I = infieldOf(view), cam = /** @type {{ x: number, y: number } | undefined} */ (view.cam);
@@ -323,13 +329,15 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       if (other && !roofed) continue;
       standEnd({ view, ctx, fog, d, look: S.look, I, P: (o, h) => at(e, p, z, o0 + o, h) }, standKind(st), st, !other);
     }
+    if (walk) { quad(o0 - 0.02, 0, o0 - 0.02, 0.14, fog('#8b9195', d)); if (fA > 0.5) quad(o0 - 0.02, 0.62, o0 - 0.02, 0.7, fog('#b81d2a', d)); } // (a skirting, and a line along the wall)
   } else if (seats) { quad(o0 - 0.6, 0.015, o0 + 2.4, 0.015, fog('#8d9194', d)); P?.layer.fill(ctx, seats); } // (those along the rail)
   else { // a chain-link fence behind the wall, and whatever the venue has beyond it
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
   // the padded wall with ad boards, all the way around
-  if (wall) { if (!seats || !st || S.look.front === 'rail') P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(S.look.front ? S.look.front === 'rail' ? '#b9bfc1' : S.look.front : adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
+  const r0 = walk && st ? 1 : 0;
+  if (wall) { if (!seats || !st || S.look.front === 'rail') P?.layer.fill(ctx, wall); if (d > 90) quad(o0, r0, o0, r0 + 1.0, hazeCol); } else quad(o0, r0, o0, r0 + 1.0, fog(S.look.front ? S.look.front === 'rail' ? '#b9bfc1' : S.look.front : adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
   if (S.look.front !== 'rail') quad(o0, 0.95, o0, 1.05, fog(S.look.front ? shade(S.look.front, 0.3) : '#f4f4f2', d));
 }
 /**
@@ -1098,7 +1106,15 @@ export function infieldPeople(view) {
     L.push({ x, y, z: I.z, who: { ...sc.fan(seed % 9973 + L.length % 28 * 131), sign: undefined, flag: null, cheer: 0, close: true, turn: how < 0.3 ? 'back' : how < 0.52 ? 'left' : how < 0.74 ? 'right' : undefined, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && L.length % 28 < 20 ? '#f4f1e8' : null } });
   };
   if (view.indoor) floorPeople(I, sc.theme.floor ?? 22, seed, put);
-  else if (planOf(view)) for (const r of planOf(view)?.runs ?? []) {
+  const { walk } = venueLook(sc.course), g = view.geom;
+  if (walk && g) { // on the floor outside the track, along the straights: warming up, in twos and threes, and watching
+    const out = I.Rk + g.lanes * g.laneW;
+    for (const side of [-1, 1]) for (let i = 0; i < 26; i++) {
+      const al = -I.sh + 3 + (I.sh * 2 - 6) * ((Math.floor(i / 2) + 0.5) / 13) + (i % 2 ? 0.5 : -0.5) + (hash(seed, i, side + 5) - 0.5) * 1.6;
+      put(al, side * (out + 1.9 + hash(seed, i, side + 9) * (walk + 0.4)), i % 11 === 0);
+    }
+  }
+  if (view.indoor) { /* (done) */ } else if (planOf(view)) for (const r of planOf(view)?.runs ?? []) {
     const at = (/** @type {number} */ al, /** @type {number} */ ac, /** @type {boolean} */ o) => (r.turn ? put(-ac, al, o) : put(al, ac, o)), inw = Math.sign(-r.c);
     for (const [b] of r.sand) { at(b + Math.sign(b) * 3, r.c + inw * 2.3, true); at(b - Math.sign(b) * 3, r.c + inw * 1.7, true); }
     for (const [b] of r.beds) at(b - Math.sign(b) * 2, r.c + inw * 3.3, true);

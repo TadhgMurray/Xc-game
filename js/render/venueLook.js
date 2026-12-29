@@ -7,8 +7,9 @@ import { lapOf } from '../data/oval.js';
 /** @typedef {import('./sceneryShared.js').SceneCourse} SceneCourse */
 /**
  * wall: the ends and what the seats stand on. post: columns. roof: over it, under: its underside, edge: along its front, rib: the beams under it, every 5 m.
- * back: behind the last row. foot: how high the first row is, m, on columns if over 2. front: what is along the track: 'rail', a metal rail with glass, or the color of the cloth or wall there; without it, boards.
- * @typedef {{ wall: string, post: string, roof: string, under: string, edge: string, rib: string, back: string, foot?: number, front?: string }} VenueLook
+ * back: behind the last row. foot: how high the first row is, m, on columns if over 2. walk: how much wider the floor between the track and what is around it is along the straights, m, where athletes warm up; the stand there is as much higher as
+ * they need to be seen over. front: what is along the track: 'rail', a metal rail with glass, or the color of the cloth or wall there; without it, boards.
+ * @typedef {{ wall: string, post: string, roof: string, under: string, edge: string, rib: string, back: string, foot?: number, front?: string, walk?: number }} VenueLook
  */
 /** @type {VenueLook} */
 const PLAIN = { wall: '#a9a8a3', post: '#8b9096', roof: '#7d848b', under: '#5d646c', edge: '#e9ecef', rib: '#7a828b', back: '#4a515a' };
@@ -26,7 +27,7 @@ const LOOKS = {
   louis2: { wall: '#dcb795', post: '#cfa784', roof: '#c9795a', under: '#c99b78', edge: '#e3b48f', rib: '#b98662', back: '#dcb795' }, // terra cotta
   letzigrund: { wall: '#8a5a45', post: '#6b4030', roof: '#5b3527', under: '#7a452e', edge: '#94583c', rib: '#66392a', back: '#5b3a2e' }, // rusted steel and timber
   armory: { wall: '#d6cfbf', post: '#b8412c', back: '#2b57a0', foot: 3.6, front: '#1f4fae' }, // a balcony on red columns
-  bu: { wall: '#dfe1e2', post: '#9aa0a5', front: 'rail' },
+  bu: { wall: '#dfe1e2', post: '#9aa0a5', front: 'rail', walk: 4.5 },
   tyson: { wall: '#d3cdbf', post: '#b9b3a6', front: 'rail' },
   tracknb: { wall: '#b9bcbd', post: '#b3272d', front: 'rail' },
 };
