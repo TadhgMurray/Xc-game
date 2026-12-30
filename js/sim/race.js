@@ -326,7 +326,7 @@ export class Race {
       order: null, packLeader: e.packLeader ?? null,
       curPlace: i + 1, contact: 0, lean: 0,
       es: NaN, wPrev: NaN, mudO: null, cover: null, coverSeen: undefined, coverT: undefined,
-      fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
+      fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined, heldAt: undefined, stopT: undefined,
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
       moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null, job: null,
