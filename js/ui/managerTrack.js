@@ -26,7 +26,8 @@ import * as CO from '../game/coaching.js';
 import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } from '../game/programs.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
-import { onPage, q, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
+import { onPage, q, logHtml, or, plural, BIG, footBar, panel, tableHtml } from './pageKit.js';
+import { board, cols, kv, pin } from './board.js';
 import { digestHtml, foldRow } from './digest.js';
 import { results } from './results.js';
 import { runOut, runOutAll } from './runOut.js';
@@ -72,13 +73,13 @@ function meetTags(meet) {
 }
 /** @param {Dynasty} d @param {Meet | null} meet @param {boolean} _raceWeek @param {boolean} skipped */
 export function trackWeekCard(d, meet, _raceWeek, skipped) {
-  if (!meet) return `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextMeetLine(d)}</p>`;
+  if (!meet) return '<h3>Training week</h3>';
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(T.venueName(meet))}. ${esc(holds(d, meet))}.${meetTags(meet)}</p>${skipped ? `<p class="muted" style="margin:4px 0 0">${meet.needs ? 'Nobody qualified.' : 'Nobody entered.'} A training week.</p>` : ''}`;
 }
 /** @param {Dynasty} d */
 const nextMeet = (d) => d.sched.slice(d.wi + 1).flatMap((x) => (x.type === 'meet' ? [x] : [])).at(0);
-/** @param {Dynasty} d */
-export function nextMeetLine(d) { const nx = nextMeet(d); return nx ? `Next meet: ${nx.meet.name}, week ${nx.week}.` : 'No more meets.'; }
+/** Where a track meet is. @param {Meet} meet */
+export const placeOf = (meet) => T.venueName(meet);
 /** @param {Dynasty} d @returns {Meet | null} */
 export function entryMeet(d) { const e = D.current(d); return e?.type === 'meet' ? e.meet : nextMeet(d)?.meet ?? null; }
 
@@ -112,7 +113,7 @@ export function entriesPanel(d) {
   // (at a meet you have to qualify for, those who did come first and the rest are behind a row)
   const not = meet?.needs ? all.filter((/** @type {Ath} */ a) => en.why[a.id] === 'dnq') : [], rows = all.filter((/** @type {Ath} */ a) => !not.includes(a));
   const rel = meet ? relayPickers(d, meet, en) : [], relOut = rel.filter((r) => r.out), dnq = [...(not.length ? [plural(not.length, 'runner')] : []), ...(relOut.length ? [plural(relOut.length, 'relay')] : [])].join(', ');
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">${d.tier === 'hs' ? 'Up to four events each. ' : ''}${meet && !meet.double && !meet.needs ? 'A second event here takes the time for it. ' : ''}The closer together two races are, the slower the second. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${meet && !meet.needs ? trialHtml(d) : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
+  return `<section class="pin b mt-entries" data-part="seven"><h3>Events and entries</h3><p class="muted mt-rule">${d.tier === 'hs' ? 'Up to four events each. ' : ''}${meet && !meet.double && !meet.needs ? 'A second event here takes the time for it. ' : ''}The closer together two races are, the slower the second. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ` Tap a green tag to scratch them from that race at the ${esc(meet.name)}.` : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${meet && !meet.needs ? trialHtml(d) : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</section>`;
 }
 /** A time trial on Wednesday, for the events more of them run than can go: the first five. @param {Dynasty} d */
 function trialHtml(d) {
@@ -190,12 +191,13 @@ export function meetDay(app, d, { lines0 = [], done }) {
   if (!meet) throw new Error('meet day on a training week');
   const tm = TM.meetNow(d) ?? TM.beginMeet(d, meet), log = (tm.log ??= []), L = TK.inOrder(d, meet, tm), left = L.filter((x) => !tm.done[x.r.k]);
   const clock = T.clockOf(d, meet, tm.races.map((r) => r.relay ?? r.ev ?? 0));
-  const btn = left.length ? '<button class="btn" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`;
-  bandPage(app, {
+  const talk = talkCard(d), btn = left.length ? '<button class="btn go" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`;
+  board(app, {
     crumbs: `<span class="tag">Meet day</span><span>${esc(partWord(d))}, week ${e.week}</span>`, title: esc(meet.name),
     head: factsRow([['Venue', T.venueName(meet)], ['Races', `${tm.races.length - left.length} of ${tm.races.length} run`], pointsFact(d, meet, tm)]),
-    style: 'display:grid;gap:18px;max-width:900px', screen: 'mgr-meet',
-    body: `${talkCard(d)}${tm.races.length ? `<ul class="sched mt-races">${L.map(raceCard(d, tm, clock, left[0]?.r)).join('')}</ul>` : '<p>Nobody is racing.</p>'}${log.length ? panel('So far', logHtml(log)) : ''}<div class="btn-row">${btn}</div>`,
+    screen: 'mgr-meet',
+    body: cols('c-week', [pin('Races', tm.races.length ? `<ul class="sched mt-races">${L.map(raceCard(d, tm, clock, left[0]?.r)).join('')}</ul>` : '<p>Nobody is racing.</p>'), `${talk ? pin('', talk, { c: 'y' }) : ''}${log.length ? pin('So far', logHtml(log)) : ''}`]),
+    foot: footBar('', '', btn),
   });
   const again = () => meetDay(app, d, { lines0, done });
   /** @type {WeakSet<object>} */
@@ -259,6 +261,8 @@ export function seasonHtml(d, s) {
   return `${h ? `<p style="margin:0"><span class="tag${h.met ? ' green' : ''}">Goal ${h.met ? 'met' : 'missed'}</span> ${esc(h.goal)}</p>` : ''}
     ${doneIn(d, s).map(({ part, rows }) => panel(PART_NAME[part] ?? part, part === 'xc' ? xcMeets(rows) : trackMeets(rows)) + honorsHtml(TM.honorsFor(d, s, part))).join('')}`;
 }
+/** @param {Flash} f */
+const flashPin = (f) => digestHtml(f, 'Everything from this meet').replace('class="panel', 'class="pin');
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function partEnd(app, d, flash, { offseason, start }) {
   const part = TM.partOf(d); TM.closePart(d); D.saveDynasty(d);
@@ -266,12 +270,13 @@ export function partEnd(app, d, flash, { offseason, start }) {
   const hon = TM.honorsFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
   const prs = rows.reduce((s, h) => s + (h.prs ?? 0), 0), canOut = part === 'indoor';
   const tbl = trackMeets(rows);
-  bandPage(app, {
+  board(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season}</span>`,
     title: canOut ? 'Indoor season over' : 'Track season over',
     head: `<p class="lead">${plural(rows.length, 'meet')}, ${plural(prs, 'PR')}${recs.length ? `, ${plural(recs.length, 'program record')}` : ''}.</p>`,
-    style: 'display:grid;gap:22px', screen: 'mgr-partend',
-    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>${d.tier === 'pro' ? 'Contracts and signings' : 'Graduation and recruiting'}</button></div>`,
+    screen: 'mgr-partend',
+    body: cols('c-week', [pin('Meets', tbl), `${flash ? flashPin(flash) : ''}${honorsHtml(hon).replace('class="panel"', 'class="pin y"')}${pin(d.tier === 'pro' ? 'Club records' : 'School records', recsHtml(recs), { c: 'b' })}`]),
+    foot: footBar('', '', `${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>${d.tier === 'pro' ? 'Contracts and signings' : 'Graduation and recruiting'}</button>`),
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   onPage({ sel: '[data-x]', click: (b) => (b.dataset.x === 'outdoor' ? start('outdoor') : offseason()) });
@@ -296,12 +301,12 @@ const rankLine = ({ rank, srank }, tier, where = 'nationally') => {
 export function xcEnd(app, d, flash, { offseason, start }) {
   const rev = D.seasonReview(d); TM.closePart(d); D.saveDynasty(d);
   const tbl = xcMeets(rev.rows);
-  bandPage(app, {
+  board(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: d.tier === 'pro' ? 'Cross country is over' : rev.met ? 'Goal met' : 'Goal missed',
     head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${d.tier === 'pro' ? '' : goalPlace(rev)} ${rankLine(rev, d.tier, D.whereNow(d))}</p>`,
-    style: 'display:grid;gap:22px',
-    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
+    body: cols('c-week', [pin('Meets', tbl), `${flash ? flashPin(flash) : ''}${honorsHtml(TM.honorsFor(d, d.season, 'xc')).replace('class="panel"', 'class="pin y"')}`]),
+    foot: footBar('', '', xcEndButtons(d)),
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   const off = q('#m-off');
@@ -318,8 +323,8 @@ export function honorsPanel(d) {
 /** @param {Dynasty} d */
 export function recordsPanel(d) {
   const list = TM.recordList(d);
-  const rows = list.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${fmtTime(r.time, r.part === 'xc' ? 1 : 2)}</td><td>${esc(r.name)}</td><td class="opt muted">${r.s ? `S${r.s}` : 'As a runner'}, ${esc(r.meet)}</td></tr>`).join('');
-  return panel('Program records', list.length ? tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], rows, 'res') : '<p class="muted">Set as you race.</p>');
+  const rows = list.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${fmtTime(r.time, r.part === 'xc' ? 1 : 2)}</td><td>${esc(r.name)}<br><small>${r.s ? `S${r.s}` : 'As a runner'}, ${esc(r.meet)}</small></td></tr>`).join('');
+  return panel(d.tier === 'pro' ? 'Club records' : 'School records', list.length ? tableHtml(['Event', ['Mark', 'class="r"'], 'Who'], rows, 'res') : '<p class="muted">Set as you race.</p>');
 }
 /** @typedef {{ w: number, l: number, last?: { won: boolean, meet: string } }} H2H */
 /** @param {Dynasty} d */
@@ -332,7 +337,7 @@ export function rivalsPanel(d) {
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
     return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small>${coachLine(d, r.id)}</span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
-  return panel(d.tier === 'pro' ? 'Rival clubs' : 'Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
+  return panel(d.tier === 'pro' ? 'Rival clubs' : 'Rival teams', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
 /** @param {Dynasty} d */
 export function listPanel(d) {
@@ -414,37 +419,28 @@ export function onProspectClick(app, d, b, again) {
   }
   return false;
 }
-/** The college recruiting tab in the season. @param {Dynasty} d */
+/** The college recruiting section in the season. @param {Dynasty} d */
 export function recruitTab(d) {
   const pros = d.prospects ?? [], live = pros.filter(D.live), com = pros.filter((p) => p.committed);
-  const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
-  return `<div style="display:grid;gap:14px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, 'point')}</span><span ${tag}>${plural(d.visits ?? 0, 'visit')} left</span><span ${tag}>${com.length} committed, ${plural(D.openNext(d), 'spot')} still open next year</span></div>${scoutPanel(d)}
-    <p class="muted" style="margin:0;font-size:14px">5 points a week, 12 at most. A call is 1, once a week. A visit is 3, five a year.</p>
-    ${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}</div>`;
+  const list = pin('Recruits', `<p class="muted" style="margin:0 0 8px">5 points a week, 12 at most. A call is 1, once a week. A visit is 3, five a year.</p>${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}`, { act: `<b>${plural(d.points, 'point')}, ${plural(d.visits ?? 0, 'visit')} left</b>`, part: 'list' });
+  const class1 = pin('Next year', kv([['Committed', String(com.length)], ['Still open', plural(D.openNext(d), 'spot')]]), { c: 'y', part: 'trips' }), trips = scoutPanel(d).replace('class="panel', 'data-part="trips" class="pin b');
+  return { c: 'c-rec', cols: [list, class1 + trips], parts: /** @type {import('./board.js').Part[]} */ ([['list', 'Recruits'], ['trips', 'Scouting']]) };
 }
-/**
- * The school as it stands under the coach: its division and conference, prestige, academics, campus life,
- * facilities (and, in college, the fund toward the next upgrade) and climate, with the last off-season's changes and why.
- * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
- */
-export function schoolPanel(d, news = false) {
-  if (d.tier === 'pro') return PCU.clubPanel(d, news);
-  const s = D.schoolNow(d);
-  const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
-  /** @type {[string, string][]} */
-  const rows = [
-    ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
-    ['Prestige', `${s.prestige}`],
-    ...(/** @type {[string, string][]} */ (s.acad ? [['Academics', `${gradeLabel(s.acad)} (${s.acad})`],
-      ['Campus life', `${gradeLabel(s.life)} (${s.life}): ${s.life >= 70 ? 'lifts' : 'weighs on'} morale`]] : [])),
-    ['Facilities', `${facilitiesLabel(s.facilities)}${s.facilities >= 3 ? ' (fewer injuries)' : ''}`],
-    ...(/** @type {[string, string][]} */ (s.climate ? [['Climate', s.climate]] : [])),
-  ];
-  const said = (d.schoolNews ?? []).filter((t) => !t.startsWith('Facilities fund'));
-  const lines = news && said.length ? `<div style="margin-top:10px">${said.map((t) => `<p style="margin:4px 0">${esc(t)}</p>`).join('')}</div>` : '';
-  return panel('The school', `<div style="display:grid;gap:4px">${rows.map(([k, v]) => `<div><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}</div>${lines}`,
-    ' data-school');
+/** The school as it stands under the coach (or the club), a line each. @param {Dynasty} d @returns {[string, string, string?][]} */
+export function schoolRows(d) {
+  if (d.tier === 'pro') return PCU.clubRows(d);
+  const s = D.schoolNow(d), conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
+  /** @type {[string, string, string?][]} */
+  const rows = [['Prestige', `${s.prestige}`], ['Facilities', facilitiesLabel(s.facilities), s.facilities >= 3 ? 'Fewer injuries' : '']];
+  if (s.div) rows.unshift(['Division', SCHOOL_DIVS[s.div].label, conf ? esc(conf) : '']);
+  if (s.acad) rows.push(['Academics', `${gradeLabel(s.acad)} (${s.acad})`], ['Campus life', `${gradeLabel(s.life)} (${s.life})`, `${s.life >= 70 ? 'Lifts' : 'Weighs on'} morale`]);
+  if (s.climate) rows.push(['Climate', esc(s.climate)]);
+  return rows;
 }
+/** What the last off-season changed. @param {Dynasty} d */
+export const schoolSaid = (d) => (d.schoolNews ?? []).filter((t) => !t.startsWith('Facilities fund')).map((t) => `<p style="margin:6px 0 0">${esc(t)}</p>`).join('');
+/** The two together. @param {Dynasty} d @param {boolean} [news] with the off-season's changes */
+export const schoolPanel = (d, news = false) => panel(d.tier === 'pro' ? 'The club' : 'The school', `${kv(schoolRows(d))}${news ? schoolSaid(d) : ''}`, ' data-school');
 /** The off-season's news of the school in a few words: its prestige. @param {string[]} news */
 const schoolPeek = (news) => { const m = /prestige ((?:rose|slipped) from \d+ to \d+|holds at \d+)/.exec(news[0]); return m ? `Prestige ${m[1]}` : ''; };
 /** @param {App} app @param {Dynasty} d @param {Ath[] | undefined} grads @param {(flash: Flash) => void} signed */
@@ -454,15 +450,16 @@ export function recruiting(app, d, grads, signed) {
   const offers = pros.filter((p) => p.offered).length;
   const g = /** @type {(Ath | { name: string, ovr: number })[]} */ (grads ?? d.grads ?? []), left = d.left ?? [];
   const leavers = `${g.length ? `Graduating: ${g.map((x) => esc('name' in x ? x.name : fullName(x))).join(', ')}. ` : ''}${left.length ? `Transferred out: ${left.map((x) => esc(x.name)).join(', ')}. ` : ''}`;
-  const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
   const pol = d.turnout ?? 'pick';
   const policy = isC ? '' : `<div class="seg" data-pol>${Object.entries(D.TURNOUT).map(([k, o]) => `<button data-pol="${k}" class="${pol === k ? 'on' : ''}" title="${esc(o.sub)}">${esc(o.label)}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:14px">${esc(D.TURNOUT[pol].sub)}. ${pol === 'open' ? 'Up to 30 on the team; the rest train with the JV.' : 'Up to 18 on the team.'} Walk-ons fill in if there are fewer than nine.</p>`;
   const head = isC ? `${leavers}${plural(slots, 'roster spot')} open. Late signing: offer the prospects still uncommitted and the transfers in the portal.` : `${leavers}${fresh(pros.length)} turned out. ${plural(slots, 'roster spot')} open.`;
-  bandPage(app, {
+  const under = `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasBudget(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}`;
+  board(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
-    style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasBudget(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    screen: 'mgr-recruit',
+    body: cols(under ? 'c-rec' : 'c-1', [pin(isC ? 'Recruits' : 'Freshmen', `${policy}${prospectTable(d, pros)}`, { act: isC || pol === 'pick' ? `<b>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}${isC ? `, ${plural(d.points, 'visit point')}` : ''}</b>` : '' }), ...(under ? [pin('', `<div class="frows">${under}</div>`, { c: 'y' })] : [])]),
+    foot: footBar('', '', `<button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button>`),
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {

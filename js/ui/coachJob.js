@@ -16,7 +16,8 @@ import { progress, read, PACE } from '../game/progress.js';
 import { topOf, evOf } from '../game/seasonStats.js';
 import { eventsOf, isRedshirt } from '../game/managerTrack.js';
 import { seenHtml, starRow } from './seen.js';
-import { bandPage, footBar, onPage, panel, plural, q, tableHtml, BIG } from './pageKit.js';
+import { footBar, onPage, panel, plural, q, tableHtml, BIG } from './pageKit.js';
+import { board, cols } from './board.js';
 import { facingHtml } from './hall.js';
 import { foldRow, wireFolds } from './digest.js';
 
@@ -39,14 +40,18 @@ const backBtn = (d) => `<button class="btn ghost small" data-cj="back">← ${esc
 function stay(f) { const y = q('#scr-page')?.scrollTop ?? 0; f(); const p = q('#scr-page'); if (p) p.scrollTop = y; }
 
 // ---------------------------------------------------------------- on the week's page
-/** What there is to decide, each a tap from the week's card. @param {any} d @param {{ meet?: DMeet | null }} [o] meet: a cross country race this week, the team's in it */
-export function jobCard(d, { meet = null } = {}) {
-  const t = RT.thisWeek(d), a = t && d.roster.find((/** @type {any} */ x) => x.id === t.id), p = t && RT.talkPage(d), was = !t && d.rt?.was?.key === `${d.season}:${d.part ?? 'xc'}:${d.wi}` ? d.rt.was.t : '', tac = meet ? TC.tacOf(d) : null;
-  const row = (/** @type {string} */ k, /** @type {string} */ h, /** @type {string} */ s) => `<button class="cj-go" data-cj="${k}"><b>${h}</b><span>${s}</span></button>`;
-  const seven = meet ? row('seven', 'Pick your seven', TT.trialNow(d) ? 'The time trial is in' : `${plural(d.lineup.length, 'runner')} picked`) : '';
-  const plan = tac ? row('plan', 'How you race it', esc(TC.PLANS.find((x) => x.k === tac.k)?.label ?? '')) : '';
-  const talk = a && p ? row('talk', `A word with ${esc(shortName(a))}`, esc(p.title)) : was ? `<p class="cj-was">${esc(was)}</p>` : '';
-  return seven || plan || talk ? `<div class="cj-card" id="job">${seven}${plan}${talk}</div>` : '';
+/** A row that opens a page. @param {string} k @param {string} h @param {string} s @param {string} go what pressing it does, in a word */
+const goRow = (k, h, s, go) => `<button class="cj-go" data-cj="${k}" data-do="${go}"><span><b>${h}</b>${s}</span></button>`;
+/** The race this week: who runs, and how. @param {any} d */
+export function raceRows(d) {
+  const tac = TC.tacOf(d);
+  return `<div class="cj-card">${goRow('seven', 'Pick your seven', TT.trialNow(d) ? 'The time trial is in' : `${plural(d.lineup.length, 'runner')} picked`, 'Pick')}${tac ? goRow('plan', 'How you race it', esc(TC.PLANS.find((x) => x.k === tac.k)?.label ?? ''), 'Change') : ''}</div>`;
+}
+/** Somebody to talk to, or how this week's talk went. @param {any} d */
+export function talkRow(d) {
+  const t = RT.thisWeek(d), a = t && d.roster.find((/** @type {any} */ x) => x.id === t.id), p = t && RT.talkPage(d), was = !t && d.rt?.was?.key === `${d.season}:${d.part ?? 'xc'}:${d.wi}` ? d.rt.was.t : '';
+  if (a && p) return `<div class="cj-card" id="job">${goRow('talk', `Talk to ${esc(fullName(a))}`, esc(p.title), 'Talk')}</div>`;
+  return was ? `<div class="cj-card" id="job"><p class="cj-was">${esc(was)}</p></div>` : '';
 }
 /** The assistant's pick or read, or your own first idea with nobody hired. @param {any} d @param {'seven' | 'plan' | 'read'} what @param {any} [a] */
 function theirs(d, what, a) { const n = S.assistant(d, a); return n ? `Coach ${n}'s ${what}` : { seven: 'Best looking seven', plan: 'Pick one for me', read: 'Your read' }[what]; }
@@ -89,13 +94,13 @@ function sevenPage(app, d, meet, way, say = '') {
   const row = (/** @type {Member} */ a, /** @type {string} */ n, /** @type {boolean} */ on) => `<li><span class="n">${n}</span><button class="linkish" data-cj="who" data-id="${a.id}">${esc(shortName(a))}</button><span class="st">${seenHtml(d, a)}</span><small>${esc(noteOn(d, a, day))}</small>${on || (!a.injury && !isRedshirt(d, a)) ? `<button class="btn small${on ? '' : ' dark'}" data-cj="${on ? 'out' : 'in'}" data-id="${a.id}" ${!on && open < 1 ? 'disabled' : ''}>${on ? 'Out' : 'In'}</button>` : '<span></span>'}</li>`;
   const trial = t?.ev === 'xc' ? panel('Wednesday, 3000 m', `${tableHtml(['', 'Name', ['Time', 'class="r"']], t.rows.map((r, i) => { const a = byId(r.id); return a ? `<tr class="${i < t.spots ? 'me' : ''}"><td class="pl">${i + 1}</td><td>${esc(fullName(a))}</td><td class="r num">${fmtTime(r.v, 1)}</td></tr>` : ''; }).join(''), 'res')}<div class="btn-row" style="margin-top:12px"><button class="btn small dark" data-cj="take">Put the first ${t.spots === 1 ? 'one' : 'two'} in</button></div>`) : '';
   const lead = open > 0 ? `${seven.length} are picked. ${open === 1 ? 'One is' : `${open} are`} up to you.` : 'Seven are picked. Take one out to change it.';
-  bandPage(app, {
-    crumbs: `${backBtn(d)}<span class="tag">${esc(meet.name)}</span>`, title: 'Pick your seven', head: `<p class="lead">${lead}</p>`, screen: 'cj-seven', style: 'display:grid;gap:18px',
+  board(app, {
+    crumbs: `${backBtn(d)}<span class="tag">${esc(meet.name)}</span>`, title: 'Pick your seven', head: `<p class="lead">${lead}</p>`, screen: 'cj-seven',
     body: `${say ? `<p role="status" style="margin:0"><b>${esc(say)}</b></p>` : ''}<div class="cj-cols">${panel('Racing', `<ol class="cj-rows">${seven.map((a, i) => row(a, String(i + 1), true)).join('')}</ol>`)}
       <div class="cj-side">${trial}${panel(open > 0 ? `${open === 1 ? 'One spot' : `${open} spots`}, ${plural(show.length, 'runner')}` : 'Next in line', `<ol class="cj-rows">${show.map((a) => row(a, '', false)).join('')}</ol>`)}${more.length ? `<div class="frows">${foldRow('cj-rest', 'Everyone else', String(more.length), `<ol class="cj-rows">${more.map((a) => row(a, '', false)).join('')}</ol>`)}</div>` : ''}
       <div class="btn-row">${t || bub.in.length + bub.out.length < 3 ? '' : '<button class="btn" data-cj="trial">Race the bubble on Wednesday</button>'}<button class="btn" data-cj="auto">${esc(theirs(d, 'seven'))}</button></div>
       ${t ? '' : `<p class="muted" style="margin:0;font-size:15px">Wednesday: 3000 meters for ${esc([...bub.in, ...bub.out].map((a) => a.last).join(', '))}. They'll be a little tired on race day.</p>`}</div></div>`,
-    foot: footBar(`${seven.length} of 7`, esc(meet.name), `<button class="btn dark" data-cj="back" ${BIG}>Done</button>`),
+    foot: footBar(`${seven.length} of 7`, esc(meet.name), `<button class="btn go" data-cj="back" ${BIG}>Done</button>`),
   });
   wireFolds(document);
   const again = (/** @type {string} */ m = '') => { way.save(); stay(() => sevenPage(app, d, meet, way, m)); };
@@ -126,10 +131,10 @@ function planPage(app, d, meet, f, way) {
   const rival = marks && rv ? `<label class="cj-l">Who to go with <select data-rival="1">${O.slice(0, 12).map((x) => `<option value="${esc(x.id)}" ${x.id === rv.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '';
   const sh = t.shout, shout = `<p style="margin:0 0 10px">One shout to all of them. They hear it if they're near your third runner, and it only goes out if you're behind where you should be. If you coach the race yourself, you can shout first.</p><div class="chips"><button class="chip ${sh ? '' : 'on'}" data-cj="sh" data-k="">Nothing</button>${TC.SHOUT_KINDS.map((x) => `<button class="chip ${sh?.k === x.k ? 'on' : ''}" data-cj="sh" data-k="${x.k}" aria-pressed="${sh?.k === x.k}">${esc(x.label)}</button>`).join('')}</div>${sh ? `<label class="cj-l" style="margin-top:12px">When <select data-at="1">${TC.SHOUT_AT.map((x) => `<option value="${x}" ${Math.abs(x - sh.at) < 0.05 ? 'selected' : ''}>${((x * D) / 1000).toFixed(1)} km</option>`).join('')}</select></label>` : ''}`;
   const facing = facingHtml(d, f.teams);
-  bandPage(app, {
-    crumbs: `${backBtn(d)}<span class="tag">${esc(meet.name)}</span>`, title: 'How you race it', head: `<p class="lead">${esc(courseFor(meet.course).name)}. ${esc(lead)}.${O.length ? ` ${esc(O[0].name)} looks like the best team.` : ''}</p>`, screen: 'cj-plan', style: 'display:grid;gap:18px',
+  board(app, {
+    crumbs: `${backBtn(d)}<span class="tag">${esc(meet.name)}</span>`, title: 'How you race it', head: `<p class="lead">${esc(courseFor(meet.course).name)}. ${esc(lead)}.${O.length ? ` ${esc(O[0].name)} looks like the best team.` : ''}</p>`, screen: 'cj-plan',
     body: `<div class="cj-cols">${panel('The team', `<div class="dopts cj-plans">${plans}</div>${rival}`)}<div class="cj-side">${panel('Their own jobs', jobs)}${panel('If it goes wrong', shout)}${facing ? panel('Coaches you know', facing) : ''}</div></div>`,
-    foot: footBar(esc(TC.PLANS.find((p) => p.k === t.k)?.label ?? ''), Object.keys(t.jobs).length ? `${plural(Object.keys(t.jobs).length, 'job')}` : '', `<button class="btn dark" data-cj="back" ${BIG}>Done</button><button class="btn" data-cj="bell">${esc(theirs(d, 'plan'))}</button>`),
+    foot: footBar(esc(TC.PLANS.find((p) => p.k === t.k)?.label ?? ''), Object.keys(t.jobs).length ? `${plural(Object.keys(t.jobs).length, 'job')}` : '', `<button class="btn go" data-cj="back" ${BIG}>Done</button><button class="btn" data-cj="bell">${esc(theirs(d, 'plan'))}</button>`),
   });
   const again = () => { way.save(); stay(() => planPage(app, d, meet, f, way)); };
   onPage({ click: (b) => {
@@ -152,11 +157,11 @@ export function talkPage(app, d, way, said = null) {
   const x = RT.talkPage(d);
   if (!x) return way.back();
   const a = /** @type {any} */ (x.a), wk = d.sched.at(d.wi)?.week;
-  bandPage(app, {
-    crumbs: `${backBtn(d)}<span class="tag">Talk</span>${wk > 0 ? `<span>Week ${wk}</span>` : ''}`, title: esc(fullName(a)), head: `<p class="lead">${esc(yearOf(d, a))}. ${esc(x.title)}.<br>${esc(x.lead)}</p>`, screen: 'cj-talk', style: 'display:grid;gap:18px',
+  board(app, {
+    crumbs: `${backBtn(d)}<span class="tag">Talk</span>${wk > 0 ? `<span>Week ${wk}</span>` : ''}`, title: esc(fullName(a)), head: `<p class="lead">${esc(yearOf(d, a))}. ${esc(x.title)}.<br>${esc(x.lead)}</p>`, screen: 'cj-talk',
     body: `<div class="cj-cols talk">${panel('What you know', `<dl class="cj-know">${x.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="muted" style="margin:12px 0 0">${esc(PERS[/** @type {keyof typeof PERS} */ (RT.persOf(a))]?.label ?? '')}. ${seenHtml(d, a, a.g ? { real: S_real(a) } : {})}</p>`)}
       <div class="decide"><p class="bus-q" style="margin-top:0">"${esc(x.q)}"</p>${said || x.told ? `<p class="cj-told">You asked. ${esc(said?.t ?? x.told ?? '')}</p>` : ''}<div class="dopts cj-says">${x.says.map((s) => `<button class="plan" data-cj="say" data-i="${s.i}"><b>${esc(s.say)}</b><span>${esc(s.sub)}</span></button>`).join('')}</div></div></div>`,
-    foot: footBar('One talk a week', '', `<button class="btn" data-cj="back" ${BIG}>Not now</button>`),
+    foot: footBar('One talk a week', '', `<button class="btn ghost" data-cj="back">Not now</button>`),
   });
   onPage({ click: (b) => {
     if (b.dataset.cj === 'back') return way.back();
@@ -175,7 +180,7 @@ let S_real = () => 0;
 export const setReal = (f) => { S_real = f; };
 /** What came of it. @param {App} app @param {any} d @param {any} a @param {{ t: string, k: string }} r @param {Way} way */
 function donePage(app, d, a, r, way) {
-  bandPage(app, { crumbs: backBtn(d), title: esc(fullName(a)), screen: 'cj-talk', body: `<div class="decide"><p class="${r.k === 'good' ? 'cj-good' : r.k === 'bad' ? 'cj-bad' : ''}" style="font-size:20px;margin:0">${esc(r.t)}</p></div>`, foot: footBar(esc(shortName(a)), r.k === 'good' ? 'It helped' : r.k === 'bad' ? 'It didn\'t help' : '', `<button class="btn dark" data-cj="back" ${BIG}>Back to the week</button>`) });
+  board(app, { crumbs: backBtn(d), title: esc(fullName(a)), screen: 'cj-talk', body: `<div class="decide"><p class="${r.k === 'good' ? 'cj-good' : r.k === 'bad' ? 'cj-bad' : ''}" style="font-size:20px;margin:0">${esc(r.t)}</p></div>`, foot: footBar(esc(shortName(a)), r.k === 'good' ? 'It helped' : r.k === 'bad' ? 'It didn\'t help' : '', `<button class="btn go" data-cj="back" ${BIG}>Back to the week</button>`) });
   onPage({ click: (b) => { if (b.dataset.cj === 'back') way.back(); } });
 }
 
@@ -210,25 +215,27 @@ function worksPanel(a) {
   const how = { 1: '<span class="tag green">Good</span>', 0: '', '-1': '<span class="tag red">Faded</span>' };
   return `<div class="frows">${foldRow('cj-works', 'Workouts', `${L.length}`, tableHtml(['Week', 'Session', ['Average', 'class="r"'], ''], [...L].reverse().map(([, w, k, v, g]) => `<tr><td class="pl">${w > 0 ? w : 'Su'}</td><td>${esc(SESSIONS[/** @type {keyof typeof SESSIONS} */ (k)]?.label ?? k)}</td><td class="r num">${fmtTime(v, v < 100 ? 1 : 0)}</td><td>${how[/** @type {0} */ (g)] ?? ''}</td></tr>`).join(''), 'res'))}</div>`;
 }
-/** One of yours. extra: more for the page's foot; more: more of the page. @param {App} app @param {any} d @param {any} a @param {Way} way @param {{ extra?: string, more?: string, on?: (b: HTMLElement, again: () => void) => boolean | void }} [o] */
-export function runnerPage(app, d, a, way, o = {}) {
+/** One of yours. more: more of the page, its papers; up: once it's drawn; on, change: what's pressed or picked in it. @param {App} app @param {any} d @param {any} a @param {Way} way @param {{ more?: () => string, up?: () => void, on?: (b: HTMLElement, again: () => void) => boolean | void, change?: (t: HTMLInputElement, again: () => void) => void }} [o] */
+export function runnerPage(app, d, a, way, o = {}, fresh = true) {
   const evs = /** @type {(number | 'xc')[]} */ (a.g ? [...new Set([a.ev, ...a.evs])].slice(0, 5) : ['xc', ...eventsOf(d, a).slice(0, 3)]), P = progress(d, a, evs), F = a.sex === 'F', can = RT.canTalk(d) && RT.rested(d, a) && !a.injury;
   const real = a.g ? { real: S_real(a) } : {}, st = S.starsOf(d, a, real);
   const bars = P.map((x) => `<div class="cj-ev"><div class="h"><b>${x.ev === 'xc' ? 'Cross country' : esc(evName(x.ev))}</b><span class="${x.pace}">${PACE[x.pace]}</span></div><div class="cj-bar" role="img" aria-label="${PACE[x.pace]}"><i style="width:${(x.could * 100).toFixed(0)}%"></i><b class="${x.pace}" style="width:${(x.bar * 100).toFixed(0)}%"></b></div><p>${esc(x.why)}</p></div>`).join('');
   const reads = `<table class="res cj-read"><tbody>${read(d, a).map((r) => `<tr><td>${esc(r.what)}</td><td>${starRow(r.now)}</td><td class="r"><span class="tag${r.trend === 'Up' ? ' green' : r.trend === 'Down' ? ' red' : ''}">${r.trend}</span></td></tr>`).join('')}</tbody></table>`;
-  bandPage(app, {
-    crumbs: `${backBtn(d)}<span class="tag">${a.g ? 'Athlete' : 'Runner'}</span>`, title: esc(fullName(a)), screen: 'cj-runner', style: 'display:grid;gap:18px',
+  const asPin = (/** @type {string} */ h, /** @type {string} */ part, c = '') => h.replace(/class="(panel|frows)(?=[ "])/g, (_, k) => `data-part="${part}" class="pin${c}${k === 'frows' ? ' frows' : ''}`), year = seasonPanel(d, a) + yearsPanel(d, a) + worksPanel(a);
+  board(app, {
+    crumbs: `${backBtn(d)}<span class="tag">${a.g ? 'Athlete' : 'Runner'}</span>`, title: esc(fullName(a)), screen: 'cj-runner',
     head: `<p class="lead"><span class="big-sst on-dark">${starRow(st.now, st.pot, S.SURE[st.sure])}</span><br>${esc(yearOf(d, a))}, ${esc(PERS[/** @type {keyof typeof PERS} */ (RT.persOf(a))]?.label.toLowerCase() ?? '')}. ${[`You're still guessing.`, `You have a fair idea of ${F ? 'her' : 'him'}.`, `You know ${F ? 'her' : 'him'} well.`][st.sure]}</p>`,
-    body: `<div class="cj-cols">${panel(`How ${F ? 'she' : 'he'}'s coming along`, bars)}<div class="cj-side">${panel(esc(theirs(d, 'read', a)), reads)}${seasonPanel(d, a)}</div></div>${yearsPanel(d, a)}${worksPanel(a)}${o.more ?? ''}`,
-    foot: footBar(esc(shortName(a)), a.injury ? `Hurt, ${plural(a.injury, 'week')}` : a.sore ? `Sore ${esc(a.sore)}` : '', `<button class="btn dark" data-cj="back" ${BIG}>Done</button>${can ? '<button class="btn" data-cj="talk">Talk</button>' : ''}${o.extra ?? ''}`),
+    parts: [['now', 'Now'], ...(o.more ? [/** @type {const} */ (['know', 'What you know'])] : []), ...(year ? [/** @type {const} */ (['races', 'Races'])] : [])], start: fresh,
+    body: cols('c-2', [`${asPin(panel(`How ${F ? 'she' : 'he'}'s coming along`, bars), 'now')}${asPin(panel(esc(theirs(d, 'read', a)), reads), 'now', ' b')}${asPin(year, 'races')}`, `${o.more?.() ?? ''}`]),
+    foot: footBar(esc(shortName(a)), a.injury ? `Hurt, ${plural(a.injury, 'week')}` : a.sore ? `Sore ${esc(a.sore)}` : '', `<button class="btn go" data-cj="back" ${BIG}>Done</button>${can ? '<button class="btn" data-cj="talk">Talk</button>' : ''}`),
   });
-  wireFolds(document);
-  const again = () => stay(() => runnerPage(app, d, a, way, o));
+  wireFolds(document); o.up?.();
+  const again = () => stay(() => runnerPage(app, d, a, way, o, false));
   onPage({ click: (b) => {
     if (b.dataset.cj === 'back') return way.back();
     if (b.dataset.cj === 'talk') { if (RT.talkTo(d, a.id)) { way.save(); talkPage(app, d, { ...way, back: () => runnerPage(app, d, a, way, o) }); } else app.toast('You\'ve started this week\'s talk with somebody else.'); return; }
     o.on?.(b, again);
-  } });
+  }, change: (t) => o.change?.(t, again) });
 }
 
 // ---------------------------------------------------------------- the program's best ever

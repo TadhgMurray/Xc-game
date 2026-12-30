@@ -6,6 +6,7 @@
 // The card is placed above, below or beside the target so it never covers it, and the page is
 // scrolled to make room. Where it lives on the save, and when it starts: js/game/tutorial.js.
 
+import { showPart } from './board.js';
 import { esc } from '../util.js';
 import * as G from '../game/tutorial.js';
 import * as K from '../game/career.js';
@@ -315,7 +316,14 @@ function onKey(e) {
 /** @param {HTMLElement} el */
 const vis = (el) => el.isConnected && el.getClientRects().length > 0;
 /** @param {Card} st */
-const cands = (st) => st.at.map((f) => f().filter(vis)).filter((els) => els.length);
+const cands = (st) => {
+  const all = st.at.map((f) => f()), seen = () => all.map((els) => els.filter(vis)).filter((els) => els.length), now = seen();
+  if (now.length) return now;
+  // (it may be under another tab of the coach's page, on a phone)
+  const el = all.flat().find((x) => x.isConnected && x.closest('[data-part].off'));
+  if (el) showPart(el);
+  return el ? seen() : now;
+};
 /** @param {HTMLElement[]} els @returns {Rect} */
 function union(els) {
   let t = Infinity, l = Infinity, b = -Infinity, r = -Infinity;

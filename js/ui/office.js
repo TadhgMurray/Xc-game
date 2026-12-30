@@ -48,9 +48,9 @@ export function inbox(d) {
   for (const m of IN.mailOf(d)) L.push({ from: m.from, tag: m.tag, label: esc(m.label), left: m.left, body: mailBody(m) });
   if (!L.length) return ride ? '' : busCard(d);
   L.sort((a, b) => a.left - b.left);
-  const when = (/** @type {number} */ n) => (n <= 0 ? '<span class="tag red">This week</span>' : `<span class="tag">${n + 1} weeks</span>`);
-  const rows = L.map((x, i) => `<details class="mail"${i ? '' : ' open'}><summary><span class="t"><b>${esc(x.from)}</b><small>${x.tag && x.tag !== x.from ? `${esc(x.tag)}. ` : ''}${x.label}</small></span>${when(x.left)}</summary>${x.body}</details>`).join('');
-  return `${ride ? '' : busCard(d)}<div class="inbox" id="inbox"><span class="label">Inbox, ${L.length}</span>${rows}</div>`;
+  const dot = (/** @type {string} */ t) => (/[.?]$/.test(t) ? t : `${t}.`), when = (/** @type {number} */ n) => (n <= 0 ? 'This week' : `${n + 1} weeks to answer`);
+  const rows = L.map((x, i) => `<details class="mail"${i ? '' : ' open'}><summary><span class="t"><b>${esc(x.from)}</b><small>${x.tag && x.tag !== x.from ? `${esc(x.tag)}. ` : ''}${dot(x.label)} ${when(x.left)}</small></span></summary>${x.body}</details>`).join('');
+  return `${ride ? '' : busCard(d)}<div class="inbox" id="inbox">${rows}</div>`;
 }
 
 // --- the office ------------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ export function bossPanel(d) {
   if (!b) return panel(DR.bossName(d), '<p class="muted" style="margin:0">Sets your goals when next season starts.</p>');
   const rows = DR.standing(d).map((x) => row(esc(x.text), small(esc(x.now)), x.ok === null || (!x.ok && x.open) ? '' : `<span class="tag ${x.ok ? 'green' : 'red'}">${x.ok ? 'Yes' : 'No'}</span>`)).join('');
   const last = b.last && b.last.s < d.season ? `<p class="muted" style="margin:8px 0 0">Last year. ${b.last.lines.slice(0, -1).map(esc).join(' ')}</p>` : '';
-  return panel(DR.bossName(d), `<p class="mood"><b>${DR.trustWord(b.trust)}</b><span class="bar" role="img" aria-label="${b.trust} of 100"><i style="width:${b.trust}%"></i></span></p><ul class="sched">${rows}</ul>${(b.stake ?? 1) > 1 ? '<p class="warn" style="margin:8px 0 0">You asked for this year to count for more.</p>' : ''}${last}`);
+  return panel(DR.bossName(d), `<p style="margin:0"><b>${DR.trustWord(b.trust)}</b></p><span class="bd-bar" role="img" aria-label="${b.trust} of 100"><i style="width:${b.trust}%"></i></span><ul class="sched">${rows}</ul>${(b.stake ?? 1) > 1 ? '<p class="warn" style="margin:8px 0 0">You asked for this year to count for more.</p>' : ''}${last}`);
 }
 /** The year's big choices: two of the three. @param {Dynasty} d */
 export function yearPanel(d) {
@@ -80,16 +80,13 @@ export function staffPanel(d) {
   const S = SF.staffOf(d), cash = funds(d).cash, w = SF.wages(d);
   const jobs = SF.ROLES.map((r) => {
     const h = S[r], job = esc(SF.roleName(d, r));
-    if (h) return row(`${esc(h.name)}`, `${small(`${job}, ${money(h.wage)} a year`)}${about(h)}`, `<button class="btn small ghost" data-letgo="${r}">Let go</button>`);
-    if (HIRING !== r) return row(job, small('Nobody'), `<button class="btn small" data-hiring="${r}">Hire</button>`);
+    if (h) return row(`${esc(h.name)}`, `${small(`${job}, ${money(h.wage)} a year`)}${about(h)}`, `<button class="lk" data-letgo="${r}">Let go</button>`);
+    if (HIRING !== r) return row(job, small('Nobody'), `<button class="lk" data-hiring="${r}">Hire</button>`);
     const L = SF.shortList(d, r).map((x, i) => row(esc(x.name), about(x), `<button class="btn small" data-hire="${r}" data-i="${i}" ${cash < x.wage ? 'disabled' : ''}>${money(x.wage)}</button>`));
-    return `<li class="hiring"><span class="t"><b>${job}</b></span><button class="btn small ghost" data-hiring="">Close</button></li>${L.join('') || row('Nobody else this year', '', '')}`;
+    return `<li class="hiring"><span class="t"><b>${job}</b></span><button class="lk" data-hiring="">Close</button></li>${L.join('') || row('Nobody else this year', '', '')}`;
   }).join('');
   return panel('Staff', `<ul class="sched">${jobs}</ul><p class="muted" style="margin:8px 0 0">${w ? `${money(w)} a year in all. ` : ''}A year's pay when you hire, and again when each year ends.</p>`);
 }
-/** The three together. @param {Dynasty} d */
-export const officePanels = (d) => `${bossPanel(d)}${yearPanel(d)}${staffPanel(d)}`;
-
 /** A click on any of it. @param {App} app @param {Dynasty} d @param {HTMLElement} b @param {() => void} again draw the page once more @returns {boolean} whether it was one */
 export function onOffice(app, d, b, again) {
   const { mail, i, year, hiring, hire, letgo } = b.dataset;

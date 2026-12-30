@@ -11,7 +11,8 @@ import { clubById, clubPlace } from '../game/clubs.js';
 import * as D from '../game/manager.js';
 import * as PC from '../game/proClub.js';
 import * as UP from '../game/upgrades.js';
-import { bandPage, ask, onPage, panel, plural, BIG } from './pageKit.js';
+import { ask, footBar, onPage, panel, plural, BIG } from './pageKit.js';
+import { board, cols, kv, pin } from './board.js';
 import { foldRow } from './digest.js';
 import { onProgram, programBody, cashLine } from './program.js';
 import { notesHtml } from './scouting.js';
@@ -36,13 +37,8 @@ export function contractsPanel(d) {
   const any = R.some((a) => PC.canRenew(d, a));
   return panel('Under contract', `<ul class="sched">${rows}</ul><p class="muted" style="margin:8px 0 0">${money(PC.payroll(d))} a year in all. ${open ? `${plural(open, 'place')} open.` : 'The club is full.'}${any ? ' The price is what two more years would cost, each year. You can ask once a season.' : ''}</p>`);
 }
-/** The club, and the money. @param {Dynasty} d @param {boolean} [news] */
-export function clubPanel(d, news = false) {
-  /** @type {[string, string][]} */
-  const rows = [['Home', clubPlace(d.team.id)], ['Prestige', `${d.prestige}`], ['Sponsor', `${money(PC.sponsorSum(d))} a year`], ['Contracts', `${money(PC.payroll(d))} a year`]];
-  const said = news ? (d.schoolNews ?? []).map((t) => `<p style="margin:4px 0">${esc(t)}</p>`).join('') : '';
-  return panel('The club', `<div style="display:grid;gap:4px">${rows.map(([k, v]) => `<div><b>${k}</b> ${esc(v)}</div>`).join('')}</div>${said ? `<div style="margin-top:10px">${said}</div>` : ''}`, ' data-school');
-}
+/** The club, and the money, a line each. @param {Dynasty} d @returns {[string, string][]} */
+export const clubRows = (d) => [['Home', esc(clubPlace(d.team.id))], ['Prestige', `${d.prestige}`], ['Sponsor', `${money(PC.sponsorSum(d))} a year`], ['Contracts', `${money(PC.payroll(d))} a year`]];
 /** A click on the contracts. @param {App} app @param {Dynasty} d @param {HTMLElement} b */
 export function onContract(app, d, b) {
   if (!b.dataset.renew) return false;
@@ -79,15 +75,14 @@ function manRow(d, p) {
 /** Who can be signed, and what they'd cost. @param {App} app @param {Dynasty} d @param {(flash: Flash) => void} signed */
 export function market(app, d, signed) {
   const P = (d.prospects ?? []).filter(D.live), room = D.slots(d), cash = UP.funds(d).cash, out = PC.promised(d);
-  const part = (/** @type {string} */ h, /** @type {Member[]} */ L) => (L.length ? panel(h, `<ul class="deals">${L.map((p) => manRow(d, p)).join('')}</ul>`) : '');
+  const part = (/** @type {string} */ h, /** @type {Member[]} */ L) => (L.length ? pin(h, `<ul class="deals">${L.map((p) => manRow(d, p)).join('')}</ul>`) : '');
   const left = (d.schoolNews ?? [])[0] ?? '';
-  bandPage(app, {
+  board(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`, title: 'Contracts',
-    head: `<p class="lead">${plural(room, 'place')} open. The runners who stay are paid already.</p>`, style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${left && d.schoolTold !== d.season ? foldRow('mgr-school', 'The club', esc(left), clubPanel(d, true)) : ''}${foldRow('mgr-program', 'Staff and spending', cashLine(d), programBody(d))}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}
-      <div class="chips" style="font-size:16px"><span class="tag">${money(cash)} to spend</span><span class="tag">${money(out)} offered</span><span class="tag">${plural(P.filter((p) => p.offered).length, 'offer')}</span><span class="tag">${plural(d.points, 'visit')} left</span></div>
-      <div class="market">${part('Yours, out of contract', P.filter((p) => p.talks?.mine))}${part('Seniors out of college', P.filter((p) => p.talks?.senior))}${part('Between clubs', P.filter((p) => !p.talks?.mine && !p.talks?.senior))}</div>
-      <div class="btn-row"><button class="btn go" id="sign" ${BIG}>Signing day</button></div>`,
+    head: `<p class="lead">${plural(room, 'place')} open. The runners who stay are paid already.</p>`, screen: 'mgr-recruit',
+    body: cols('c-week', [part('Yours, out of contract', P.filter((p) => p.talks?.mine)) + part('Seniors out of college', P.filter((p) => p.talks?.senior)) + part('Between clubs', P.filter((p) => !p.talks?.mine && !p.talks?.senior)),
+      pin('', `${kv([['To spend', money(cash)], ['Offered', money(out), plural(P.filter((p) => p.offered).length, 'offer')], ['Visits', `${d.points} left`]])}<div class="frows">${left && d.schoolTold !== d.season ? foldRow('mgr-school', 'The club', esc(left), kv(clubRows(d)) + (d.schoolNews ?? []).map((t) => `<p style="margin:6px 0 0">${esc(t)}</p>`).join('')) : ''}${foldRow('mgr-program', 'Staff and spending', cashLine(d), programBody(d))}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}</div>`, { c: 'y' })]),
+    foot: footBar('', '', `<button class="btn go" id="sign" ${BIG}>Signing day</button>`),
   });
   const again = () => { const el = document.querySelector('#scr-page'), y = el?.scrollTop ?? 0; market(app, d, signed); const e2 = document.querySelector('#scr-page'); if (e2) e2.scrollTop = y; };
   const go = () => {

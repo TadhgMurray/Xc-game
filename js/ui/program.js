@@ -13,7 +13,8 @@ import { GROUPS } from '../data/upgrades.js';
 import { CLUB_GROUPS } from '../data/clubUps.js';
 import { contractsPanel, onContract } from './proClub.js';
 import { panel } from './pageKit.js';
-import { officePanels, onOffice } from './office.js';
+import { lk, pin } from './board.js';
+import { bossPanel, onOffice, staffPanel, yearPanel } from './office.js';
 import { scoutPanel, onScout, onProgramPage } from './scouting.js';
 import { onHall } from './hall.js';
 
@@ -36,30 +37,39 @@ export function sceneCard(d) {
 /** @param {Dynasty} d @param {string} i */
 export function didScene(d, i) { const l = CH.answerScene(d, +i, D.milesOf(d)); if (l) D.note(d, l.t, l.k); return l; }
 
-/** @param {Dynasty} d */
+/** The team as people. @param {Dynasty} d */
 export function teamTab(d) {
   const n = CH.teamChem(d), cap = CH.captain(d), { friends, cold } = CH.ties(d), c = CH.chemOf(d);
   const two = (/** @type {{ a: Member, b: Member }} */ x) => `<li><span class="t"><b>${esc(fullName(x.a))} and ${esc(fullName(x.b))}</b></span></li>`;
   const best = [...d.roster].sort((a, b) => CH.leadOf(b) - CH.leadOf(a) || looks(d, b) - looks(d, a)).slice(0, 6);
   const list = cap && !best.includes(cap) ? [cap, ...best.slice(0, 5)] : best;
-  const caps = list.map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : `<button class="btn small" data-cap="${a.id}">Pick</button>`)).join('');
+  const caps = list.map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : lk(`data-cap="${a.id}"`, 'Pick'))).join('');
   const proms = c.proms.flatMap((p) => { const a = D.byId(d, p.id); return a ? [row(esc(fullName(a)), esc(CH.promiseText(p)), '')] : []; }).join('');
-  const none = (/** @type {string} */ t) => `<p class="muted" style="margin:0">${t}</p>`;
-  return `<div class="hub prog"><div class="cols">
-    ${panel('Chemistry', `<p class="big">${CH.chemWord(n)}</p>${pips(Math.round(n / 10), 10)}<p class="muted" style="margin:10px 0 0">A close team is happier in training and gets a little more out of race day.</p>`)}
-    ${panel('Captain', `<ul class="sched">${caps}</ul>${cap ? '<p class="muted" style="margin:8px 0 0">Whoever you replace will take it hard.</p>' : ''}`)}</div>
-    <div class="cols">${panel('Friends', friends.length ? `<ul class="sched">${friends.map(two).join('')}</ul>` : none('Nobody yet. It takes a few months.'))}
-    ${panel('Not getting along', cold.length ? `<ul class="sched">${cold.map(two).join('')}</ul>` : none('Nobody.'))}
-    ${panel('You promised', proms ? `<ul class="sched">${proms}</ul>` : none('Nothing right now.'))}</div></div>`;
+  const none = (/** @type {string} */ t) => `<p class="muted" style="margin:0">${t}</p>`, list2 = (/** @type {{ a: Member, b: Member }[]} */ L) => `<ul class="sched">${L.map(two).join('')}</ul>`;
+  return { c: 'c-3', cols: [
+    pin('Getting along', `<span class="bd-bar" role="img" aria-label="${n} of 100"><i style="width:${n}%"></i></span><p style="margin:0"><b>${CH.chemWord(n)}.</b> A close team is happier in training and gets a little more out of race day.</p>`, { part: 'promises' })
+      + pin('You promised', proms ? `<ul class="sched">${proms}</ul>` : none('Nothing right now'), { part: 'promises' }),
+    pin('Captain', `<ul class="sched">${caps}</ul>${cap ? '<p class="muted" style="margin:8px 0 0">Whoever you replace will take it hard.</p>' : ''}`, { c: 'b', part: 'captain' }),
+    pin('Friends', friends.length ? list2(friends) : none('Nobody yet. It takes a few months.'), { c: 'y', part: 'friends' }) + pin('Not getting along', cold.length ? list2(cold) : none('Nobody'), { part: 'friends' }),
+  ], parts: /** @type {import('./board.js').Part[]} */ ([['captain', 'Captain'], ['friends', 'Friends'], ['promises', 'Promises']]) };
 }
 
+/** A panel as a paper of the board. @param {string} h @param {'' | 'b' | 'y'} c @param {string} part */
+const asPin = (h, c, part) => h.replace(/class="panel/, `data-part="${part}" class="pin${c ? ` ${c}` : ''}`);
+
 // --- the program ----------------------------------------------------------------------------------
+/** The same, inside another page. @param {Dynasty} d */
+export const programBody = (d) => { const S = programCols(d); return `<div class="prog ${S.c}">${S.cols.map((x) => `<div class="bd-col">${x}</div>`).join('')}</div>`; };
 /** What it can spend, and on what. @param {Dynasty} d */
-export function programBody(d) {
+export function programCols(d) {
   const f = UP.funds(d), s = D.schoolNow(d);
   const from = f.in ? `<p class="muted" style="margin:6px 0 0">Last year: ${f.in.why.map(([t, n]) => `${esc(t)} ${money(n)}`).join(', ')}.</p>` : d.tier === 'pro' ? `<p class="muted" style="margin:6px 0 0">Your sponsor puts in ${money(sponsorSum(d))} at the end of the year, and the contracts come out of it.</p>` : '<p class="muted" style="margin:6px 0 0">More comes at the end of each year. Win and it\'s a lot more.</p>';
-  const look = onProgramPage(d) ? scoutPanel(d) : '';
-  if (!UP.hasFunds(d)) return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}${look}<div class="cols">${officePanels(d)}</div></div>`;
+  const look = onProgramPage(d) ? asPin(scoutPanel(d), '', 'fresh') : '', boss = asPin(bossPanel(d), '', 'boss'), year = asPin(yearPanel(d), 'b', 'spend'), staff = asPin(staffPanel(d), '', 'staff');
+  const spend = pin('To spend', `<p class="big">${money(f.cash)}</p>${from}`, { c: 'y', part: 'spend' }), pro = d.tier === 'pro';
+  /** @type {import('./board.js').Part[]} */ const parts = [['spend', 'Spend'], ['staff', 'Staff']];
+  if (look) parts.push(['fresh', pro ? 'Seniors' : 'Freshmen']);
+  parts.push(['boss', 'Boss']);
+  if (!UP.hasFunds(d)) return { c: 'c-3', cols: [spend + boss, year + look, staff], parts };
   const groups = Object.entries(d.tier === 'pro' ? CLUB_GROUPS : GROUPS).map(([g, label]) => {
     const rows = /** @type {[UpKey, { g: string, label: string, sub: string, is: string[] }][]} */ (Object.entries(UP.upsOf(d))).filter(([, u]) => u.g === g).map(([k, u]) => {
       const x = UP.nextLevel(d, k), n = UP.levelOf(d, k);
@@ -67,9 +77,12 @@ export function programBody(d) {
       return `<li class="up"><span class="t"><b>${esc(u.label)}</b><small>${esc(u.sub)}</small>${pips(n, UP.TOP, UP.startLevel(d, k))}<small>${next}</small></span>${x ? `<button class="btn small" data-up="${k}" ${f.cash < x.cost ? 'disabled' : ''}>${money(x.cost)}</button>` : '<span class="tag green">Best</span>'}</li>`;
     }).join('');
     const now = g === 'academics' ? ` <small>${s.acad}</small>` : g === 'campus' ? ` <small>${s.life}</small>` : '';
-    return panel(`${label}${now}`, `<ul class="sched">${rows}</ul>`);
-  }).join('');
-  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}${look}<div class="cols">${officePanels(d)}</div><div class="cols">${d.tier === 'pro' ? contractsPanel(d) : ''}${groups}${nilPanel(d)}</div></div>`;
+    return pin(`${label}${now}`, `<ul class="sched">${rows}</ul>`, { part: 'ups' });
+  }), half = Math.ceil(groups.length / 2);
+  parts.push(['ups', 'Upgrades']);
+  const pay = pro ? asPin(contractsPanel(d), '', 'pay') : asPin(nilPanel(d), '', 'pay');
+  if (pay) parts.push(['pay', pro ? 'Contracts' : 'NIL']);
+  return { c: 'c-3', cols: [spend + boss + staff, year + look + groups.slice(0, half).join(''), pay + groups.slice(half).join('')], parts };
 }
 /** @param {Dynasty} d */
 function nilPanel(d) {

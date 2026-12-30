@@ -17,10 +17,10 @@ export function scoutPanel(d) {
   if (d.phase !== 'season' || !SC.canScout(d)) return '';
   const s = SC.scoutOf(d), no = SC.noTrip(d), paid = s.left <= 0 && !no, B = SC.board(d);
   const names = (/** @type {SC.Meet} */ m) => (m.who.length ? `<small>From your list: ${m.who.map(esc).join(', ')}${m.more ? ` and ${m.more} more` : ''}</small>` : d.tier === 'college' ? '<small>Nobody from your list</small>' : '');
-  const cards = no ? '' : `<div class="dopts">${B.map((m) => `<button class="plan" data-trip="${m.i}"><b>${esc(m.name)}</b><span>${esc(m.sub)}${paid ? `. ${money(SC.tripCost(d))}` : ''}</span>${names(m)}</button>`).join('')}</div>`;
+  const cards = no ? '' : `<ul class="sched">${B.map((m) => `<li><span class="t"><b>${esc(m.name)}</b><small>${esc(m.sub)}</small>${names(m)}</span><button class="lk" data-trip="${m.i}">${paid ? `Go, ${money(SC.tripCost(d))}` : 'Go'}</button></li>`).join('')}</ul>`;
   const last = s.last?.ids.flatMap((id) => { const p = (d.prospects ?? []).find((x) => x.id === id); return p ? [fullName(p)] : []; }) ?? [];
   const been = last.length ? `<p class="muted" style="margin:8px 0 0">Last trip: ${esc(last.join(', '))}.</p>` : d.tier !== 'college' && s.done.length ? `<p class="muted" style="margin:8px 0 0">You've been to: ${s.done.map((k) => esc(SC.KINDS[d.tier][k]?.label ?? '')).join(', ')}.</p>` : '';
-  return panel(TITLE[d.tier], `${s.left > 0 ? `<span class="tag">${plural(s.left, 'trip')} left</span>` : ''}<p class="muted" style="margin:${s.left > 0 ? 8 : 0}px 0 0">${no ? esc(no) : SAYS[d.tier]}${paid ? ' You\'ve used this year\'s trips. Another one costs money.' : ''}</p>${cards}${been}`, ' data-scout').replace('class="panel"', 'class="panel scout"');
+  return panel(TITLE[d.tier], `<p class="muted" style="margin:0 0 6px">${s.left > 0 ? `${plural(s.left, 'trip')} left. ` : ''}${no ? esc(no) : SAYS[d.tier]}${paid ? ' You\'ve used this year\'s trips. Another one costs money.' : ''}</p>${cards}${been}`, ' data-scout').replace('class="panel"', 'class="panel scout"');
 }
 /** Under a recruit's name: everything you know. @param {Dynasty} d @param {Member} p */
 export function notesHtml(d, p) {
