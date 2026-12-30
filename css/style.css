@@ -139,7 +139,8 @@ kbd i { font-style: normal; }
 .bib .lbl { display: block; font: 400 30px/.9 var(--lcd); font-size-adjust: cap-height .74; letter-spacing: .01em; }
 .bib .sub { display: block; font-size: 13px; color: var(--mute); line-height: 1.25; margin-top: 3px; }
 .bib .sub:empty { display: none; }
-.bib[data-go=career] { --strip: var(--flag); } .bib[data-go=coach] { --strip: var(--gold); } .bib[data-go=manager] { --strip: var(--grass); }
+.bib[data-go=career] { --strip: var(--flag); } .bib[data-go=manager] { --strip: var(--grass); } .bib[data-go=track] { --strip: #17a7a0; } .bib[data-go=creator] { --strip: #e0609f; }
+.bib:is([data-go=coach], [data-go=past]) { --strip: #7d879c; }
 .bib[data-go=quick] { --strip: #3d8bd4; } .bib[data-go=multi] { --strip: #7b4bc4; } .bib[data-go=atlas] { --strip: #8a6236; } .bib[data-go=records] { --strip: #e07a1f; }
 /* carrying on: the big red bib */
 .bib.cont { grid-column: 1 / -1; --strip: var(--flag2); --pin: rgba(255, 255, 255, .7); background-color: var(--flag); color: #fff; min-height: 66px; }
