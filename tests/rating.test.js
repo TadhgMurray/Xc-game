@@ -39,7 +39,8 @@ test('ratings: course factors come from the cost model and make sense', () => {
   const v = RT.courseRating('vcp', 4023);
   assert.ok(Math.abs(Object.values(v.parts).reduce((s, x) => s + x, 0) - (v.k - 1)) < 1e-9);
   assert.ok(v.parts.hills > 0.01 && v.parts.mud > 0.005);
-  assert.match(RT.courseLine(v), /^\+\d+ s per 5 km$/);
+  assert.match(RT.courseLine(v, 'a flat track'), /^\d+ s slower than a flat track over 5K$/);
+  assert.equal(RT.slowText(-13), '13 s faster'); assert.equal(RT.slowText(0), 'Same as a track'); assert.equal(RT.slowText(65), '1:05 slower');
 });
 
 test('ratings: the points scale is the World Athletics men\'s 5000 m table', () => {
