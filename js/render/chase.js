@@ -1052,7 +1052,8 @@ export class ChaseView {
         y1 - y0 };
   }
   /** @param {number} s */
-  hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? (tr.chute / 2) * (1 + 0.9 * smooth(clamp((s - tr.D - 2) / 8, 0, 1))) : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
+  // (a track goes on past the line as wide as it is: opened out as grass is, it lay over the infield and the people on it)
+  hw(s) { const tr = this.sc.track; return s > tr.D && this.sc.course?.track ? tr.widthAt(s - tr.lap > 0 && s - tr.lap <= tr.D ? s - tr.lap : tr.D) / 2 : s > tr.D + 2 ? (tr.chute / 2) * (1 + 0.9 * smooth(clamp((s - tr.D - 2) / 8, 0, 1))) : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
   /** where a runner is drawn across the course @param {Drawn} r */
   laneOf(r) {
     const hw = this.hw(r.s), race = this.sc.race;
