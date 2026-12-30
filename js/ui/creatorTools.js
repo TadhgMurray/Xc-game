@@ -2,7 +2,7 @@
 // flattened, the land painted, things in rows and bunches, and where on the land a press on the view from the ground lands.
 
 import { clamp } from '../util.js';
-import { AREAS, BUILDINGS, FENCES, HIGH, JUMPS, LAND, LIMITS, PROPS, cutsOf, fromHouse, fromShore, heightOf, lapWith, lineOf, nearestOn, placeAt, raceOf } from '../game/ownCourse.js';
+import { AREAS, BUILDINGS, FENCES, HIGH, JUMPS, LAND, LIMITS, PROPS, cutsOf, fromHouse, fromShore, heightOf, lapWith, lineOf, nearestOn, placeAt, raceOf, roomAt } from '../game/ownCourse.js';
 
 /** @typedef {import('../game/ownCourse.js').OwnDoc} OwnDoc */
 /** @typedef {import('../game/ownCourse.js').Line} Line */
@@ -204,7 +204,9 @@ export function inWay(doc, k, o) {
   if (k === 'jumps' || k === 'fences') return false;
   const l = lineOf(doc), r = k === 'trees' ? 3 : k === 'props' ? PROPS[o[2]].r * 0.7 + 1 : 4, off = (/** @type {number} */ x, /** @type {number} */ y) => (k === 'ponds' ? fromShore(o, x, y) : k === 'blds' ? fromHouse(o, x, y) : Math.hypot(o[0] - x, o[1] - y));
   if (!l) return false;
-  for (let i = 0; i < l.n; i += 2) if (off(l.X[i], l.Y[i]) < l.w[i] / 2 + r) return true;
+  // (what stands keeps off the wide start too, where it would be left out on race day; fans are kept behind its ropes)
+  const R = k === 'props' && PROPS[o[2]].k === 'fans' ? null : raceOf(doc);
+  for (let i = 0; i < l.n; i += 2) if (off(l.X[i], l.Y[i]) < (R ? roomAt(l, i, R, R.lap) : l.w[i] / 2) + r) return true;
   return cutsOf(doc).some((c) => !!c && c.X.some((x, i) => i % 2 === 0 && off(x, c.Y[i]) < c.w / 2 + r));
 }
 /** places every gap meters along the way drawn, and which way it goes there @param {number[][]} path @param {number} gap @returns {number[][]} x, y, degrees */

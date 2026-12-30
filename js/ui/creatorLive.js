@@ -29,7 +29,7 @@ import { rayToLand } from './creatorTools.js';
 /** a race on it with a few teams, for their tents and people: nobody runs it @param {OwnDoc} doc */
 export function raceOn(doc, seed = 1) {
   const course = lend(doc), D = raceDistance(course, 'hsB'), f = makeField(new RNG(doc.seed), { divKey: 'hsB', nTeams: 4, level: BASE_LEVEL.hs });
-  return new Race({ course, divKey: 'hsB', distance: D, entrants: f.entrants, teams: f.teams, playerIds: [], scoring: scoringFor('hs'), meetName: course.name, seed });
+  return new Race({ course, divKey: 'hsB', distance: D, entrants: f.entrants, teams: f.teams, playerIds: [], scoring: scoringFor('hs'), meetName: course.name, seed, weather: false }); // (a clear day, the same after every change)
 }
 /** all of it that is seen: its name is not @param {OwnDoc} d */
 const looks = (d) => JSON.stringify({ ...d, name: '', names: [] });
