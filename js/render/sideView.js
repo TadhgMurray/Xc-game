@@ -596,12 +596,41 @@ function surfaceColor(sc, i, graded = true) {
   if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
   return graded ? shade(c, clamp(tr.grade[i] * 1.6 * -sc.sunDir, -0.16, 0.16)) : c;
 }
+/**
+ * The course's surface in the pixel style: each stretch of one color laid whole (a slice a meter showed seams between them), and where the
+ * kind of ground changes, worn unevenly across (it was a ruled line with stripes beside it).
+ * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b
+ */
+function surfaceRuns(sc, ctx, a, b) {
+  const tr = sc.track, D = tr.D, barns = tr.features.filter((f) => f.type === 'barn'), W = (/** @type {number} */ s) => tr.widthAt(clamp(s, 0, D));
+  const idx = (/** @type {number} */ s) => tr.idx(clamp(beyondBarn(barns, s), 0, D));
+  const kind = (/** @type {number} */ s) => drawnAs(tr, idx(s));
+  for (let s = a; s < b;) {
+    const c = surfaceColor(sc, idx(s), false), worn = s > 0 && kind(s - 1) !== kind(s);
+    let e = s + 1;
+    while (e < b && surfaceColor(sc, idx(e), false) === c && kind(e) === kind(s)) e++;
+    ctx.fillStyle = c; ctx.beginPath();
+    // (on under the next stretch, whose own edge is laid over it)
+    const to = Math.min(e + 1, b + 1);
+    if (worn) for (let l = 0, w = W(s); l < w + 0.3; l += 0.3) { const q = Math.min(l, w); ctx.lineTo(sc.sx(s + (H1(Math.floor(l / 0.3) + s * 53, 231) - 0.5) * 0.5 + (H1(Math.floor(l / 1.2) + s * 31, 232) - 0.5) * 0.9), sc.ly(s, q)); }
+    else { ctx.lineTo(sc.sx(s) - 0.5, sc.ly(s, 0)); ctx.lineTo(sc.sx(s) - 0.5, sc.ly(s, W(s))); }
+    for (let m = s + 1; m <= to; m++) ctx.lineTo(sc.sx(m), sc.ly(m, W(m)));
+    for (let m = to; m > s; m--) ctx.lineTo(sc.sx(m), sc.ly(m, 0));
+    ctx.closePath(); ctx.fill();
+    s = e;
+  }
+}
+/** by a barn's doors the grass beyond: the ground worn there is the barn's own (sideBarn.js) @param {{ at: number, len?: number }[]} barns @param {number} s */
+function beyondBarn(barns, s) {
+  const f = barns.find((q) => s > q.at - 9 && s < q.at + (q.len ?? 0) + 9), n = (f?.len ?? 0) / 2;
+  return f ? f.at + n + (s < f.at + n ? -n - 9 : n + 9) : s;
+}
 /** the course's surface, a slice a meter, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
+  if (sc.pixel && !sc.course.track) { surfaceRuns(sc, ctx, a, b); return; }
   const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank, barns = tr.features.filter((f) => f.type === 'barn');
-  // (by a barn's doors the grass beyond: the ground worn there is the barn's own, sideBarn.js)
-  const at = (/** @type {number} */ s) => { const f = barns.find((q) => s > q.at - 9 && s < q.at + (q.len ?? 0) + 9), n = (f?.len ?? 0) / 2, m = f ? f.at + n + (s < f.at + n ? -n - 9 : n + 9) : s; return tr.idx(clamp(m, 0, D)); };
+  const at = (/** @type {number} */ s) => tr.idx(clamp(beyondBarn(barns, s), 0, D));
   for (let s = a; s < b; s++) {
     const i = at(s), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
     // (in the pixel style no five-meter mowing bands and no shading by grade: each meter's slightly
@@ -638,15 +667,19 @@ function drawCourse(sc, ctx, s0, s1) {
 /** The lane lines of a track a cross country course finishes on, and the white curb inside lane one (the far edge).
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function xcTrackLanes(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D, LANES = sc.course.oval400?.lanes ?? 8;
+  const tr = sc.track, D = tr.D, LANES = sc.course.oval400?.lanes ?? 8, on = (/** @type {number} */ m) => tr.terr[tr.idx(clamp(m, 0, D))] === 'track';
+  const thin = 1.6 / sc.dpm; // (a whole pixel of the art at least: thinner, they were rows of dots)
   for (let m = a; m < b; m++) {
-    const i = tr.idx(clamp(m, 0, D)), j = tr.idx(clamp(m + 1, 0, D));
-    if (tr.terr[i] !== 'track' || tr.terr[j] !== 'track') continue;
-    const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
+    if (!on(m)) continue;
+    let e = m; while (e < b && on(e)) e++;
     for (let k = 0; k <= LANES; k++) {
-      const l0 = (w0 * k) / LANES, l1 = (w1 * k) / LANES, t = k === LANES ? 0.12 : 0.05;
-      poly(ctx, '#f1ede3', x0, sc.ly(m, l0 - t), x1, sc.ly(m + 1, l1 - t), x1, sc.ly(m + 1, l1 + t), x0, sc.ly(m, l0 + t));
+      const t = Math.max(thin, k === LANES ? 0.12 : 0.05), l = (/** @type {number} */ q) => (tr.widthAt(clamp(q, 0, D)) * k) / LANES;
+      ctx.fillStyle = k && k < LANES ? '#e3cfc0' : '#f1ede3'; ctx.beginPath();
+      for (let q = m; q <= e; q++) ctx.lineTo(sc.sx(q), sc.ly(q, l(q) + t));
+      for (let q = e; q >= m; q--) ctx.lineTo(sc.sx(q), sc.ly(q, l(q) - t));
+      ctx.closePath(); ctx.fill();
     }
+    m = e;
   }
 }
 
@@ -901,12 +934,21 @@ function foreground(sc, ctx, s0, s1) {
   for (const it of nearItems(sc, s0, s1)) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), k = sc.depthScale(it.d) * ppm;
     if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k, roof); up.push(x); continue; }
-    ctx.save();
-    drawSpectator(ctx, x, y, k, { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin,
-      -0.3) }, sc.time);
-    ctx.restore();
+    nearFan(sc, ctx, [x, y, k], it);
   }
   if (isXc(sc)) sideCanopy(sc, ctx, s0, s1, up); // leaves (or bare branches) overhead in the woods
+}
+
+/**
+ * A fan between the lens and the course, from behind, in shade; in the pixel style a pixel figure as those over the course are
+ * (painted straight on, they were smooth among all the pixels).
+ * @param {Scene} sc @param {Ctx} ctx @param {[number, number, number]} at their feet and px a meter @param {{ s: number, sp: import('./scene.js').Fan }} it
+ */
+function nearFan(sc, ctx, at, it) {
+  const sp = { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin, -0.3) };
+  if (!sc.pixel || !sc.pp) { drawSpectator(ctx, ...at, sp, sc.time); return; }
+  const f = sp.cheer > 0.4 ? Math.floor((((sc.time * 7 + sp.seed) % TAU) + TAU) % TAU / TAU * 6) % 6 : 0;
+  sc.pp.crowd(ctx, at, { sp: { ...sp, turn: 'back' }, t: ((TAU * f) / 6 - sp.seed) / 7, key: 2e6 + Math.floor(it.s) * 10 + f });
 }
 
 /** trunks in the woods and the odd fan where the racing is, in front of the action, far to near
