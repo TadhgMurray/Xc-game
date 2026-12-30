@@ -169,7 +169,13 @@ export const paintCourseThumbs = () => {
   const paintMap = (/** @type {HTMLCanvasElement} */ cv, /** @type {Course | undefined} */ course) => {
     const opts = { casing: 'rgba(255,255,255,0.55)' };
     let begun = false;
-    const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
+    const draw = () => {
+      if (begun || !cv.isConnected) return;
+      begun = true;
+      // (its region was closed while it waited: nothing can be drawn on it now, so it's done when it's next in sight)
+      if (!cv.offsetParent) { delete cv.dataset.painted; thumbObs?.observe(cv); return; }
+      drawMap(cv, course, opts);
+    };
     const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
     // (painted before: at once, so a page made again is never seen without them. A photograph on the way is given a moment:
     // the map drawn in its place was thrown away as it came, and nine of them held the page up over half a second)
