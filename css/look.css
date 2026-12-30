@@ -10,11 +10,17 @@
 :is(.lk-trail, .lk-track) > .band h2 { font-size: 42px; line-height: .95; }
 :is(.lk-trail, .lk-track) > .band h2.long { font-size: 34px; }
 .lk-trail > .band { box-shadow: inset 0 -8px 0 #3a5a24; }
-.lk-trail > .band .band-in { background: repeating-linear-gradient(180deg, #7a4a28 0 26px, #6b3f21 26px 28px); box-shadow: inset 0 0 0 4px #2c1a0e, inset 0 0 0 7px #a06a3c, 0 7px 0 #0005; }
+.lk-trail > .band .band-in { background: repeating-linear-gradient(180deg, #7a4a28 0 26px, #6b3f21 26px 28px); box-shadow: inset 0 0 0 4px #2c1a0e, inset 0 0 0 7px #6b3f21, inset 0 0 0 9px #e8c46a, 0 7px 0 #0005; }
 .lk-trail > .band h2 { color: #ffe3a0; text-shadow: 2px 2px 0 #2c1a0e; }
 .lk-track > .band .band-in { background: radial-gradient(#ffffff14 1.2px, transparent 1.6px) 0 0 / 6px 6px, #0d1220; border: 6px solid #8a94a2; outline: 3px solid #3a414c; box-shadow: 0 8px 0 3px #0005; }
 .lk-track > .band h2 { color: #ffd23f; text-shadow: none; }
 .lk-track > .band .crumbs .btn { --face: #0d1220; --bd: #8a94a2; color: #fff; }
+/* the two posts it stands on: their tops over the sign, and down to the ground under it */
+:is(.lk-trail, .lk-track) > .band { overflow: hidden; --post: linear-gradient(90deg, #2c1a0e 0 3px, #4a2c18 3px 8px, #5f3a20 8px 17px, #2c1a0e 17px); }
+.lk-track > .band { --post: linear-gradient(90deg, #59616f 0 3px, #aab2bf 3px 8px, #8a94a2 8px 17px, #59616f 17px); }
+:is(.lk-trail, .lk-track) > .band .band-in::before, :is(.lk-trail, .lk-track) > .band .band-in::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; background: var(--post) 34px 0 / 20px 100% no-repeat, var(--post) calc(100% - 34px) 0 / 20px 100% no-repeat; }
+:is(.lk-trail, .lk-track) > .band .band-in::before { bottom: 100%; height: 12px; } :is(.lk-trail, .lk-track) > .band .band-in::after { top: calc(100% + 7px); height: 400px; }
+.lk-track > .band .band-in::before { bottom: calc(100% + 9px); } .lk-track > .band .band-in::after { top: calc(100% + 9px); }
 /* the track's curb, between the picture and the ground */
 .lk-track > .curb { height: 16px; position: relative; z-index: 1; background: linear-gradient(180deg, #1a1f30 0 3px, #fffbef 3px 10px, #c9c2ad 10px 13px, #1a1f30 13px); box-shadow: 0 7px 0 #0003; }
 /* a list of plain rows: one box, thin rules, no boxes in it */

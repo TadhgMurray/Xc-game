@@ -3,6 +3,7 @@
 
 /* ---------- what a page lies on ---------- */
 .lk-trail, .lk-track { background-attachment: local; }
+:is(.lk-trail, .lk-track, .lk-plain) > .band .crumbs .btn { min-height: 40px; }
 .lk-track { --red: radial-gradient(#8f3123 1px, transparent 1.5px) 0 0 / 7px 7px, #ab402d; }
 .lk-track[data-ground=lanes] { --ground: repeating-linear-gradient(90deg, transparent 0 75px, #f7ead4 75px 78px), var(--red); }
 .lk-track[data-ground=sand] { --ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='60'%3E%3Cpath d='M0 14Q45 6 90 14T180 14M0 44Q45 36 90 44T180 44' fill='none' stroke='%23c3a468' stroke-width='4'/%3E%3Cpath d='M20 28h4M70 30h4M130 26h4M160 56h4M100 58h4' stroke='%23a98a50' stroke-width='4'/%3E%3C/svg%3E") 0 0, #dcc08a; }

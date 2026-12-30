@@ -14,6 +14,7 @@
 
 /* the page a course is drawn on: its name on one line, as the map wants the room */
 .lk-trail:has(.cr-page) > .band { background: #5a3520; padding: 10px 14px 12px; box-shadow: none; border-bottom: 4px solid #2c1a0e; }
+.lk-trail:has(.cr-page) > .band .band-in::before, .lk-trail:has(.cr-page) > .band .band-in::after { display: none; }
 .lk-trail:has(.cr-page) > .band .band-in { display: flex; align-items: center; gap: 18px; max-width: 1372px; margin: 0 auto; padding: 0; background: none; box-shadow: none; } .lk-trail:has(.cr-page) > .band .crumbs { position: static; }
 .lk-trail:has(.cr-page) > .band h2 { font-size: 32px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-trail > .page > .page-in.cr-page { max-width: 1372px; } .lk-trail > .page:has(> .cr-page) { padding-top: 18px; padding-bottom: 24px; } .lk-trail:has(.cr-page) .foot-in { max-width: 1372px; }
