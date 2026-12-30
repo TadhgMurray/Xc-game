@@ -961,6 +961,8 @@ function loadOwn(id) {
   PEND.set(id, import('./ownLand.js').then(({ landOf }) => { if (!RAW.has(id)) RAW.set(id, landOf(/** @type {import('../sim/types.js').Course} */ (OWN.get(id)))); unpack(id, null); })
     .catch((e) => { console.warn('own land', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
+/** a player's own land let go of: drawn over again since (ui/creatorLive.js) @param {string} id */
+export function forgetOwn(id) { if (id.startsWith('own_')) { RAW.delete(id); DONE.delete(id); } }
 /** start loading a venue's LiDAR (no-op without one) @param {string} id */
 export function loadLidar(id) {
   if (id?.startsWith('own_')) { loadOwn(id); return; }

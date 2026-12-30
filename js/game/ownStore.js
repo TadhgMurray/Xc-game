@@ -66,3 +66,5 @@ OWN.list = ownCourses;
 OWN.get = (id) => { const all = ownCourses(), t = timesId(id); return all.find((c) => c.id === id) ?? seen.get(id) ?? all.find((c) => timesId(c.id) === t); };
 /** One not saved yet that is raced or looked at: known by its id until the page is left. @param {OwnDoc} doc */
 export function lend(doc) { const c = courseOf(doc); seen.set(c.id, c); return c; }
+/** and one of them drawn over again since: no longer known @param {string} id */
+export const unlend = (id) => { seen.delete(id); };
