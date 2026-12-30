@@ -5,6 +5,7 @@ import { Race } from '../js/sim/race.js';
 import { makeField, scoringFor } from '../js/game/fields.js';
 import { courseById, raceDistance } from '../js/data/courses.js';
 import { dayFor } from '../js/sim/forecast.js';
+import { mireOf } from '../js/sim/weather.js';
 import { RNG } from '../js/util.js';
 
 const people = Array.from({ length: 4000 }, (_, i) => ({ idx: i % 100, time: 900 + i * 0.37 }));
@@ -30,18 +31,24 @@ test('those who go down are out of the way, at the sides', () => {
   assert.ok(chance(people[0], 1) >= 0 && chance(people[0], 1) < 1);
 });
 
-const falls = (/** @type {string} */ wx) => {
-  const course = courseById('haywardhs'); let n = 0, slips = 0;
-  for (let seed = 1; seed <= 3; seed++) {
+const falls = (/** @type {string} */ wx, seeds = [1, 2, 3]) => {
+  const course = courseById('haywardhs'); let n = 0, slips = 0, down = 0, most = 0;
+  for (const seed of seeds) {
     const F = makeField(new RNG(seed), { divKey: 'hsB', nTeams: 8 }), r = new Race({ course, divKey: 'hsB', distance: raceDistance(course, 'hsB'), seed, entrants: F.entrants, teams: F.teams, scoring: scoringFor('hs'), ...dayFor(course, seed, wx, 'midday') });
     const was = r.fallDown; r.fallDown = function (x, why) { n++; if (why === 'slip') slips++; return was.call(this, x, why); };
     while (r.finishers.length < r.runners.length && r.t < 2400) r.step(0.05);
+    for (const x of r.runners) { if (x.falls) down++; most = Math.max(most, x.falls ?? 0); }
   }
-  return { n, slips };
+  return { n, slips, down, most };
 };
 test('nobody slips on dry ground; in heavy rain many more go down', () => {
   const dry = falls('clear'), wet = falls('heavy');
   assert.equal(dry.slips, 0); assert.ok(wet.slips >= 4, `${wet.slips} slips`); assert.ok(wet.n > dry.n + 4, `${wet.n} against ${dry.n}`);
+});
+
+test('after days of rain most of a high school field goes down, some of them again and again', () => {
+  const course = courseById('haywardhs'), bog = Array.from({ length: 200 }, (_, i) => i + 1).filter((s) => mireOf(/** @type {any} */ (dayFor(course, s, 'heavy', 'midday').forecast)) > 0.85).slice(0, 1), f = falls('heavy', bog);
+  assert.ok(f.down > 25 && f.down <= 56, `${f.down} of 56 down`); assert.ok(f.most >= 3 && f.most <= 9, `${f.most} by one`);
 });
 
 test('on a track with the inside free they are in the first lane', () => {

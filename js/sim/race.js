@@ -12,7 +12,7 @@ import { routed } from './route.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
 import { rollForecast } from './forecast.js';
-import { LiveWeather, makeForecast } from './weather.js';
+import { LiveWeather, makeForecast, mireOf } from './weather.js';
 import { mudAtO, chooseMudLine } from './mudLines.js';
 import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, alleyStep, pace800, isShortEv,
     eventPhysiology, realAt } from './trackEvents.js';
@@ -84,7 +84,8 @@ export function meetForecast(course, seed, key = '', month = null, was = false) 
 // of going down, per second of contact. Calibrated so a big championship field loses a
 // few runners, mostly in the start crush, and a quiet track race almost never does.
 /** slips a second on the steepest wet ground (slipRisk), and how much of that each kind of ground gives @type {Record<string, number>} */
-const GRIP = { grass: 1, woods: 1, dirt: 0.9, mud: 1.2, sand: 0.3, gravel: 0.5, paved: 0.2, track: 0.08 }, SLIP = 0.0007;
+const GRIP = { grass: 1, woods: 1, dirt: 0.9, mud: 1.2, sand: 0.3, gravel: 0.5, paved: 0.2, track: 0.08 }, SLIP = 0.0007,
+  /** and how many times that at the end of days of rain */ MIRE = 17;
 const FALL_RATE = 0.0007, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 /** @type {Record<import('./types.js').Tactic, number>} how hard each style goes out */
 const START_PUSH = { front: 1.05, kick: 0.97, pack: 1, even: 1 };
@@ -207,6 +208,7 @@ export class Race {
     /** @type {import('./trackEvents.js').Lanes|null} */ this.lanes = null;
     /** @type {{ B: number, half: number, groups: number }|null} */ this.start = null; // a waterfall start
     /** @type {import('./trackEvents.js').Steeple|null} */ this.steeple = null;
+    /** how far gone the ground is from days of rain (weather.js mireOf) */ this._mire = 0;
     /** @type {number|undefined} */ this.lapReal = undefined;
     if (evPlan) setupEvent(this, evPlan);
     /** @type {Forecast|null} */ this.forecast = null;
@@ -292,6 +294,7 @@ export class Race {
         { wind: this.wind, typicalWind: VENUE_WIND[course.id] ?? 2 });
     if (cfg.forecast) this.wind = { ...cfg.forecast.wind };
     this.weather = new LiveWeather(this, this.forecast, wrng);
+    this._mire = this.course.track ? 0 : mireOf(this.forecast);
   }
 
   /** @param {Entrant} e @param {number} i @returns {Runner} */
@@ -1023,8 +1026,10 @@ export class Race {
    */
   slipRisk(r, w) {
     const tr = this.track, ix = tr.idx(r.s), g = tr.grade[ix], c = tr.curv[ix], grip = GRIP[tr.terr[ix]] ?? 1;
-    const down = clamp((-g - 0.03) / 0.09, 0, 1.8) ** 1.6, turn = clamp(((c < 0 ? -c : c) - 0.02) / 0.08, 0, 1), hard = r.v / Math.max(1, r.ph.cs);
-    return SLIP * this._slick * grip * (0.025 + down * (1 + turn) + 0.25 * turn) * (1 + 1.2 * mudAtO(tr, ix, r.l - w / 2)) * clamp(hard * hard * hard, 0.3, 2.5)
+    const down = clamp((-g - 0.03) / 0.09, 0, 1.5) ** 1.5, turn = clamp(((c < 0 ? -c : c) - 0.02) / 0.08, 0, 1), hard = r.v / Math.max(1, r.ph.cs);
+    const feet = r.isPlayer ? 1 : 0.35 + 2.1 * chance({ idx: r.idx }, 12) ** 2; // (some have the wrong spikes for it, or no feel for it)
+    const wary = 1 / (1 + 0.3 * (r.falls ?? 0) ** 1.3); // (each time down they pick their way more)
+    return SLIP * (1 + MIRE * this._mire) * feet * wary * this._slick * grip * (0.025 + down * (1 + turn) + 0.25 * turn) * (1 + 1.2 * mudAtO(tr, ix, r.l - w / 2)) * clamp(hard * hard * hard, 0.3, 2.5)
       * clamp(1.45 - (r.ath.a.iq || 50) / 100, 0.6, 1.2) * (r.bonk ? 1.5 : 1);
   }
 
@@ -1114,7 +1119,7 @@ export class Race {
     r.fallT0 = this.t;
     r.falls = (r.falls ?? 0) + 1;
     (r.fallAt ??= []).push(Math.round(realAt(this, r.s)));
-    if (hard > 0.88) r.hurt = (r.hurt ?? 0) + 1; // a bad one: a twisted ankle, a spiked shin
+    if (hard > (why === 'slip' ? 0.975 : 0.88)) r.hurt = (r.hurt ?? 0) + 1; // a bad one: a twisted ankle, a spiked shin
     r.w = Math.max(0, r.w - r.ph.dprime * 0.04); // the scramble to get back costs something
     r.lv = 0; r.lt = r.l;
     this.fallLog(r, why);
@@ -1128,7 +1133,7 @@ export class Race {
       else this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` ${where}`}.`, 'player', r);
       return;
     }
-    if (r.curPlace > 12 && !(P && !P.done && Math.abs(r.s - P.s) < 30)) return;
+    if (r.curPlace > (why === 'slip' ? 3 : 12) && !(P && !P.done && Math.abs(r.s - P.s) < 30)) return;
     if (why) this.log(why === 'water' ? `${name} down in the water.` : `${name} clips a barrier, down.`, 'move', r);
     else this.log(r.s % 2 < 1 ? `${name} goes down ${where}.` : `${name} is down.`, 'move', r);
   }

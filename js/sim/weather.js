@@ -504,12 +504,18 @@ export function forecastLines(fc, _course) {
   else if (pRain >= 0.05) rain = `${pct(pRain)} chance of ${rainWhen(fc)}${fc.peak > 0.55 ? ', maybe heavy' : ''}.${fz}`;
   return [
     `${minus(fc.temp)}°C, ${skyWords(fc)}, ${w}.`,
-    groundLine(fc.ground),
+    mireOf(fc) > 0.4 ? 'Days of rain have left the course a bog. Most people will go down, so ease off on the hills.' : groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
       ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings around'}.`
       : '',
   ].filter(Boolean);
+}
+/** how far gone the course is, 0 to 1: heavy rain again on ground it has soaked for days and other races have cut up. The day most of a field goes down
+ * (race.js slipRisk) @param {Forecast} fc */
+export function mireOf(fc) {
+  const s = (/** @type {number} */ x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
+  return fc.kind0 === 'snow' ? 0 : s((fc.ground - 0.24) / 0.15) * s((fc.rain0 - 0.4) / 0.25);
 }
 /** @param {number} g */
 function groundLine(g) {
