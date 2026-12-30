@@ -9,7 +9,7 @@ import { $, $opt } from './screenTypes.js';
 
 /** @typedef {import('../sim/types.js').Runner} Runner */
 /** @typedef {{ title: string, line: string, name?: string, team?: string, no?: number | null, kit?: ReturnType<typeof kitFor>, track?: string | null, out?: string }} Card
- *   no: the number on the bib; track: the track's id, for the scoreboard; out: the button of the page's own to press if it goes on too long */
+ *   no: the number on the bib (none: a trail sign, nobody is racing); track: the track's id, for the scoreboard; out: the button of the page's own to press if it goes on too long */
 
 /** a load nobody has timed here yet, and what one is held to (ms) */ const USUAL = 6000, LEAST = 800, MOST = 40000;
 /** after this long there is a way out (ms) */ const LONG = 8000;
@@ -27,7 +27,8 @@ export function cardOf(race, r, title, line) {
 /** @param {Card} c */
 export const loadHtml = (c) => (c.track
   ? `<img class="ld-pic" src="img/load/${esc(c.track)}.webp" alt=""><div class="ld-board"><div class="ld-text"><h2>${esc(c.title)}</h2><p>${esc(c.line)}</p>${c.name || c.team ? `<p>${[c.name, c.team].filter((x) => !!x).map((x) => esc(x ?? '')).join('<br>')}</p>` : ''}</div><canvas class="ld-lap"></canvas></div>`
-  : `<canvas class="ld-pic"></canvas><div class="ld-bib"><h2>${esc(c.title)}</h2>${c.no ? `<b>${c.no}</b>` : ''}<p>${esc(c.name ?? '')}</p><small>${esc(c.line)}</small><i class="ld-bar"><i></i></i>${'<i class="ld-pin"></i>'.repeat(4)}</div>`)
+  : !c.no ? `<div class="ld-pic ld-wood"></div><div class="ld-sign"><h2>${esc(c.title)}</h2><p>${esc(c.line)}</p><i class="ld-bar"><i></i></i></div>`
+  : `<canvas class="ld-pic"></canvas><div class="ld-bib"><h2>${esc(c.title)}</h2><b>${c.no}</b><p>${esc(c.name ?? '')}</p><small>${esc(c.line)}</small><i class="ld-bar"><i></i></i>${'<i class="ld-pin"></i>'.repeat(4)}</div>`)
   + `<span role="status" aria-label="Loading"></span>${c.out ? '<button class="btn ld-out" hidden>Pause</button>' : ''}`;
 
 /** the jersey close up: its colors, the folds, the weave @param {HTMLCanvasElement} cv @param {NonNullable<Card['kit']>} kit */
