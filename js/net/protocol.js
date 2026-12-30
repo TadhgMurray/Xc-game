@@ -13,13 +13,14 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 /** @typedef {Record<string, unknown>} Msg */
 /** @typedef {import('../sim/types.js').DivKey} DivKey */
 /** @typedef {{ course(id: string): boolean, track(id: string): boolean, div(k: unknown): k is DivKey,
- *   event(div: DivKey, place: string, D: number): boolean }} Checks */
+ *   event(div: DivKey, place: string, D: number): boolean, own(code: unknown): string }} Checks own: the id of the course in a code (game/ownCode.js), or '' */
 /** A team the host made: an id, a name, two colors and the singlet's pattern.
  * @typedef {{ id: string, name: string, c: [string, string], st: KitStyle }} Team */
 /** @typedef {import('../sim/types.js').KitStyle} KitStyle */
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
- * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
+ * own: the whole of a course somebody made, as a code: everyone in the room builds it from that
+ * @typedef {{ kind: 'xc' | 'track', place: string, own?: string, div: DivKey, ev: number, field: string,
  *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, dist?: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
  *   speed?: number, full?: true, far?: true }} Setup far: pro men run a long track race as they do now (RaceConfig). cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
@@ -49,6 +50,8 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 /** @typedef {({ kind: 'lockstep' } & LockFrame) | ({ kind: 'snap' } & SnapData)} WireFrame */
 
 export const PROTO = 2;
+/** the place an open race on a made course is listed under: its name isn't, since nobody has looked at it */
+export const MADE = 'made';
 export const TOPICS = { lobby: 'lobby', hello: 'hello', input: 'input', snap: 'snap', bye: 'bye' };
 export const LEVEL_KEYS = ['varsity', 'star', 'phenom'];
 export const STRENGTH_KEYS = ['allround', 'kicker', 'grinder', 'climber', 'mudder', 'steepler'];
@@ -171,14 +174,14 @@ const hourIn = (s) => { const hour = cleanPick(s.hour); return hour ? { hour } :
 /** @param {unknown} s @param {Checks} ok @returns {Setup | null} */
 export function cleanSetup(s, ok) {
   if (!isMsg(s)) return null;
-  const kind = s.kind === 'track' ? 'track' : 'xc', place = typeof s.place === 'string' ? s.place : '';
-  if (!(kind === 'track' ? ok.track(place) : ok.course(place)) || !ok.div(s.div)) return null;
+  const kind = s.kind === 'track' ? 'track' : 'xc', made = kind === 'xc' && typeof s.own === 'string' ? ok.own(s.own) : '', place = made || (typeof s.place === 'string' ? s.place : '');
+  if (!(kind === 'track' ? ok.track(place) : made || ok.course(place)) || !ok.div(s.div)) return null;
   const div = s.div, ev = kind === 'track' ? int(s.ev, 0, 20000) : 0;
   if (kind === 'track' && !ok.event(div, place, ev)) return null;
   const dist = kind === 'xc' ? int(s.dist, 0, 20000) : 0; // (one the course isn't run over: the division's own, quickMulti.js)
   const teams = cleanTeams(s.teams), cuts = oneOf(s.cuts, CUT_KEYS, null);
   return {
-    kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
+    kind, place, ...(made ? { own: /** @type {string} */ (s.own) } : {}), div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
     ...(dist ? { dist } : {}), ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
     ...hourIn(s), ...wxIn(s), ...(s.far === true ? { far: true } : {}), ...cleanPace(s),

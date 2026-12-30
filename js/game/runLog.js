@@ -115,7 +115,7 @@ export class RunRecorder {
 /** The race as sent, or null: one that can't be made again from that. @param {Race} race @returns {RaceNote | null} */
 export function noteRace(race) {
   const { cfg } = race, C = /** @type {any} */ (cfg.course), base = /** @type {any} */ (courseById(C.id)), P = race.player;
-  if (!P || !base || C.own || race.humans.length !== 1 || race.online || race.league || race.relay || race.cuts) return null;
+  if (!P || !base || race.humans.length !== 1 || race.online || race.league || race.relay || race.cuts) return null;
   for (const k of new Set([...Object.keys(C), ...Object.keys(base)])) if (!DRESS.has(k) && C[k] !== base[k] && JSON.stringify(C[k]) !== JSON.stringify(base[k])) return null;
   const teams = /** @type {Record<string, any>} */ (cfg.teams ?? {}), tm = Object.keys(teams);
   const R = cfg.entrants.map((e, i) => {
@@ -199,10 +199,11 @@ function okRunner(r, nt, sex) {
 }
 /** @param {any} w */
 const okWind = (w) => w == null || (tame(w) && num(w.speed ?? w.v ?? 0, 0, GALE));
-/** Is it a race the game could have made? @param {any} o @returns {o is RaceNote} */
-export function okRace(o) {
-  const c = o && str(o.c, 30) ? courseById(o.c) : null, div = o && Object.hasOwn(DIVISIONS, String(o.div)) ? DIVISIONS[/** @type {'hsB'} */ (o.div)] : null;
-  if (!c || c.own || !div || !num(o.temp, -25, 45) || !num(o.D, 400, 20000) || !Number.isInteger(o.seed) || !str(o.mn, 80) || !tame(o.sc, 1)) return false;
+/** Is it a race the game could have made? @param {any} o @param {(id: string) => boolean} [made] whether a course somebody made may be run on: by itself, none
+ * @returns {o is RaceNote} */
+export function okRace(o, made = () => false) {
+  const own = !!o && str(o.c, 30) && o.c.startsWith('own_'), there = own ? made(o.c) : !!o && str(o.c, 30) && !!courseById(o.c), div = o && Object.hasOwn(DIVISIONS, String(o.div)) ? DIVISIONS[/** @type {'hsB'} */ (o.div)] : null;
+  if (!there || !div || !num(o.temp, -25, 45) || !num(o.D, 400, 20000) || !Number.isInteger(o.seed) || !str(o.mn, 80) || !tame(o.sc, 1)) return false;
   if (!Array.isArray(o.tm) || !Array.isArray(o.tn) || o.tm.length !== o.tn.length || o.tm.length > 120 || ![...o.tm, ...o.tn].every((x) => str(x, 60) && x !== '__proto__')) return false;
   if (!Array.isArray(o.R) || o.R.length < 2 || o.R.length > 300 || !o.R.every((/** @type {any} */ r) => okRunner(r, o.tm.length, div.sex))) return false;
   if (new Set(o.R.map((/** @type {any[]} */ r) => r[3 + ENT.length])).size !== o.R.length) return false;

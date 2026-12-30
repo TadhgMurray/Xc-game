@@ -61,6 +61,7 @@
   .rep pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
   .acts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
   .acts button { font: inherit; font-size: 14px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--s1); text-decoration: underline; cursor: pointer; }
+  [hidden] { display: none; }
   .err { color: var(--bad); }
   #login { display: none; margin: 18px 0; }
   #login form { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -88,6 +89,12 @@
     <h2 id="repHead">Problems reported</h2>
     <div class="acts" id="repActs"></div>
     <div id="repList"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section class="card" id="shared" style="margin-top:18px">
+    <h2 id="shHead">Shared courses</h2>
+    <div class="acts" id="shActs"></div>
+    <div id="shList"><p class="muted">Loading…</p></div>
   </section>
 
   <section class="tiles" aria-label="Visitors">
@@ -290,6 +297,31 @@
     loadReps();
   });
 
+  // ---- the courses players have shared, those reported first (server/courses.mjs)
+  let shs = [], shWas = '', shAll = false;
+  const SH_FEW = 10, shWaits = (c) => c.reports.length > 0 && !c.looked;
+  function drawShared() {
+    const wait = shs.filter(shWaits).length, list = shAll ? shs : shs.slice(0, Math.max(SH_FEW, wait));
+    $('shHead').textContent = `Shared courses: ${wait ? `${num(wait)} to look at` : num(shs.filter((c) => !c.ours).length)}`;
+    $('shActs').innerHTML = shs.length > list.length || shAll ? `<button data-a="all">${shAll ? 'Show fewer' : `Show all ${num(shs.length)}`}</button>` : '';
+    $('shList').innerHTML = list.map((c) => `<div class="rep${c.state ? ' done' : ''}" data-id="${esc(c.id)}"><div class="muted">${c.ours ? 'The game’s own' : esc(new Date(c.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}${c.state ? ', hidden' : ''}</div>
+      <p class="t">${esc(c.name)}, by ${esc(c.by)}</p><div class="muted">${(c.D / 1000).toFixed(1)} km. Raced ${num(c.plays)}, liked ${num(c.likes)}${c.reports.length ? `. Reported: ${esc(c.reports.map(([t, n]) => `${t} (${n})`).join(', '))}` : ''}</div>
+      <div class="acts"><a href="/#course=${esc(c.id)}" target="_blank" rel="noopener" style="font-size:14px;line-height:32px;color:var(--s1)">Open it</a>${c.state ? '' : '<button data-a="hide">Hide</button>'}${c.state || shWaits(c) ? `<button data-a="back">${c.state ? 'Put back' : 'It’s fine'}</button>` : ''}${c.ours ? '' : '<button data-a="remove">Remove</button>'}</div></div>`).join('') || '<p class="muted">None yet.</p>';
+  }
+  async function loadShared() {
+    const r = await get('/api/courses/all').catch(() => null);
+    if (!r?.ok) { $('shared').hidden = r?.status === 404; return; }
+    const t = await r.text(); if (t === shWas) return; shWas = t; shs = JSON.parse(t).courses; drawShared();
+  }
+  $('shared').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const act = b.dataset.a, id = b.closest('.rep')?.dataset.id;
+    if (act === 'all') { shAll = !shAll; drawShared(); return; }
+    if (act === 'remove' && b.textContent === 'Remove') { b.textContent = 'Remove it and its times for good?'; return; }
+    await get('/api/courses/mark', { method: 'POST', body: JSON.stringify({ id, act }) }).catch(() => {});
+    loadShared();
+  });
+
   let forgot = false, repsSeen = -1, repsAt = 0;
   async function load(tried) {
     if (document.body.classList.contains('locked') && !tried) return;
@@ -305,7 +337,7 @@
       document.body.classList.remove('locked');
       if (!forgot) { forgot = true; forget(); }
       const s = await r.json();
-      if (s.reports !== repsSeen || Date.now() - repsAt > 60e3) { repsSeen = s.reports; repsAt = Date.now(); loadReps(); }
+      if (`${s.reports} ${s.courses}` !== repsSeen || Date.now() - repsAt > 60e3) { repsSeen = `${s.reports} ${s.courses}`; repsAt = Date.now(); loadReps(); loadShared(); }
       $('when').textContent = 'Updated ' + new Date(s.at).toLocaleTimeString();
       $('when').classList.remove('err');
       for (const k of ['online', 'racing', 'races', 'browsing', 'peakDay', 'peak']) $('t-' + k.toLowerCase()).textContent = num(s[k]);

@@ -33,10 +33,10 @@ const DID = /^(race|done|how-(quick|day|career|online|together|watch)|on-[a-z0-9
 
 /**
  * @param {{ core: { stats(): Record<string, number> }, workerPorts?: number[], dir?: string | null,
- *   counts?: (() => Record<string, number>) | null, log?: (...a: unknown[]) => void, password?: string,
+ *   counts?: (() => Record<string, number>) | null, courses?: ReturnType<typeof import('./courses.mjs').coursesApi> | null, log?: (...a: unknown[]) => void, password?: string,
  *   trustProxy?: boolean, origins?: string[] | null }} o
  */
-export function statsApi({ core, workerPorts = [], dir = null, counts = null, log = () => {}, password = process.env.STATS_PASSWORD || '',
+export function statsApi({ core, workerPorts = [], dir = null, counts = null, courses = null, log = () => {}, password = process.env.STATS_PASSWORD || '',
   trustProxy = false, origins = null }) {
   // the stats page's password, checked here (not a browser pop-up, which phones and home-screen apps don't show):
   // the page sends it in x-stats-key. No password set (running locally): open.
@@ -223,7 +223,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       at: t, ...g, msgsPerSec: Math.round(rate.msgs), kbPerSec: Math.round(rate.bytes / 1024),
       peak: Math.max(keep.peak, g.online), peakAt: g.online > keep.peak ? t : keep.peakAt,
       peakDay: Math.max(g.online, ...today.map((h) => h[1])),
-      accounts: counts?.() ?? null, reports: reports?.open() ?? 0,
+      accounts: counts?.() ?? null, reports: reports?.open() ?? 0, courses: courses?.open() ?? 0,
       visits: visitCounts(), who: who(),
       server: {
         cpu: Math.round(cpuPct), cores: os.cpus().length, load: os.loadavg().map((x) => Math.round(x * 100) / 100),
@@ -238,7 +238,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   const handle = (req, res) => {
-    if (reports?.(req, res)) return true;
+    if (reports?.(req, res) || courses?.desk(req, res, allowed)) return true;
     const url = (req.url ?? '').split('?')[0];
     // the owner's own device taken out of the counts, and not counted again
     if (url === '/api/stats/forget' && req.method === 'POST') {

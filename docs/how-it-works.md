@@ -25,7 +25,7 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 The home page's sidebar on a computer is one commit of its own ("Home page: the buttons in a sidebar on a computer"). To have the old home page back, find it with `git log --oneline -- css/home.css` and run `git revert` on it. The phone's home page isn't part of it.
 
 ```
-index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css, css/online.css, css/split.css, css/board.css, css/courses.css, css/creator.css, css/field.css, css/logbook.css, css/look.css, css/manager.css, css/raceday.css, css/sprint.css
+index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css, css/online.css, css/split.css, css/board.css, css/courses.css, css/community.css, css/creator.css, css/field.css, css/logbook.css, css/look.css, css/manager.css, css/raceday.css, css/sprint.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools; the indoor venues and events (indoor.js);
@@ -83,7 +83,8 @@ js/ui/                     screens: quick race, race HUD, results, career, recru
                            and quick join (browse.js), races with several
                            players and the quick race's player rows (quickMulti.js), and the race screen's
                            multiplayer hooks: shared keyboards, controllers, touch halves, host and guest (multi.js),
-                           split screen: a view each on one screen (splitScreen.js)
+                           split screen: a view each on one screen (splitScreen.js),
+                           everyone's courses: the list, a course's page and sharing one (community.js)
 js/game/multi.js           the kits players race in
 js/game/teamCareer.js      team careers: the team, its clock, sheets of meets, catching up (no DOM)
 js/ui/teamCareer.js        team career screens: making and joining a team, the team page, race day
@@ -92,6 +93,7 @@ js/net/                    online play: the wire format and its checks (protocol
                            host's and guests' sessions, handing the lobby on (session.js), ways to connect: the
                            claude.ai room, a WebSocket relay, tabs of one browser (transport.js), the list of
                            open races (directory.js), the relay's address (config.js)
+js/net/courses.js          everyone's courses, as asked for from server/courses.mjs; the game's own: js/data/starterCourses.js
 server/relay.mjs           the WebSocket relay for online races (Node, no dependencies)
 server/fast.mjs            the same relay on uWebSockets.js, one process per core, for a big server (server/Caddyfile)
 ```

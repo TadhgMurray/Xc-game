@@ -19,7 +19,7 @@
 //          'host' (the HostSession this game is now) when it is this one's turn
 //   both:  'peers' (presence list)
 
-import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64, teamFor }
+import { MADE, PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64, teamFor }
   from './protocol.js';
 import { NET_VER, TAKE_VER } from './pace.js';
 
@@ -504,7 +504,7 @@ export class HostSession extends Session {
   listing() {
     const s = this.lobby.setup;
     return {
-      pid: this.pid, v: PROTO, code: this.code, nm: this.lobby.name, host: this.me.name, kind: s.kind, place: s.place,
+      pid: this.pid, v: PROTO, code: this.code, nm: this.lobby.name, host: this.me.name, kind: s.kind, place: s.own ? MADE : s.place,
       div: s.div, ev: s.ev, field: s.field, n: this.players.size, max: MAX_ONLINE, ph: this.lobby.ph,
       ...(s.speed ? { sp: s.speed } : {}),
     };

@@ -46,7 +46,7 @@ export function creatorHome(app) {
       <div class="cr-links"><button class="lk-a" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="lk-a" data-do="edit">Edit</button>'}<button class="lk-a" data-do="more">More</button></div></div></div>`;
   };
   bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
-    body: `<div><div class="pl"><button class="pl-row" data-new="random"><span><b>Make me one</b><small>A new course, ready to change</small></span></button><button class="pl-row" data-new="blank"><b>Start with empty land</b></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button></div>
+    body: `<div><div class="pl"><button class="pl-row" data-new="random"><span><b>Make me one</b><small>A new course, ready to change</small></span></button><button class="pl-row" data-new="blank"><b>Start with empty land</b></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button><button class="pl-row" data-new="all"><span><b>Everyone's courses</b><small>Race what other players have made</small></span></button></div>
       <div class="pl"><h3 class="pl-h">Your courses</h3>${list.map(card).join('') || '<div class="pl-row"><b>Nothing saved yet</b></div>'}</div></div>
       <div class="cr-ready">${READY.map((r) => `<button class="pl" data-ready="${r.k}" aria-label="Start from ${esc(r.wish.name ?? '')}"><span class="thumb"><canvas data-ready-map="${r.k}"></canvas></span><span class="pl-row"><span><b>${esc(r.wish.name ?? '')}</b><small>${esc(r.t)}</small></span></span></button>`).join('')}</div>` });
   // (a card at a time: each land is drawn the first time)
@@ -62,6 +62,7 @@ export function creatorHome(app) {
     else if (start === 'random') newRandom(app);
     else if (start === 'blank') edit(app, { ...blankDoc(), name: freeName('My course'), seed: 1 + Math.floor(Math.random() * 65000) });
     else if (start === 'code') askCode(app);
+    else if (start === 'all') community(app, (m) => m.everyones(app));
     else if (ready) { const d = readyDoc(ready); if (d) edit(app, { ...d, name: freeName(d.name) }); }
     else if (what === 'race') raceIt(app, /** @type {OwnDoc} */ (ownKept(key)?.doc));
     else if (what === 'edit') { const k = ownKept(key); if (k) edit(app, k.doc, key); }
@@ -87,6 +88,8 @@ export function newRandom(app, key = null) {
 }
 /** @param {App} app */
 export const full = (app) => app.toast(ownList().length >= MOST ? `You have ${MOST} courses, as many as there is room for. Delete one to keep another.` : 'The course couldn\'t be saved in this browser.', 6000);
+/** @param {App} app @param {(m: typeof import('./community.js')) => unknown} go */
+const community = (app, go) => void import('./community.js').then(go).catch((e) => app.loadFailed(e));
 /** the race's own page, with this course picked @param {App} app @param {OwnDoc} doc */
 export function raceIt(app, doc) {
   const c = lend(doc);
@@ -118,11 +121,12 @@ export function nameOf(box, app) {
 /** @param {App} app @param {OwnDoc} doc */
 export function share(app, doc) {
   const code = encodeCourse(doc), url = `${gameLink()}#own=${code}`;
-  const m = app.modal(`<h3>Share ${esc(doc.name)}</h3><p>The link holds the whole course. Whoever opens it can race it and keep a copy.</p><textarea class="cr-code" readonly rows="4" aria-label="The link">${esc(url)}</textarea><div class="btn-row"><button class="btn go" data-s="link">Copy the link</button>${typeof navigator.share === 'function' ? '<button class="btn" data-s="send">Send</button>' : ''}<button class="btn" data-s="no">Close</button></div>`);
+  const m = app.modal(`<h3>Share ${esc(doc.name)}</h3><p>The link holds the whole course. Whoever opens it can race it and keep a copy.${canRace(doc) ? ' To have it listed for all to race, share it with everyone.' : ''}</p><textarea class="cr-code" readonly rows="4" aria-label="The link">${esc(url)}</textarea><div class="btn-row"><button class="btn go" data-s="link">Copy the link</button>${typeof navigator.share === 'function' ? '<button class="btn" data-s="send">Send</button>' : ''}${canRace(doc) ? '<button class="btn" data-s="all">Share with everyone</button>' : ''}<button class="btn" data-s="no">Close</button></div>`);
   m.onclick = (e) => {
     const b = hit(e, '[data-s]'), w = b?.dataset.s;
     if (e.target === m || w === 'no') app.closeModal();
     else if (b && w === 'link') void copyLine(b, url, 'The link, to copy');
+    else if (w === 'all') { app.closeModal(); community(app, (c) => c.sharePage(app, doc)); }
     else if (w === 'send') navigator.share({ title: doc.name, text: `${doc.name}, a cross country course I made in Harrier`, url }).catch(() => {});
   };
 }

@@ -23,7 +23,7 @@ const { regionOf } = await import('../js/data/regions.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField } = await import('../js/game/fields.js');
 const { recordRace, venueList } = await import('../js/game/records.js');
-const { noteRace } = await import('../js/game/runLog.js');
+const { noteRace, okRace } = await import('../js/game/runLog.js');
 const { foldsOf } = await import('../js/ui/courseFold.js');
 const { findCourses } = await import('../js/ui/courseFind.js');
 const { toShare } = await import('../js/ui/share.js');
@@ -142,7 +142,8 @@ test('it is in none of the game\'s own lists, its times are in its own', (t) => 
   const r = raceOn(c, 5, true), rec = recordRace(r);
   assert.ok(rec.lines.some((x) => x.t.startsWith('PR.'))); assert.equal(mem.get('harrier.records'), undefined);
   assert.equal(ownTimes(c.id, 'hsB', r.D)[0].t, Math.round((r.results()[0].r.time ?? 0) * 100) / 100); assert.equal(ownBest(c.id)?.t, Math.round(r.player.time * 100) / 100);
-  assert.equal(noteRace(r), null); assert.equal(toShare(r, { title: 'x' }), null);
+  const note = JSON.parse(JSON.stringify(noteRace(r))); assert.equal(note.c, c.id); assert.equal(okRace(note), false); assert.ok(okRace(note, (id) => id === c.id)); // (only where the course is known to be up)
+  assert.equal(toShare(r, { title: 'x' }), null);
 });
 
 test('every look in every season has its own weather and trees', () => {

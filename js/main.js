@@ -498,7 +498,8 @@ try {
     const race = params.get('race');
     if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } (params.has('report') ? import('./ui/report.js').then((m) => { m.openReport({ screen: 'shared race', link: race.slice(0, 20) }); }) : import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race))).catch(loadFailed); }
     // a course somebody made (its whole self is after the #, which no server is sent: js/game/ownCode.js). Once, too; and a link opened in a page already here
-    const own = () => { const h = location.hash; if (!h.startsWith('#own=')) return; try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } import('./ui/creator.js').then((m) => m.openShared(app, h)).catch(loadFailed); };
+    const own = () => { const h = location.hash, up = /^#course=([a-z0-9-]{3,24})$/.exec(h)?.[1]; if (!up && !h.startsWith('#own=')) return; try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } (up ? import('./ui/community.js').then((m) => m.coursePage(app, up)) : import('./ui/creator.js').then((m) => m.openShared(app, h))).catch(loadFailed); };
+    // (or one that is up for everyone, by its id: ui/community.js)
     own(); window.addEventListener('hashchange', own);
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };

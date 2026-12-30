@@ -57,7 +57,7 @@ export function pickCourse(app, { trk, sel, div, back, look, onPick }) {
   bandPage(app, {
     look: look ?? (trk ? { k: 'track', scene: 'track' } : { k: 'trail', scene: 'xc-1' }), screen: 'pick', pageCls: 'pick-page',
     crumbs: `<button class="btn ghost small" data-nav="back">← ${esc(back)}</button>`, title: trk ? 'Pick a stadium' : 'Pick a course',
-    body: `<div class="c-list">${listHtml(trk)}${trk ? '' : '<div class="pl"><button class="pl-row" data-nav="creator"><b>Make your own course</b></button></div>'}</div><div class="pl q-card pick-card"></div>`,
+    body: `<div class="c-list">${listHtml(trk)}${trk ? '' : '<div class="pl"><button class="pl-row" data-nav="everyone"><b>Everyone’s courses</b></button><button class="pl-row" data-nav="creator"><b>Make your own course</b></button></div>'}</div><div class="pl q-card pick-card"></div>`,
   });
   const root = $('#scr-page .c-list'), list = courseList(root, { trk, sel: () => sel, div }), card = $('#scr-page .pick-card');
   /** the map beside the list (a computer's: a phone has no room for it, and nothing to point with) @param {string} id */
@@ -82,6 +82,7 @@ export function pickCourse(app, { trk, sel, div, back, look, onPick }) {
       clearTimeout(wait);
       const { nav, course, track } = b.dataset;
       if (nav === 'back') return onPick();
+      if (nav === 'everyone') { void import('./community.js').then((m) => m.everyones(app, { label: 'Pick a course', go: () => pickCourse(app, { trk, sel, div, back, look, onPick }) })).catch((e) => app.loadFailed(e)); return; }
       if (nav === 'creator') { void import('./creator.js').then((m) => m.creatorHome(app)).catch((e) => app.toast(`The creator couldn't be opened. ${e?.message ?? ''}`)); return; }
       if (!list.press(b) && (course || track)) onPick(course || track);
     },

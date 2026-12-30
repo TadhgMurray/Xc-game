@@ -95,4 +95,6 @@ for (const [i, w] of L.entries()) {
   if (!d) { console.log('none for', w.name); continue; }
   const code = encodeCourse(d); out.push([w.id, code]); console.log(w.name, raceOf(d).D, 'm', d.props.length, 'things', d.jumps.length, 'jumps', code.length, 'letters', `try ${s}`);
 }
-fs.writeFileSync(new URL('../js/data/starterCourses.js', import.meta.url), `// Harrier's own courses among everyone's: made by scripts/starters.mjs, each a code as the creator shares it (js/game/ownCode.js).\n/** @type {{ id: string, code: string, maker: 'Harrier' }[]} */\nexport const STARTERS = [\n${out.map(([id, code]) => `  { id: '${id}', maker: 'Harrier', code: '${code}' },`).join('\n')}\n];\n`);
+const at = new URL('../js/data/starterCourses.js', import.meta.url), mine = new Set(L.map((w) => w.id)), old = fs.readFileSync(at, 'utf8').split('\n').filter((l) => !mine.has(l.match(/^  \{ id: '([^']+)'/)?.[1] ?? '')); // (those laid out by hand are left as they are)
+old.splice(old.lastIndexOf('];'), 0, ...out.map(([id, code]) => `  { id: '${id}', maker: 'Harrier', code: '${code}' },`));
+fs.writeFileSync(at, old.join('\n'));
