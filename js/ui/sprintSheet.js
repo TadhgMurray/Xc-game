@@ -42,7 +42,7 @@ export function sprintHtml(race, meet) {
         <div class="pl-place"><b id="c-place">–</b><span id="c-of">of ${race.runners.length}</span></div>
         <div class="ctrls sp-g">${you ? gaugeHtml(long) : ''}</div>
       </div>
-    </div><div class="race-load" id="race-load" hidden>Getting the track ready…</div>`;
+    </div><div class="race-load" id="race-load" hidden></div>`;
 }
 
 /** the bar and its green, with the two buttons at its ends, and what the tapping comes to @param {boolean} long */

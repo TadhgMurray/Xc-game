@@ -1,5 +1,6 @@
 // A sprint or a hurdles race at your meet, watched: on your marks, set, the gun and home, heat by heat for the ones yours are in. It has been
 // run already (game/tfWatch.js), and everybody comes home in the time they ran.
+import { loadCard } from './loadCard.js';
 import { setBoard, turnBoard } from './raceBoard.js';
 import { $, $$, $opt, hit } from './screenTypes.js';
 import { clamp, esc, store } from '../util.js';
@@ -54,7 +55,8 @@ class SprintWatch {
       <div class="board" id="board"><div class="rows" id="board-rows"></div></div><div class="sp-say" id="sp-say" aria-live="polite"></div>
       <div class="console sp-console" id="console"><div class="pl-place"><b id="c-place">–</b><span>of ${race.runners.length}</span></div><div class="status"><div class="now" id="sp-now"></div></div>
         <div class="ctrls"><span class="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div></div>
-      </div><div class="race-load" id="race-load">Getting the track ready…</div>`;
+      </div><div class="race-load" id="race-load"></div>`;
+    if (!this.warm) loadCard($('#race-load', this.root), { title: race.course.name, line: `${this.meet.name}, ${labelOf(this.k.ev)}`, track: race.course.id, out: '#h-pause' }, this.root);
     if (keep) $('.race-cv', this.root).replaceWith(keep);
     setBoard(this.root);
     return race;

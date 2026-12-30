@@ -17,7 +17,7 @@ import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, wholeReserve } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
-import { rehearseResults, showResults } from './results.js';
+import { distLabel, rehearseResults, showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
 import { music } from '../music/index.js';
@@ -33,6 +33,7 @@ import { Preview } from './coursePreview.js';
 import { firstRace, ranOne } from './firstRace.js';
 import { padsFor } from './padMenu.js';
 import { onePad } from './padRace.js';
+import { cardOf, loadCard } from './loadCard.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostSet, keepRun, offersGhost, recordRun, setGhost } from '../game/ghost.js';
@@ -185,7 +186,10 @@ export class RaceView {
     /** @type {CoachDesk | null} */
     this.desk = mode === 'manager' && race.onCourse ? new CoachDesk(this) : null;
     this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this), mode === 'player' && !this.mp?.consoleHtml)
-      + '<div class="race-load" id="race-load" hidden>Loading course\u2026</div>';
+      + '<div class="race-load" id="race-load" hidden></div>';
+    const who = this.P ?? race.runners.find((r) => this.myTeam && r.teamId === this.myTeam), day = opts.day !== undefined; // (the race of the day's course is a surprise)
+    this.root.classList.remove('drawn');
+    loadCard($('#race-load', this.root), cardOf(race, who, day ? 'Race of the day' : race.course.name, `${race.div.label}, ${distLabel(race)}`), this.root);
     const th = race.course.theme;
     this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a');
     this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
@@ -743,7 +747,7 @@ export class RaceView {
     if (this.planner && !this.plan) this.plan = this.planner.made(!!this.opts.straight);
     clearInterval(this._cdTimer);
     if (FILM) { this.closeOverlay(); state.pendingCountdown = false; state.countdown = 0; state.paused = false; return; } // a film runs on its own clock: no 3, 2, 1 over it
-    if (!state.warm) {
+    if (!state.warm || !state.drawn) { // (the loading screen till the race itself is up)
       this.closeOverlay();
       state.pendingCountdown = true;
       state.countdown = 0;
@@ -1194,9 +1198,8 @@ export class RaceView {
     // (the loading colors under it, and the word on them, put away: once the worker's third picture is drawn, not once its first is
     // asked for, or there was nothing to see for as long as that took to be up, half a second at worst: it says so before the GPU is done)
     if (!state.drawn && !(this.hand?.on && this.hand.n < 3)) { state.drawn = true; this.root.classList.add('drawn'); }
-    if (ld && this.hand?.on && this.hand.cv && !state.drawn && ld.nextSibling !== this.hand.cv) { ld.style.zIndex = 'auto'; this.hand.cv.before(ld); } // (under its picture)
     if (ld) { const h = state.drawn || sheet; if (ld.hidden !== h) ld.hidden = h; }
-    if (state.pendingCountdown) this.countdown();
+    if (state.pendingCountdown && state.drawn) this.countdown();
   }
   /** the worker let go of mid-race: the page's own view made, the last picture left standing meanwhile (and the race, but for one online) */
   dropHand() { if (this.hand?.made) { this.hand = null; return; } this.stood = this.hand?.cv ?? null; this.hand = null; this.state.warm = false; this.pump.done = false; }

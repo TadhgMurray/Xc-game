@@ -261,6 +261,20 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .race-cv { touch-action: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .race-load { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(21, 27, 46, .88); color: #fff; font: 700 15px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #070a14; box-shadow: 4px 4px 0 0 #070a14; pointer-events: none; z-index: 3; }
 .race-load[hidden] { display: none; }
+/* the loading screen: your bib on the jersey, or a lap on the scoreboard (loadCard.js) */
+.race-load.ld { inset: 0; transform: none; padding: 0; border: 0; box-shadow: none; background: #0d1220; z-index: 4; overflow: hidden; text-transform: none; letter-spacing: 0; font: 600 17px/1.35 var(--text); white-space: normal; }
+.ld-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; image-rendering: pixelated; }
+.ld h2 { margin: 0; font: 400 46px/.95 var(--lcd); color: #ffd97a; text-wrap: balance; }
+.ld-bib { position: absolute; left: 50%; top: 50%; width: min(620px, calc(100% - 44px)); transform: translate(-50%, -50%) rotate(-1.2deg); display: grid; justify-items: center; text-align: center; background: #fffdf2; color: #151b2e; border: 4px solid #151b2e; box-shadow: 8px 10px 0 rgba(0, 0, 0, .3); padding-bottom: 42px; }
+.ld-bib h2 { justify-self: stretch; background: #151b2e; padding: 20px 46px; } .ld-bib > b { font: 400 clamp(150px, 34vh, 240px)/.86 var(--lcd); margin: 18px 0 6px; } .ld-bib p { margin: 0; font-size: 20px; font-weight: 700; } .ld-bib small { font-size: 16px; padding: 2px 14px; }
+.ld-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: #ddd6bd; } .ld-bar > i { display: block; height: 100%; width: 0; background: #c8321f; }
+.ld-pin { position: absolute; width: 16px; height: 16px; background: #c9ced8; border: 3px solid #6a7384; border-radius: 50%; left: 12px; top: 12px; } .ld-pin:nth-of-type(odd) { left: auto; right: 12px; } .ld-pin:nth-of-type(n + 4) { top: auto; bottom: 26px; }
+.ld-board { position: absolute; left: 50%; top: 5%; width: min(880px, calc(100% - 32px)); transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px 28px; color: #dfe5f0; background: radial-gradient(#1b2233 1px, transparent 1.4px) 0 0 / 6px 6px, #0d1220; border: 7px solid #8a94a2; }
+.ld-board::before, .ld-board::after { content: ""; position: absolute; top: calc(100% + 7px); width: 16px; height: clamp(40px, 14vh, 120px); background: #8a94a2; border: 3px solid #4b5565; left: 12%; } .ld-board::after { left: auto; right: 12%; }
+.ld-text { align-self: flex-start; } .ld-board p { margin: 8px 0 0; } .ld-lap { flex: none; width: 52%; aspect-ratio: 440 / 232; }
+.ld-out { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); } .ld-out[hidden] { display: none; }
+@media (orientation: portrait) { .ld h2 { font-size: 36px; } .ld-board { display: block; padding: 20px; } .ld-lap { display: block; width: 100%; margin-top: 18px; } }
+@media (max-height: 480px) { .ld h2 { font-size: 30px; } .ld-bib h2 { padding: 10px 46px; } .ld-bib > b { font-size: 120px; margin: 8px 0 0; } .ld-bib { padding-bottom: 26px; } .ld-board { padding: 12px 18px; } .ld-lap { width: 40%; } }
 @media (orientation: portrait) { .race-load { top: 36%; white-space: nowrap; } } /* (over the picture, not the gauges) */
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: var(--text); }
 .hud > * { pointer-events: auto; }
@@ -1078,3 +1092,4 @@ table.short tr.rest { display: none; } table.short tr.gap td { border-top: 3px s
 .h-fps[hidden] { display: none; }
 /* the prospects' table on a phone: Visit and Offer (or Keep) under the name */
 .act-in { white-space: nowrap; margin-top: 6px; }
+.replay > .race-load.ld { z-index: 0; }

@@ -2,6 +2,8 @@
 // the other races' (raceScreen.js: the clock, the lanes on the board, the console, the start sheet and the pause), run at 1x only. The
 // running itself is sim/sprintRace.js and the meet it is part of game/sprintMeet.js; the runners' own poses come with render/sprintDraw.js.
 
+import { fullName } from '../sim/athlete.js';
+import { loadCard } from './loadCard.js';
 import { setBoard, turnBoard } from './raceBoard.js';
 import { $, $$, $opt } from './screenTypes.js';
 import { clamp, esc, store } from '../util.js';
@@ -54,6 +56,8 @@ class SprintView {
     const th = this.race.course.theme;
     this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a'); this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
     this.root.classList.remove('drawn'); this.root.classList.add('sp');
+    const { me, course, div, spec } = this.race, who = me ? meet.who[meet.me ?? -1] : null;
+    loadCard($('#race-load', this.root), { title: course.name, line: `${div.label}, ${spec.name}`, name: who && !meet.relay ? fullName(who.ath) : '', team: who?.team.name ?? '', track: course.id, out: '#h-pause' }, this.root);
     app.show('race');
     this.scene = new Scene(/** @type {HTMLCanvasElement} */ ($('.race-cv', this.root)), { near: 1.55 });
     this.scene.labels = 'none';

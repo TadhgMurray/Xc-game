@@ -2,6 +2,7 @@
 // Only if you ask for it: a button on the start sheet, where it flies the race's own picture, and in the course atlas, in a picture of its
 // own (openPreview). The lens is render/flyCam.js.
 
+import { cardOf, loadCard } from './loadCard.js';
 import { clamp, esc } from '../util.js';
 import { drawProfile } from '../render/overview.js';
 import { courseNotes } from '../sim/courseNotes.js';
@@ -115,8 +116,9 @@ class PreviewPage {
   constructor(page, race, back) {
     this.warm = false;
     const root = (this.root = document.createElement('div'));
-    root.className = 'replay'; root.innerHTML = '<canvas class="race-cv"></canvas><div class="race-load">Loading course…</div>';
+    root.className = 'replay'; root.innerHTML = '<canvas class="race-cv"></canvas><div class="race-load"></div>';
     this.under = /** @type {HTMLElement[]} */ ([...page.children]);
+    loadCard($('.race-load', root), { ...cardOf(race, null, race.course.name, race.course.place ?? ''), name: '', no: null, out: '' }, root);
     page.prepend(root); // (first on the page: the phone's Back button looks for its ←)
     /** the next race, begun on, waits for this one @type {(() => void) | null} */ this.resume = holdAhead();
     try {

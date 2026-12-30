@@ -1,6 +1,8 @@
 // The replay, over the results: a stretch of the race, or all of it, played back (js/game/replay.js) in a scene of its own, from
 // behind the runner unless you pick the side view. Closing it lets go of the scene and leaves the results as they were.
 
+import { distLabel, raceTitle } from './results.js';
+import { cardOf, loadCard } from './loadCard.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { Scene } from '../render/scene.js';
@@ -32,10 +34,11 @@ class ReplayView {
     this.root = document.createElement('div');
     this.root.className = 'replay'; this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', 'Replay');
     this.root.innerHTML = `<canvas class="race-cv"></canvas><p class="rp-say"><b>Replay</b> <span>${W ? esc(decidedText(tape, W)) : ''}</span></p>
-      <div class="race-load">Loading course…</div>
+      <div class="race-load"></div>
       <div class="rp-bar">${W ? '' : this.timeline(tape)}<button class="btn" data-rp="close">← Results</button>${W ? '<button class="btn" data-rp="slow" aria-pressed="false">Slow</button>'
         : `<button class="btn" data-rp="pause">Pause</button><button class="btn" data-rp="rate" aria-label="Speed">${this.rate}x</button>`}<button class="btn" data-rp="view">Side view</button>${W ? '<button class="btn" data-rp="again">Again</button>' : ''}</div>`;
     /** the results under it: out of reach till it's closed */ this.under = /** @type {HTMLElement[]} */ ([...page.children]);
+    loadCard($('.race-load', this.root), { ...cardOf(tape.race, this.rp.F, raceTitle(tape.race), `${tape.race.div.label}, ${distLabel(tape.race)}`), out: '' }, this.root);
     page.prepend(this.root); // (first on the page: the phone's Back button looks for its ←)
     /** the next race, begun on, waits for this one @type {(() => void) | null} */ this.resume = holdAhead();
     // (couldn't be drawn: gone again, not left over the results)

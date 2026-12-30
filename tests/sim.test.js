@@ -327,6 +327,7 @@ await import('./homeCourse.test.js');
 await import('./startTimes.test.js');
 await import('./hours.test.js');
 await import('./timeOfYear.test.js');
+await import('./loadCard.test.js');
 await import('./sunLight.test.js');
 await import('./lightOver.test.js');
 await import('./pastRunners.test.js');
