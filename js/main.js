@@ -240,7 +240,7 @@ window.addEventListener('storage', (e) => {
 // The browser's (or the phone's) Back button: back a screen in the game, not off the site. It does what the screen's own
 // ← button does; in a race it pauses. Where a screen has no way back (a result to go on from), it stays put.
 window.addEventListener('popstate', () => {
-  if (location.hash.startsWith('#own=')) return; // (a course's link opened in this page: not a step back)
+  if (/^#(own|course)=/.test(location.hash)) return; // (a course's link opened in this page: not a step back)
   const again = () => { try { history.pushState({ harrier: 1 }, ''); } catch { /* sandboxed */ } };
   const m = el('#modal');
   if (!m.hidden) { if (!m.dataset.lock) app.closeModal(); again(); return; }

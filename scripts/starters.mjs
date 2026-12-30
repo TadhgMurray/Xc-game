@@ -96,5 +96,5 @@ for (const [i, w] of L.entries()) {
   const code = encodeCourse(d); out.push([w.id, code]); console.log(w.name, raceOf(d).D, 'm', d.props.length, 'things', d.jumps.length, 'jumps', code.length, 'letters', `try ${s}`);
 }
 const at = new URL('../js/data/starterCourses.js', import.meta.url), mine = new Set(L.map((w) => w.id)), old = fs.readFileSync(at, 'utf8').split('\n').filter((l) => !mine.has(l.match(/^  \{ id: '([^']+)'/)?.[1] ?? '')); // (those laid out by hand are left as they are)
-old.splice(old.lastIndexOf('];'), 0, ...out.map(([id, code]) => `  { id: '${id}', maker: 'Harrier', code: '${code}' },`));
+old.splice(old.findIndex((l) => l.includes('STARTERS = [')) + 1, 0, ...out.map(([id, code]) => `  { id: '${id}', maker: 'Harrier', code: '${code}' },`));
 fs.writeFileSync(at, old.join('\n'));

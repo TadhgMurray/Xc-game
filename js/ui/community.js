@@ -11,6 +11,7 @@ import { Track } from '../sim/track.js';
 import { board, keepMine, mine } from '../net/marks.js';
 import { course, courses, like, putUp, report, runOn, takeDown, yours } from '../net/courses.js';
 import { ask, bandPage, hit, onPage, plural } from './pageKit.js';
+import { JUMPS } from '../game/ownCourse.js';
 import { $, $$, $opt } from './screenTypes.js';
 import { copyLine } from './copyLine.js';
 import { nameIn } from './markOffer.js';
@@ -28,8 +29,13 @@ const crumb = (/** @type {string} */ to) => `<button class="btn ghost small" dat
 /** @param {[string, string][]} L @param {string} on @param {string} k */
 const words = (L, on, k) => L.map(([v, t]) => `<button class="w${v === on ? ' on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('');
 const many = (/** @type {number} */ n) => n.toLocaleString('en-US');
+/** what there is on it, in a few words: its jumps, or its hills' names @param {Up['doc']} doc */
+const whatOn = (doc) => {
+  const n = JUMPS.map((_, k) => doc.jumps.filter((j) => j[2] === k).length), t = n.flatMap((c, k) => (!c ? [] : [k === 0 ? 'hay bales' : c === 1 ? (k === 1 ? 'a log' : `a ${JUMPS[k].label.toLowerCase()}`) : `${c} ${JUMPS[k].label.toLowerCase()}s`])), L = t.length ? t : doc.names.map((x) => esc(String(x[2]))), s = L.length > 1 ? `${L.slice(0, -1).join(', ')} and ${L.at(-1)}` : L[0] ?? '';
+  return s && s[0].toUpperCase() + s.slice(1);
+};
 /** @param {number | null} n */
-const times = (n) => (n == null ? '' : !n ? 'Not raced yet' : n === 1 ? 'Raced once' : `Raced ${many(n)} times`);
+const times = (n) => (!n ? '' : n === 1 ? 'Raced once' : `Raced ${many(n)} times`);
 /** @param {{ D: number, laps: number, up: number }} x @param {boolean} [laps] */
 const far = (x, laps = false) => `${xcDist(x.D)}${laps && x.laps > 1 ? `, ${Number.isInteger(x.laps) ? plural(x.laps, 'lap') : `${x.laps} laps`}` : ''}, ${x.up} m of climb`;
 /** each map drawn when its card comes near, one at a time @param {Map<string, OwnDoc>} docs */
@@ -64,7 +70,7 @@ export function everyones(app, back) {
     $('#cx-show').innerHTML = `<span>Show</span>${words([['popular', 'Popular'], ['new', 'New'], ['liked', 'Liked'], .../** @type {[string, string][]} */ (own.length ? [['yours', 'Yours']] : [])], asked.sort, 'sort')}`;
     $('#cx-len').innerHTML = `<span>Length</span>${words([['', 'Any'], .../** @type {[string, string][]} */ (LENGTHS.map((l) => [l.k, l.t]))], asked.len, 'len')}`;
   };
-  const card = (/** @type {Up} */ x) => `<button class="pl card" data-id="${x.id}">${picture(x.id)}<span class="tx"><b>${esc(x.name)}</b><small>${far(x)}<br>By ${esc(x.by)}${x.hidden ? '. Hidden' : x.plays == null ? '' : `. ${times(x.plays)}`}</small></span></button>`;
+  const card = (/** @type {Up} */ x) => `<button class="pl card" data-id="${x.id}">${picture(x.id)}<span class="tx"><b>${esc(x.name)}</b><small>${far(x)}<br>By ${esc(x.by)}${x.hidden ? '. Hidden' : x.plays ? `. ${times(x.plays)}` : ''}${whatOn(x.doc) ? `<br>${whatOn(x.doc)}` : ''}</small></span></button>`;
   const say = (/** @type {string} */ t) => { $('#cx-say').hidden = !t; $('#cx-say').innerHTML = `<div class="pl-row"><b>${t}</b></div>`; };
   const show = async (more = false) => {
     const n = ++turn;
@@ -77,7 +83,7 @@ export function everyones(app, back) {
     $('#cx-more').hidden = mineOnly || !r.rows.length || $$('#cx-grid .card').length >= r.of;
     if (r.week && $('#cx-wk').hidden) {
       const w = r.week;
-      $('#cx-wk').innerHTML = `${picture(w.id)}<div class="tx"><span class="wkt">Course of the week</span><h3>${esc(w.name)}</h3><span class="sm">${far(w)}. By ${esc(w.by)}<br>${times(w.plays)}${w.best ? `. Fastest ${fmtTime(w.best)}` : ''}</span><div class="acts"><button class="btn go" data-race="${w.id}">Race it</button><button class="lk-a" data-id="${w.id}">See it</button></div></div>`;
+      $('#cx-wk').innerHTML = `${picture(w.id)}<div class="tx"><span class="wkt">Course of the week</span><h3>${esc(w.name)}</h3><span class="sm">${far(w)}. By ${esc(w.by)}${whatOn(w.doc) ? `<br>${whatOn(w.doc)}` : ''}${w.plays ? `<br>${times(w.plays)}` : ''}${w.best ? `. Fastest ${fmtTime(w.best)}` : ''}</span><div class="acts"><button class="btn go" data-race="${w.id}">Race it</button><button class="lk-a" data-id="${w.id}">See it</button></div></div>`;
       $('#cx-wk').hidden = false;
     }
     paint(docs);
@@ -119,7 +125,7 @@ export async function coursePage(app, id, { x: had } = {}) {
     if (!x || !$opt('#cx-about')) return;
     const links = [x.mine ? '' : `<button class="lk-a" data-do="like">${x.liked ? 'Liked. Take it back' : 'Like it'}</button>`, x.copy || x.mine ? '<button class="lk-a" data-do="copy">Keep a copy</button>' : '', '<button class="lk-a" data-do="friends">Race friends on it</button>',
       '<button class="lk-a" data-do="link">Copy the link</button>', x.mine ? '<button class="lk-a" data-do="down">Take it down</button>' : '<button class="lk-a" data-do="report">Report it</button>'];
-    $('#cx-about').innerHTML = `<p class="cx-far">${far(x, true)}</p><p>By ${esc(x.by)}${x.plays == null ? '' : `. ${times(x.plays)}${x.likes ? `, liked by ${many(x.likes)}` : ''}`}.</p>${x.hidden ? '<p class="no">Players reported it, so nobody else sees it until it has been looked at.</p>' : ''}<div class="acts"><button class="btn go" data-do="race">Race it</button>${links.join('')}</div>`;
+    $('#cx-about').innerHTML = `<p class="cx-far">${far(x, true)}</p><p>By ${esc(x.by)}${x.plays ? `. ${times(x.plays)}` : ''}${x.likes ? `. Liked by ${many(x.likes)}` : ''}.</p>${whatOn(x.doc) ? `<p>${whatOn(x.doc)}.</p>` : ''}${x.hidden ? '<p class="no">Players reported it, so nobody else sees it until it has been looked at.</p>' : ''}<div class="acts"><button class="btn go" data-do="race">Race it</button>${links.join('')}</div>`;
   };
   let who = 'hsB', turn = 0;
   const fastest = async () => {
@@ -130,7 +136,7 @@ export async function coursePage(app, id, { x: had } = {}) {
     if (n !== turn || !$opt('#cx-times')) return;
     const me = mine().id, rows = b?.rows ?? [], line = (/** @type {import('../game/boards.js').Row} */ r, /** @type {number} */ i) => `<tr${me && r.id === me ? ' class="me"' : ''}><td>${i}</td><td>${me && r.id === me ? 'You' : esc(r.n)}</td><td>${fmtTime(r.t)}</td></tr>`;
     const own = b?.me && b.me > TOP ? rows.find((r) => r.id === me) : null;
-    $('#cx-times').innerHTML = !b ? '<p>No connection, so no times.</p>' : !rows.length ? '<p>No times yet.</p>' : `<table>${rows.slice(0, TOP).map((r, i) => line(r, i + 1)).join('')}${own ? line(own, Number(b.me)) : ''}</table>`;
+    $('#cx-times').innerHTML = !b ? '<p>No connection, so no times.</p>' : !rows.length ? '<p>No times yet. The first one here is the record.</p>' : `<table>${rows.slice(0, TOP).map((r, i) => line(r, i + 1)).join('')}${own ? line(own, Number(b.me)) : ''}</table>`;
   };
   const press = (/** @type {HTMLElement} */ b) => {
     const what = b.dataset.do;
