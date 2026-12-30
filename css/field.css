@@ -37,7 +37,7 @@
 .fld-parts li { background: var(--board2); padding: 5px 7px 6px; min-height: 60px; display: grid; align-content: start; font-size: 14px; line-height: 1.25; }
 .fld-parts .on { outline: 2px solid var(--led); outline-offset: -2px; }
 .fld-parts b { color: var(--dim); font-weight: 600; } .fld-parts em { font-style: normal; color: var(--led); font-weight: 700; }
-.fld-set { display: grid; gap: 18px; } .q-courses > div + div:not(.ccard) { margin-top: 14px; } .fld-about { margin: 8px 0 16px; } .fld-track { margin-top: 12px; }
+.fld-set { display: grid; gap: 18px; } .fld-about { margin: 8px 0 16px; } .fld-track { margin-top: 12px; }
 .fld-res td, .fld-res th { white-space: nowrap; }
 .fld .fld-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 @media (max-width: 720px) { .fld-card { grid-template-columns: minmax(0, 1fr); padding: 13px 14px 15px; } .fld-card h2 { font-size: 27px; } .fld-card h2.big { font-size: 36px; } .fld-board li { padding: 2px 8px; } .fld-bar b { font-size: 19px; } .fld-card .btn { padding-left: 13px; padding-right: 13px; font-size: 16px; } .fld-over.fld-over { bottom: max(8px, env(safe-area-inset-bottom)); } }

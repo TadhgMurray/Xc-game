@@ -142,7 +142,7 @@ export const paintCourseThumbs = () => {
     /** @type {Generator<void, Course> | undefined} */ let way;
     if (base && D && !isRouted(base, D)) mapLater(function piece() { const r = (way ??= routedSteps(base, D)).next(); if (!r.done) { mapQueue.unshift(piece); return; } const c = r.value; if (cv.offsetParent) paintMap(cv, c); else if (cv.isConnected) { delete cv.dataset.painted; thumbObs?.observe(cv); } else delete cv.dataset.painted; }); // (put away meanwhile: when it's next in sight)
     else paintMap(cv, base && D ? routed(base, D) : base);
-    const card = cv.closest('.ccard, .q-card'), el = card?.querySelector('[data-crate]');
+    const card = cv.closest('.q-card'), el = card?.querySelector('[data-crate]');
     if (el instanceof HTMLElement) rateLater(el);
     return true;
   };

@@ -22,6 +22,8 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 
 ## Layout
 
+The home page's sidebar on a computer is one commit of its own ("Home page: the buttons in a sidebar on a computer"). To have the old home page back, find it with `git log --oneline -- css/home.css` and run `git revert` on it. The phone's home page isn't part of it.
+
 ```
 index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css, css/online.css, css/split.css, css/board.css
 js/main.js                 boot, title screen with a live attract-mode race
