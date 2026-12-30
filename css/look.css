@@ -1,0 +1,33 @@
+/* The two looks for pages that are about a race: a wooden trail sign (cross country) and a stadium
+   scoreboard over the track (track and field). A page takes one with .lk-trail or .lk-track on its .sheet;
+   --sc is the picture behind the sign, --scw the wide one for a computer, --ground what the page lies on. */
+.lk-trail { --wood: #2c1a0e; --edge: #2c1a0e; --card: #f6ecd2; --head: #5a3010; --rule: #cbbf9e; --pick: #2f5a2b; background: repeating-linear-gradient(180deg, #5b3620 0 46px, #4a2b18 46px 49px); }
+.lk-track { --edge: #1a1f30; --card: #fffbef; --head: #1a1f30; --rule: #d9d1b8; --pick: #ab402d; background: var(--ground, radial-gradient(#8f3123 1px, transparent 1.5px) 0 0 / 7px 7px, #ab402d); }
+:is(.lk-trail, .lk-track) > .band { background: var(--sc, none) center bottom / cover no-repeat #6c8a40; border: 0; padding: 76px 14px 46px; }
+:is(.lk-trail, .lk-track) > .band::before, :is(.lk-trail, .lk-track) > .band::after { display: none; }
+:is(.lk-trail, .lk-track) > .band .crumbs { position: absolute; left: 0; bottom: calc(100% + 14px); margin: 0; color: #fff; }
+:is(.lk-trail, .lk-track) > .band .band-in { padding: 14px 18px 12px; }
+:is(.lk-trail, .lk-track) > .band h2 { font-size: 42px; line-height: .95; }
+:is(.lk-trail, .lk-track) > .band h2.long { font-size: 34px; }
+.lk-trail > .band { box-shadow: inset 0 -8px 0 #3a5a24; }
+.lk-trail > .band .band-in { background: repeating-linear-gradient(180deg, #7a4a28 0 26px, #6b3f21 26px 28px); box-shadow: inset 0 0 0 4px #2c1a0e, inset 0 0 0 7px #a06a3c, 0 7px 0 #0005; }
+.lk-trail > .band h2 { color: #ffe3a0; text-shadow: 2px 2px 0 #2c1a0e; }
+.lk-track > .band .band-in { background: radial-gradient(#ffffff14 1.2px, transparent 1.6px) 0 0 / 6px 6px, #0d1220; border: 6px solid #8a94a2; outline: 3px solid #3a414c; box-shadow: 0 8px 0 3px #0005; }
+.lk-track > .band h2 { color: #ffd23f; text-shadow: none; }
+.lk-track > .band .crumbs .btn { --face: #0d1220; --bd: #8a94a2; color: #fff; }
+/* the track's curb, between the picture and the ground */
+.lk-track > .curb { height: 16px; position: relative; z-index: 1; background: linear-gradient(180deg, #1a1f30 0 3px, #fffbef 3px 10px, #c9c2ad 10px 13px, #1a1f30 13px); box-shadow: 0 7px 0 #0003; }
+/* a list of plain rows: one box, thin rules, no boxes in it */
+.pl { background: var(--card, #fffbef); color: var(--ink); box-shadow: 0 0 0 3px var(--edge, #141a2c), 0 6px 0 3px #0004; margin: 0 0 26px; }
+.pl-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 14px; border: 0; border-top: 1px dashed var(--rule, #d9d1b8); background: none; color: inherit; font: inherit; font-size: 16.5px; line-height: 1.2; text-align: left; }
+.pl-row:first-child { border-top: 0; }
+.pl-row > b { color: var(--head, inherit); margin-right: auto; }
+.pl-row > i { font-style: normal; font-weight: 600; text-align: right; }
+button.pl-row, a.pl-row, summary.pl-row { cursor: pointer; }
+:is(button, a, summary).pl-row::after { content: ""; width: 8px; height: 8px; border: solid #8a7d60; border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); flex: none; }
+:is([aria-expanded="true"], details[open] > *).pl-row::after { transform: rotate(45deg); }
+.pl-row:focus-visible { outline: 3px solid #f2b705; outline-offset: -3px; }
+@media (min-width: 900px) {
+  :is(.lk-trail, .lk-track) > .band { background-image: var(--scw, var(--sc, none)); padding: 84px 4vw 60px; }
+  :is(.lk-trail, .lk-track) > .band .band-in { max-width: 620px; margin-left: max(0px, calc(50% - 590px)); }
+}
