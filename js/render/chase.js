@@ -24,7 +24,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { ropeHex } from './snow.js';
-import { spectator, standing, drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
+import { spectator, standing, drawHall, hay, mill, trackFinish, clockAt, raceClock, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
 import { aimFly } from './flyCam.js';
@@ -2318,6 +2318,11 @@ export class ChaseView {
             { s, k: /** @type {'mast' | 'board'} */ (pr.k), p: pr.p });
       }
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
+      // (the race clock, there every lap)
+      if (this._S?.length) for (let s = D - Math.floor((D - cs + 3) / this.lap) * this.lap; s <= D && s < sMax; s += this.lap) {
+        const [x, y] = clockAt(this, s), f = this.ahead(x, y, 2);
+        if (f) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx, fog) => raceClock(this, ctx, s, fog) });
+      }
       if (this._S?.length && !this.sc.staged) for (const q of infieldPeople(this)) { // the officials and those waiting their turn
         const f = this.ahead(q.x, q.y, 1);
         if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (!p || p.k <= 1.2 || p.d <= 2.5) return; const low = padBefore(this, q.x, q.y); if (low < p.y) { ctx.save(); ctx.beginPath(); ctx.rect(-1e4, -1e4, 3e4, 1e4 + this.cutAt(ctx, low)); ctx.clip(); } if (!q.who.rail) { ctx.fillStyle = 'rgba(12,16,24,.3)'; ctx.beginPath(); ctx.ellipse(p.x + 0.1 * p.k, p.y, 0.36 * p.k, Math.max(1, 0.085 * p.k), 0, 0, 7); ctx.fill(); } spectator(this, ctx, p, q.who); if (low < p.y) ctx.restore(); } });

@@ -407,7 +407,7 @@ function millWheel(v, ctx, P, wc) {
 
 /**
  * The finish on a track: posts at both ends of the line, the photo-finish camera on its mast
- * outside, and the race clock on the infield just past it.
+ * outside. (Its clock: raceClock.)
  * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog
  */
 export function trackFinish(v, ctx, s, fog) {
@@ -430,8 +430,15 @@ export function trackFinish(v, ctx, s, fog) {
     ctx.fillStyle = fog('#111', b.d); ctx.beginPath();
     ctx.arc(t.x - 0.36 * t.k, t.y - 0.04 * t.k, Math.max(1, 0.1 * t.k), 0, TAU); ctx.fill();
   }
-  // the race clock, a couple of meters past the line, facing the runners
+}
+/** where a track's race clock stands: a couple of meters past the line at s, on the infield. @param {View} v @param {number} s @returns {[number, number]} */
+export const clockAt = (v, s) => v.side(v.at(s + 2), -(v.hw(s + 2) + 1.6));
+/** the race clock, facing the runners. (On its own: by how far off the line is, it went behind those standing past it, and
+ * its legs behind the track, as the lens came up to it.) @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
+export function raceClock(v, ctx, s, fog) {
   const Q = { a: v.at(s + 2), z: v.z(s + 2) }, off = -(v.hw(s + 2) + 1.6);
+  /** @param {{ a: import('./chase.js').At, z: number }} Q @param {number} off @param {number} h */
+  const pt = (Q, off, h) => { const [x, y] = v.side(Q.a, off); return v.proj(x, y, Q.z + h + v.bank(s, off)); };
   const b0 = pt(Q, off - 0.5, 0), b1 = pt(Q, off + 0.5, 0), tl = pt(Q, off - 0.85, 2.75), br = pt(Q, off + 0.85, 1.9);
   if (!b0 || !b1 || !tl || !br) return;
   const d = b0.d, k = b0.k, w = br.x - tl.x, h = br.y - tl.y;
