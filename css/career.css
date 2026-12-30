@@ -269,18 +269,12 @@ table.h2h td small { font-size: 13px; }
 .fm-deals { list-style: none; margin: 0; padding: 0; } .fm-deals li { padding: 10px 0; border-bottom: 1px dashed #cbbf9e; } .fm-deals li:last-child { border-bottom: 0; } .fm-deals p { margin: 4px 0 8px; }
 .fm-pg .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fm-pg .plan:disabled { opacity: .5; cursor: default; } .fm-pg .panel > .plan-grid + .muted { margin-top: 10px; } .fm-n + .plan-grid { margin-top: 10px; }
 .frow-go { grid-template-columns: auto minmax(0, 1fr) auto; } .frow-go::after { content: "→"; font: 700 18px/1 var(--text); align-self: center; }
-/* the coach's team and program pages (js/ui/program.js) */
-.prog { display: grid; gap: 18px; } .prog .cols { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
-.prog .big { font: 400 46px/1 var(--lcd); margin: 0 0 8px; } .prog .sched li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .prog h3 small { font: 400 24px/1 var(--lcd); margin-left: 6px; }
-.prog .up .pips { margin: 5px 0; } .pips { display: flex; gap: 3px; } .pips i { width: 18px; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .pips i.on { background: #2a6b2c; } .pips i.was { background: #8a8568; }
-.prog .warn { color: var(--flag); }
-.inbox { margin: 14px 0; border-top: 3px solid var(--ink); background: var(--hi2); padding: 10px 12px; } .inbox > .label { margin-bottom: 4px; }
+/* the coach's upgrades and inbox (the rest is css/board.css) */
+.pips { display: flex; gap: 3px; } .pips i { width: 18px; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .pips i.on { background: #2a6b2c; } .pips i.was { background: #8a8568; }
 .mail { border-top: 1px dashed #cbbf9e; } .mail > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0; cursor: pointer; list-style: none; }
 .mail > summary::-webkit-details-marker { display: none; } .mail .t b { display: block; } .mail .t small { font-size: 14px; color: var(--mute); }
 .mail .decide:not(.bus-then) { border: 0; background: none; padding: 0 0 12px; margin: 0; } .mail .decide:not(.bus) > .label { display: none; } .mail .decide p { font-size: 16px; }
 .dopts .plan:disabled { opacity: .5; }
-.prog .mood { display: grid; gap: 6px; margin: 0 0 6px; } .prog .mood .bar { display: block; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .prog .mood .bar i { display: block; height: 100%; background: #2a6b2c; }
-.prog .sched li.hiring { background: var(--hi); }
 /* a pro club's contracts (js/ui/proClub.js) */
 .market { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; } .market .panel { min-width: 0; }
 .deals { list-style: none; margin: 0; padding: 0; } .deals .deal { display: grid; gap: 6px; padding: 10px 6px; border-bottom: 1px dashed #cbbf9e; } .deals .deal.on { background: var(--hi); } .deals .t > b { font-size: 18px; } .deals small { display: block; font-size: 14px; color: var(--mute); }

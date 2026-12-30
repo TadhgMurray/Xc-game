@@ -164,7 +164,7 @@ function offerCard(d, o, i) {
   if (o.tier === 'pro') return clubOffer(o, i, d.tier !== 'pro');
   if (o.job === 'head') return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}</span><span class="tag green">Head coach, track and field</span></button>`;
   const step = o.tier === 'college' && d.tier === 'hs' ? '<span class="tag green">Step up to college</span>' : '';
-  return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}, prestige ${o.prestige}</span><span class="muted" style="font-size:13px">${esc(offerAttrs(o))}</span> ${step}</button>`;
+  return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}, prestige ${o.prestige}</span><span class="muted" style="font-size:14px">${esc(offerAttrs(o))}</span> ${step}</button>`;
 }
 /**
  * The job market between seasons: offers from other programs, or the sack.
@@ -665,7 +665,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const need = pin('Needs you', N.html, { act: N.act, c: 'y', part: 'needs', cls: 'week-card' });
   const said = (/** @type {typeof notes} */ L) => logHtml(L.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })));
   const note = pin('Notebook', said(notes.slice(0, 5)) + (notes.length > 5 ? fold('notes', 'Older', said(notes.slice(5))) : ''), { part: 'notes' });
-  return { c: 'c-week', cols: [week + (track ? MT.entriesPanel(d) : sevenPin(d)), need + teamWorkoutPin(d) + (track ? MT.listPanel(d).replace('class="panel"', 'class="pin" data-part="seven"') : '') + note],
+  return { c: 'c-week', cols: [week + (track ? MT.entriesPanel(d) : sevenPin(d)) + teamWorkoutPin(d), need + (track ? MT.listPanel(d).replace('class="panel"', 'class="pin" data-part="seven"') : '') + note],
     parts: [['week', 'Week'], ['needs', 'Needs you'], ['seven', track ? 'Entries' : 'Seven'], ['notes', 'Notes']] };
 }
 
@@ -744,7 +744,7 @@ function teamWorkoutPin(d) {
   const groups = Object.entries(tw.groups).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
   if (!groups.length) return '';
   const grp = (/** @type {readonly [string, TwGroup]} */ [g, G]) => `<span class="label" style="margin-top:8px">${squad(d, g)}, ${esc(SESSIONS[G.key].label)}: ${esc(G.line)}</span>${tableHtml(['Runner', [['tempo', 'fartlek'].includes(G.key) ? 'Pace /mi' : 'Avg rep', 'class="r"'], ['vs target', 'class="r"'], 'Felt', ['5K shape', 'class="r"']], G.rows.map(twRow(d)).join(''), 'tw')}`;
-  return pin('Team workouts', groups.map(grp).join(''), { act: `<span class="muted" style="font-size:14px">${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}</span>`, part: 'notes' });
+  return pin('Team workouts', `<div class="grps">${groups.map((x) => `<div>${grp(x)}</div>`).join('')}</div>`, { cls: 'bd-tw', act: `<span class="muted" style="font-size:14px">${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}</span>`, part: 'notes' });
 }
 
 /** what the coach has learned of how a runner responds @param {Ath} a */

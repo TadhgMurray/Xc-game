@@ -191,7 +191,7 @@ export function meetDay(app, d, { lines0 = [], done }) {
   if (!meet) throw new Error('meet day on a training week');
   const tm = TM.meetNow(d) ?? TM.beginMeet(d, meet), log = (tm.log ??= []), L = TK.inOrder(d, meet, tm), left = L.filter((x) => !tm.done[x.r.k]);
   const clock = T.clockOf(d, meet, tm.races.map((r) => r.relay ?? r.ev ?? 0));
-  const talk = talkCard(d), btn = left.length ? '<button class="btn go" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`;
+  const talk = talkCard(d), btn = left.length ? '<button class="btn ghost" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`;
   board(app, {
     crumbs: `<span class="tag">Meet day</span><span>${esc(partWord(d))}, week ${e.week}</span>`, title: esc(meet.name),
     head: factsRow([['Venue', T.venueName(meet)], ['Races', `${tm.races.length - left.length} of ${tm.races.length} run`], pointsFact(d, meet, tm)]),

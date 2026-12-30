@@ -312,7 +312,7 @@ function meetPage(app, d, meet, L, seen, done, skipped, w = MW.newWords(), say =
   board(app, {
     crumbs: `<span class="tag">Meet day</span><span>${esc(d.team.name)}</span>`, title: esc(meet.name), head: factsRow([['Venue', venueName(meet)], ['Events', `${seen.size} of ${L.length} done`]]), screen: 'tf-meet',
     body: cols('c-week', [pin('Events', `<ul class="sched mt-races">${L.map(card).join('')}</ul>`), word || say ? pin('', `${say ? `<p role="status" style="margin:0"><b>${esc(say)}</b></p>` : ''}${word}`, { c: 'y' }) : '']),
-    foot: footBar('', '', up >= 0 ? '<button class="btn go" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`),
+    foot: footBar('', '', up >= 0 ? '<button class="btn ghost" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`),
   });
   onPage({ click: (b) => {
     const k = b.dataset.watch ?? b.dataset.sim, x = k === undefined ? undefined : L[Number(k)];

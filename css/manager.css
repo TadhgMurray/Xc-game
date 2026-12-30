@@ -33,7 +33,6 @@
   .mt-races li, .mt-races li:has(.wk) { grid-template-columns: minmax(0, 1fr); }
   .mt-races li .rs { text-align: left; white-space: normal; max-width: none; }
 }
-@media (max-width: 480px) { .mt-card { grid-template-columns: minmax(0, 1fr) !important; } .mt-card > div:first-child { height: 150px !important; } }
 /* The other coaches (js/ui/tfTeam.js): places up and down, entries by event, a championship and its score side by side */
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
 .stepper .btn { min-height: 40px; min-width: 40px; padding: 0 8px; }
