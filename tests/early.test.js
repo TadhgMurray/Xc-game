@@ -29,7 +29,7 @@ test('early: only a time like the real ones, or a national title, gets a contrac
 
 test('early: signed, a pro of 18 with a contract, new rivals, and the high school kept', () => {
   const c = senior(239), was = c.rivals.map((x) => x.ath.id), team = c.team.name;
-  assert.match(proPage(c).body, /3:59|Sign and turn pro/); assert.match(proPage(c).body, /Back to the colleges/);
+  const P = proPage(c); assert.match(P.right + P.foot, /3:59|Sign and turn pro/); assert.match(P.foot, /Back to the colleges/);
   K.turnPro(c); PL.newWinter(c);
   assert.equal(c.tier, 'pro'); assert.equal(c.pro.lvl, E.STEP); assert.equal(c.from.name, team); assert.equal(c.phase, null);
   assert.ok(c.rivals.length && c.rivals.every((x) => !was.includes(x.ath.id))); assert.ok(c.log.some((x) => /straight from high school/.test(x.text)));

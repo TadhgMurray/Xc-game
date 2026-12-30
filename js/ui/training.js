@@ -7,6 +7,7 @@ import { esc, clamp, fmtTime, minus } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
+import { flat5k } from '../game/career.js';
 import { evMeters, evShort, isSteeple } from '../data/events.js';
 import { hit, or } from './pageKit.js';
 export const { aimOf, throughLine } = W;
@@ -285,7 +286,7 @@ export function workoutPanel(c) {
   const last = (lw ? w.log.filter((x) => x.s === lw.s && x.part === lw.part && x.w === lw.w).slice(0, lw.n) : run.slice(0, n < 0 ? undefined : n)).reverse();
   const wkNo = lw?.w ?? run[0]?.w;
   const shapes = w.log.flatMap((x) => (x.shape && x.s === c.season && x.part === part ? [x.shape] : [])).reverse();
-  const pred = W.shape5k(c.ath);
+  const pred = c.coached ? W.shape5k(c.ath) : flat5k(c.ath); // (a runner's own 5K is the one on every other page)
   let evs = c.tier === 'hs' ? [1600, 3200] : [1500, 10000];
   // (a track season's flat events only: a steeple or a relay has no flat-out equivalent)
   if (c.part === 'track') evs = (c.track?.events ?? []).filter((ev) => typeof ev === 'number' && !isSteeple(ev));
@@ -293,7 +294,7 @@ export function workoutPanel(c) {
     : `<p class="muted">Nothing yet this season.</p>`;
   return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${last.length ? `<span class="muted" style="font-size:14px">Week ${wkNo}</span>` : ''}</div>
     ${body}
-    <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((/** @type {number} */ d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, evMeters(d)), d < 3000 ? 1 : 0)}</b> ${esc(evShort(d))}`).join('')}</p>
+    <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(c.coached ? Math.round(pred) : pred, 0)}</b> 5K${evs.map((/** @type {number} */ d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, evMeters(d)), d < 3000 ? 1 : 0)}</b> ${esc(evShort(d))}`).join('')}</p>
     ${shapes.length >= 2 ? `${spark(shapes)}<p class="muted" style="font-size:13px;margin:4px 0 0">${fmtTime(shapes[0], 0)} → ${fmtTime(shapes[shapes.length - 1], 0)}</p>` : ''}</div>
   </div>`;
 }

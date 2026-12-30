@@ -29,7 +29,7 @@
 .bk-tabs button { appearance: none; border: 0; background: none; flex: 1 1 auto; min-height: 44px; padding: 8px 5px; font: 700 14.5px/1.1 var(--text); color: inherit; cursor: pointer; }
 .bk-tabs button[aria-selected="true"] { background: #22293a; color: #fff; }
 
-@media (max-width: 899px) { .bk-p:not(.on) { display: none; } .bk.low .bk-h .crumbs, .bk .pc { display: none !important; } }
+@media (max-width: 899px) { .bk .nm em:has(> .pc) { display: none; } .bk .hd h3:has(+ .so) { white-space: nowrap; } .bk .sched li { grid-template-columns: 2.3em minmax(0, 1fr) auto; } .bk .sched li .rs { max-width: 5.6em; text-align: right; } .bk-r > :first-child:not(.bk-p, .det) { margin-top: 20px; } .bk-p:not(.on) { display: none; } .bk.low .bk-h .crumbs, .bk .pc { display: none !important; } }
 @media (min-width: 900px) { .bk .ph, .bk.pick .bk-r > .bk-p:not(.on) { display: none !important; } }
 
 /* headings, rows and small actions */
@@ -49,7 +49,7 @@
 .bk .nm u { width: 14px; height: 44px; flex: none; box-shadow: 0 0 0 2px #22293a; }
 .bk .nm h3 { font-size: 34px; }
 .bk .nm em { margin-left: auto; font: 700 15px/1.1 var(--text); background: #26692b; color: #fff; padding: 7px 10px 8px; }
-.bk .nm em.no, .bk .nm em:empty { background: #596072; }
+.bk .nm em.no { background: #596072; } .bk .nm em:empty { display: none; }
 
 /* the week's days */
 .bk .wgrid { display: block; margin: 8px 0 0; }
@@ -72,9 +72,11 @@
 .bk .plan:hover:not(:disabled) { background: #f1ecd6; }
 .bk .plan b { font: 700 16.5px/1.25 var(--text); } .bk .plan span { font-size: 14px; color: var(--mute); }
 .bk .plan.on { background: #f3e3b4; color: inherit; padding: 8px 6px; } .bk .plan.on b::after { content: " ✓"; color: #26692b; } .bk .plan.on :is(span, small) { color: #4b5061; }
+.bk .plan.on .cpick { color: #26692b; } .bk .plan.on span b::after { content: none; }
 .bk .plan:disabled { opacity: .6; cursor: default; }
 .bk .decide { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; } .bk .decide > p { margin: 0 0 6px; font-size: 16px; }
 
+.bk .old-school { display: block; margin-bottom: 24px; }
 /* one paper: what other pages put in boxes lies on it plainly */
 .bk .panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .bk .panel h3 { font-size: 32px; margin: 0 0 8px; } .bk .fc-h h3 { margin: 0; }
@@ -85,6 +87,9 @@
 .bk .sched li .wk { font-size: 22px; } .bk .sched li .rs { font: 700 15px/1.3 var(--text); } .bk .sched li.now { background: #f3e3b4; }
 .bk .sched.wk-day li { grid-template-columns: minmax(0, 1fr) auto; }
 .bk table { width: 100%; } .bk :is(th, td) { background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 5px; font-size: 15px; } .bk thead th { border: 0; font-size: 14px; color: var(--mute); text-transform: none; letter-spacing: 0; }
+.bk table.res { font: 500 15px/1.35 var(--text); background: none; } .bk table.res :is(th, td) { font-family: var(--text); border-bottom: 0; } .bk table.res th { background: none; font: 700 14px/1.2 var(--text); } .bk table td.pl { font-family: var(--lcd); font-size: 23px; box-shadow: none; margin: 0; } .bk table.res tr.me td { background: #f3e3b4; }
+.bk :is(td, th).r { display: table-cell; width: auto; min-height: 0; padding: 9px 5px; border: 0; border-top: 1px solid var(--line); text-align: right; } .bk thead th.r { border: 0; }
+.bk .inbox { background: none; border: 0; padding: 0; margin: 0; } .bk .so { white-space: nowrap; font-size: 14.5px; }
 .bk .tag { border: 0; background: #e4dcc2; font-size: 13.5px; } .bk .tag.red { background: #c8341f; } .bk .tag.green { background: #26692b; }
 .bk .btn { --bd: #22293a; } .bk .btn.small { min-height: 40px; }
 .bk .btn-row { margin-top: 14px; }
@@ -97,14 +102,14 @@
 .bk .stars { color: #22293a; letter-spacing: 1px; }
 .bk .swatch { border: 2px solid #22293a; }
 .bk .chips { display: block; } .bk .trophy { display: block; border: 0; border-top: 1px solid var(--line); background: none; padding: 9px 0; font: 600 16px/1.3 var(--text); } .bk .trophy i { display: none; }
-.bk .depth li, .bk .wrow, .bk .msg { border: 0; border-top: 1px solid var(--line); } .bk .depth li.cut { border-bottom: 2px solid #22293a; } .bk .depth li.me { background: #f3e3b4; }
+.bk .depth li, .bk .msg { border: 0; border-top: 1px solid var(--line); } .bk .depth li.cut { border-bottom: 2px solid #22293a; } .bk .depth li.me { background: #f3e3b4; }
 
 /* rows that open */
 .bk .frows { display: block; background: none; box-shadow: none; border: 0; }
 .bk .frow { border: 0; border-top: 1px solid var(--line); background: none; box-shadow: none; }
 .bk .frow > summary b { font: 700 16.5px/1.25 var(--text); } .bk .frow > summary { min-height: 48px; padding: 10px 4px; background: none; border: 0; box-shadow: none; }
 .bk .frow > .fold-in { padding: 4px 0 16px; background: none; }
-.bk details:not(.frow) > summary:not(.lk) { cursor: pointer; }
+.bk details:not(.frow) > summary:not(.lk) { cursor: pointer; min-height: 40px; align-content: center; }
 .bk details.fold:not(.frow) > summary.btn { display: inline-block; }
 
 /* the foot: the page's one big button, small actions under it */
@@ -134,9 +139,8 @@
 .bk .wk-rep { margin-bottom: 18px; }
 .bk .meters { border: 0; border-top: 1px solid var(--line); } .bk .meters .meter { border: 0; padding: 0 10px 0 0; } .bk .meter .bar i { background: #26692b; } .bk .meter .bar.warn i { background: #c8341f; }
 .bk :is(.tplan, .coachplan) { background: none; box-shadow: none; border: 0; padding: 0; }
-.bk .chip { border: 1px solid #22293a; box-shadow: none; } .bk .chip.on { background: #22293a; padding: 6px 14px 8px; }
+.bk .chip { border: 1px solid #22293a; box-shadow: none; min-height: 40px; } .bk .chip.on { background: #22293a; padding: 6px 14px 8px; }
 .bk .warn { color: #a3311e; font-weight: 700; }
-.bk .rstats div { background: none; padding: 0; }
 
 /* lists of schools and rivals, one of them read at a time */
 .bk :is(.o, .th) { display: grid; grid-template-columns: 7px minmax(0, 1fr) 78px 48px; gap: 9px; align-items: center; width: 100%; padding: 0 6px 0 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
@@ -152,7 +156,7 @@
 
 /* times then and now, year by year, what you've won */
 .bk .im { display: grid; grid-template-columns: .95fr 1fr 1fr .9fr; gap: 4px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--line); }
-.bk .im > :nth-child(n + 2) { text-align: right; } .bk .im.h { border: 0; font-size: 13px; font-weight: 700; color: var(--mute); }
+.bk .im > b:first-child { white-space: nowrap; } .bk .im > :nth-child(n + 2) { text-align: right; } .bk .im.h { border: 0; font-size: 13px; font-weight: 700; color: var(--mute); }
 .bk .im .bg { font: 400 25px/1 var(--lcd); } .bk .im em { font-style: normal; font-weight: 700; color: #26692b; } .bk .im em.sl { color: var(--mute); }
 .bk .yr { display: grid; grid-template-columns: 1.2fr 1fr .8fr 1fr; gap: 4px; align-items: center; padding: 8px 6px; border-top: 1px solid var(--line); }
 .bk .yr > :nth-child(n + 2) { text-align: right; } .bk .yr.h { border: 0; font-size: 13.5px; font-weight: 700; color: var(--mute); padding: 6px; } .bk .yr.k, .bk .rc.k { background: #f3e3b4; }

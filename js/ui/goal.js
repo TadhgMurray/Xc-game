@@ -36,14 +36,6 @@ export function goalPage(app, c, onDone) {
   } });
 }
 
-/** The goal on the hub. @param {Career} c */
-export function goalPanel(c) {
-  const S = G.goalsOf(c), open = S && G.canPick(c), now = G.goalNow(c);
-  if (!S || (!now && !open)) return '';
-  const word = S.pick ? 'Change it' : 'Pick a goal';
-  return panel('Goal', `${now || S.pick ? `<p>${esc(now || 'None this season.')}</p>` : ''}${open ? `<button class="btn small" data-act="goal">${word}</button>` : ''}`).replace('class="panel"', 'class="panel goal-row"');
-}
-
 /** How it went, first on the season's last page. @param {Career} c */
 export function goalEndHtml(c) {
   const l = G.goalEnd(c);

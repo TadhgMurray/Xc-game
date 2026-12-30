@@ -6,12 +6,10 @@ import { ovr, fullName } from '../sim/athlete.js';
 import { meetDistance, eventIn, xcDist, courseFor } from '../data/courses.js';
 import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
-import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
 import { isRelayKey, relayLegMeters, relayLine, relayShort } from '../game/careerRelay.js';
-import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf, DIVISIONS, prestigeOf, gradeLabel, facilitiesLabel, climateOf } from '../game/programs.js';
+import { PHILOSOPHY, CULTURE, scholLabel, coachOf, DIVISIONS, prestigeOf, gradeLabel, facilitiesLabel, climateOf } from '../game/programs.js';
 import { UPGRADE } from '../game/schools.js';
-import { inboxHtml } from './recruiting.js';
 import * as TR from './training.js';
 import { fold } from './digest.js';
 import { courseOf, DIVS } from './screenTypes.js';
@@ -177,26 +175,6 @@ function squadText(c, sq, meet, spot) {
 export const selectionLine = (c, sq, meet) => (meet.guest && sq.runs ? '<p class="selline">The countries of Europe race for the title. You run as a guest, on no team.</p>' : c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>${picked(c, sq) ? pickTable(c) : ''}` : '');
 /** Whether the coach's order is what decides it. @param {Career} c @param {Squad} sq */
 function picked(c, sq) { return !sq.indiv && !sq.unattached && (sq.runs || sq.why === 'not-selected') && !(c.trial?.s === c.season && c.trial.seven); }
-
-/** Where recruiting stands, for the row it's behind @param {Career} c */
-export function recruitPeek(c) {
-  const r = R.ensureRecruit(c), com = r.committed ? programById(r.committed) : null, un = R.unread(c), offers = Object.keys(r.offers).length;
-  if (com) return `Committed to ${esc(com.name)}`;
-  if (c.year < 2 && !r.inbox.length) return 'Starts sophomore year';
-  const watching = Object.values(r.interest).filter((v) => Number(v) >= 20).length;
-  return [un ? `${un} new letter${un === 1 ? '' : 's'}` : '', offers ? `${offers} offer${offers === 1 ? '' : 's'}` : '', `${watching} watching`].filter(Boolean).join(', ');
-}
-/** @param {Career} c */
-export function recruitPanel(c) {
-  const r = R.ensureRecruit(c);
-  if (c.year < 2 && !r.inbox.length) return panel('Recruiting', '<p class="muted">Coaches start watching sophomore year.</p>');
-  const offers = Object.keys(r.offers).length, watching = Object.values(r.interest).filter((v) => Number(v) >= 20).length, un = R.unread(c);
-  const com = r.committed ? programById(r.committed) : null;
-  return panel('', `<div class="fc-h"><h3>Recruiting</h3><span class="stars" title="Recruit rating">${stars(R.recruitStars(R.recruitScore(c)))}</span></div>
-    <div class="rstats"><div><b class="num">${watching}</b><span>watching</span></div><div><b class="num">${offers}</b><span>offer${offers === 1 ? '' : 's'}</span></div><div><b class="num">${r.visitsLeft}</b><span>visits left</span></div></div>
-    ${com ? `<p class="selline">Committed to <b>${esc(com.name)}</b>.</p>` : ''}${inboxHtml(c, 3)}
-    <button class="btn dark" data-act="recruit" style="margin-top:12px;width:100%">Recruiting board${un ? ` <span class="badge">${un} new</span>` : ''}</button>`, ' class="panel recruit-panel"').replace('class="panel" class="panel recruit-panel"', 'class="panel recruit-panel"');
-}
 
 /** @param {Career} c */
 function redshirtRow(c) {

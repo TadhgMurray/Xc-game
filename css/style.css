@@ -85,7 +85,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 
 /* ---------- pixel frames: a 3 px line on each side drawn as shadows, so the corners notch ----------
    --bd the line's color, --bw its width, --sh whatever goes with it (a drop, a lip, a shadow) */
-.btn, .bib, .panel, .week-card, .res-hero, .rec-card, .overlay .card, .modal .card, .toast, .tut-card, .me-card, .q-go, .tbl-wrap, .log, .podium, .choice, .pcard, .kc-card, .offer {
+.btn, .bib, .panel, .week-card, .res-hero, .rec-card, .overlay .card, .modal .card, .toast, .tut-card, .q-go, .tbl-wrap, .log, .podium, .choice, .pcard, .kc-card, .offer {
   --bd: var(--ink); --bw: 3px; --sh: 0 0 transparent;
   box-shadow: 0 calc(var(--bw) * -1) 0 0 var(--bd), 0 var(--bw) 0 0 var(--bd), calc(var(--bw) * -1) 0 0 0 var(--bd), var(--bw) 0 0 0 var(--bd), var(--sh);
 }
@@ -251,11 +251,7 @@ table.res th.r.wr { white-space: normal; }
 .ovr { display: inline-grid; place-items: center; align-content: center; width: 64px; height: 64px; border-radius: 0; background: var(--ink); color: #fff; font: 400 40px/.85 var(--lcd); }
 .ovr small { font: 600 13px/1 var(--text); display: block; color: inherit; opacity: .7; margin-top: 2px; }
 /* the player card on the hub: a bib with your runner on it */
-.me-card { --pin: #8d93a6; display: grid; justify-items: center; align-content: end; gap: 0; padding: 12px 14px 8px; border-top: 7px solid var(--flag); color: var(--ink); --bd: #070a14; --sh: 6px 6px 0 0 #070a14;
-  background: linear-gradient(var(--pin), var(--pin)) 6px 5px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 6px) 5px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) 6px calc(100% - 5px) / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 6px) calc(100% - 5px) / 4px 4px no-repeat, var(--paper); }
-.me-card .ovr { background: transparent !important; width: auto !important; height: auto !important; font-size: 50px !important; }
 canvas.sprite { display: block; image-rendering: pixelated; width: auto; height: 88px; aspect-ratio: 33 / 43; }
-.band-in:has(> .me-card) { align-items: end !important; }
 
 /* ---------- race HUD: the timing board ---------- */
 #scr-race { background: linear-gradient(180deg, var(--load-sky, #24334a) 0%, var(--load-sky, #24334a) 44%, var(--load-grass, #3b5330) 44%, var(--load-grass, #3b5330) 100%); }
@@ -698,9 +694,6 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
   .week-card { padding: 14px 14px 18px; --sh: 6px 6px 0 0 var(--ink); }
   .week-card h3 { font-size: 40px; }
   .panel { padding: 12px 12px 14px; }
-  .me-card { padding: 10px 10px 6px; --sh: 4px 4px 0 0 #070a14; }
-  .me-card canvas.sprite { height: 66px; }
-  .me-card .ovr { font-size: 40px !important; }
 }
 @media (max-width: 760px) {
   /* a coach on the course, on a phone: two runners at a time on the card, the list a few rows tall */

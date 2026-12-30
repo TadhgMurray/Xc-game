@@ -29,7 +29,7 @@ import { onPage, ask, panel, tableHtml, logHtml, plural } from './pageKit.js';
 /** @typedef {import('./screenTypes.js').HistoryEntry} HistoryEntry */
 /** @typedef {import('../game/tfCareer.js').TCareer} TCareer */
 /** @typedef {import('../game/tfMeets.js').EvResult} EvResult */
-/** What the career's own pages do for this one. @typedef {{ signing: (app: App, c: Career) => void, offseason: (app: App, c: Career) => void, summary: (app: App, c: Career) => void,
+/** What the career's own pages do for this one. @typedef {{ signing: (app: App, c: Career) => void, offseason: (app: App, c: Career) => void, over: (app: App, c: Career) => void, summary: (app: App, c: Career) => void,
  *   askRetire: (app: App, c: Career, yes: () => void) => void, askAbandon: (app: App, c: Career) => void, recruiting: (app: App, c: Career, back: () => void) => void, open: (app: App, c: Career, flash?: Flash | null) => void }} Nav */
 
 /** Plays an event with you in it and gives back your mark; none for an event that can only be worked out.
@@ -53,7 +53,7 @@ export function tfScreen(app, cc, flash, nav) {
   const c = cc;
   if (c.phase === 'recruit') return nav.signing(app, c);
   if (c.phase === 'offseason' || c.phase === 'portal') return nav.offseason(app, c);
-  if (c.phase === 'pro-decision') return proPage(app, c, nav);
+  if (c.phase === 'pro-decision') return c.tier === 'college' && c.ended !== 'college' ? nav.over(app, c) : proPage(app, c, nav);
   if (c.phase === 'retire') return nav.summary(app, c);
   if (c.wi >= c.sched.length) return c.tf.part === 'fall' ? fallOver(app, c, flash, nav) : partEnd(app, c, flash, nav);
   if (c.tf.part === 'fall' && c.tier === 'hs') return fallPage(app, c, flash, nav);
@@ -65,7 +65,7 @@ export function tfScreen(app, cc, flash, nav) {
 let secNow = 'week';
 /** Where you are, for the head of every page. @param {TCareer} c */
 function whereYou(c) {
-  const wk = c.tf.part === 'fall' ? 'fall' : `${partName(c).toLowerCase()}, week ${K.current(c)?.week ?? c.sched.length} of ${c.sched.length}`, cls = `${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}`;
+  const wk = c.tf.part === 'fall' ? 'fall' : `${partName(c).toLowerCase()}, week\u00a0${K.current(c)?.week ?? c.sched.length}\u00a0of\u00a0${c.sched.length}`, cls = `${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}`;
   const prs = c.tf.events.slice(0, 3).flatMap((e) => { const v = markOf(e, c.tf.prs[e] ?? null); return v == null ? [] : [`${eventName(e)} ${mk(c, e, v)}`]; });
   return `<span class="pc">${cls}, ${c.ath.age}<br>Season ${c.season}, ${wk}</span><span class="ph">${cls}, ${wk}</span>${prs.length ? `<br>${esc(prs.join(', '))}` : ''}`;
 }
@@ -371,11 +371,11 @@ function nextLabel(c) {
 function proPage(app, c, nav) {
   const pay = T.payFor(c), club = K.proOffer(c).club.name, ev = c.tf.events[0];
   bookBand(app, {
-    crumbs: `<span class="tag">${esc(c.team.name)}</span>`, title: 'After college', screen: 'career-tf-pro',
+    crumbs: '<button class="btn ghost small" data-x="over">← College</button>', title: 'After college', screen: 'career-tf-pro',
     head: `<p class="lead">${esc(eventName(ev))} ${esc(mk(c, ev, markOf(ev, c.tf.prs[ev] ?? null)))}.</p>`,
     body: sec(esc(club), `<p>${pay ? `$${pay.toLocaleString('en-US')} a year, looked at again each fall. You can win prize money on top.` : 'No contract. You keep competing and pay your own way, and a good year can get you one.'}</p>`), foot: `<button class="btn go" data-x="pro">${pay ? 'Sign and turn pro' : 'Keep going'}</button><button class="btn" data-x="stop">Retire</button>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); K.saveCareer(c); tfScreen(app, c, null, nav); } else nav.askRetire(app, c, () => nav.summary(app, c)); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'over') { delete c.ended; nav.over(app, c); } else if (b.dataset.x === 'pro') { K.turnPro(c); K.saveCareer(c); tfScreen(app, c, null, nav); } else nav.askRetire(app, c, () => nav.summary(app, c)); } });
 }
 
 // ---------------------------------------------------------------- another group

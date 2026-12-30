@@ -30,7 +30,7 @@ export const PART_IS = { xc: 'Cross country', indoor: 'Indoor track', outdoor: '
 /** Every race of it, the wins marked. @param {Row[]} rows */
 function racesHtml(rows) {
   const li = rows.map((h) => {
-    const place = h.track ? h.venue ?? '' : courseById(String(h.course ?? ''))?.name ?? '', at = [h.track && h.event ? eventName(h.event) : '', place === h.meet ? '' : place, h.place ? `of ${h.of}` : ''].filter(Boolean).join(', ');
+    const place = h.track ? h.venue ?? '' : courseById(String(h.course ?? ''))?.name ?? '', at = [h.track && h.event ? eventName(h.event) : '', place === h.meet ? '' : place, h.place ? `of\u00a0${h.of}` : ''].filter(Boolean).join(', ');
     const end = !h.place ? `<b>${h.track ? whyTrack(h.why) : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</b>` : h.track ? `<b>${markCell(h)}</b>` : `<b>${fmtTime(h.time)}</b>${h.teamPlace ? `<small>Team ${ordinal(h.teamPlace)}</small>` : ''}`;
     return `<div class="rc${h.place === 1 ? ' k' : ''}"><span class="p">${nth(h.place)}</span><span><b>${esc(h.meet)}</b><small>${esc(at)}${h.hurt ? ', raced hurt' : ''}</small></span><span class="t">${end}</span></div>`;
   }).join('');
@@ -48,7 +48,7 @@ function bestHtml(c, p) {
   const b = performanceOf(c, c.season, p), h = b?.h;
   if (!b || !h) return '';
   const flat = h.rating && !h.track ? `, worth ${fmtTime(h.rating.t5, 0)} on a flat 5K` : '';
-  return sec('Best race', row(`${esc(h.meet)}${h.track ? `, ${esc(eventName(h.event))}` : ''}`, `${ordinal(h.place ?? 0)} ${h.track ? `with ${markText(String(h.event), markOf(String(h.event), /** @type {any} */ (h)), { tier: h.tier })}` : `in ${fmtTime(h.time, 1)}`}${flat}${b.careerBest ? '. Your best ever' : ''}`, `<span title="Rating">${b.pts}</span>`), act('data-sec="book"', 'All your best'));
+  return sec('Best race', row(`${esc(h.meet)}${h.track ? `, ${esc(eventName(h.event))}` : ''}`, `${ordinal(h.place ?? 0)} ${h.track ? `with ${markText(String(h.event), markOf(String(h.event), /** @type {any} */ (h)), { tier: h.tier })}` : `in ${fmtTime(h.time, 1)}`}${flat}${b.careerBest ? '. Your best ever' : ''}`, `<span title="Rating">${b.pts}</span>`), c.grp ? '' : act('data-sec="book"', 'All your best'));
 }
 /**
  * The season's two pages. @param {Career} c @param {Part} p @param {Row[]} rows @param {{ top: string, line: string }} o top: a contract, a goal, the last week's report; line: what to say when nothing was won
@@ -57,7 +57,7 @@ export function seasonPages(c, p, rows, { top, line }) {
   const f = H.seasonFar(c), far = f ? sec('How far you\'ve come', `<div class="wk1"><span>Week 1</span><span>Now</span></div>${bigTimes(f.from, f.to, 'on a flat 5K')}${ratingsFar(c, f.a)}`) : '';
   return {
     left: part('races', racesHtml(rows)),
-    right: part('prog', top + far) + part('honors', honorsHtml(c, p, line)) + part('prog', bestHtml(c, p) + `<div class="ph">${act('data-sec="more"', 'The rest of your book')}</div>`) + part('body', bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries')),
+    right: part('prog', top + far) + part('honors', honorsHtml(c, p, line)) + part('prog', bestHtml(c, p) + (c.grp ? '' : `<div class="ph">${act('data-sec="more"', 'The rest of your book')}</div>`)) + part('body', bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries')),
     tabs: /** @type {[string, string][]} */ ([['prog', 'Progress'], ['races', 'Races'], ['honors', 'Honors'], ['body', 'Body']]),
   };
 }
@@ -72,13 +72,13 @@ const by = (/** @type {number} */ d) => (d < 60 ? `${Math.round(d)} s` : fmtTime
 function marksFar(c, tier, years) {
   const a = years[0]?.s, b = years.at(-1)?.s, evs = [...new Set(c.history.filter((h) => h.tier === tier && h.event && !h.relay).map((h) => String(h.event)))];
   const best = (/** @type {number | undefined} */ s, /** @type {string} */ ev) => c.history.filter((h) => h.tier === tier && h.s === s && String(h.event) === ev && h.place).flatMap((h) => markOf(ev, /** @type {any} */ (h)) ?? []).reduce((/** @type {number | null} */ m, v) => (m === null || isBetter(ev, v, m) ? v : m), null);
-  return a === b ? [] : evs.flatMap((ev) => { const x = best(a, ev), y = best(b, ev); return x !== null && y !== null ? [{ t: eventName(ev), x: markText(ev, x, { tier }), y: markText(ev, y, { tier }), d: '' }] : []; });
+  return a === b ? [] : evs.flatMap((ev) => { const x = best(a, ev), y = best(b, ev); return x !== null && y !== null ? [{ t: eventName(ev), x: markText(ev, x, { tier }), y: markText(ev, y, { tier }), d: '', guess: false }] : []; });
 }
 /** @param {Career} c @param {'hs' | 'college'} tier @param {H.Year[]} years @param {string[]} names */
 function farHtml(c, tier, years, names) {
-  const L = c.grp ? marksFar(c, tier, years) : H.timesOf(c, tier).map((x) => { const n = x.flat ? 0 : 1, d = x.from - x.to; return { t: x.flat ? '5K<span class="pc"> on a flat course</span>' : eventName(x.ev), x: fmtTime(x.from, n), y: fmtTime(x.to, n), d: d > 0.05 ? by(d) : '–' }; });
+  const L = c.grp ? marksFar(c, tier, years) : H.timesOf(c, tier).map((x) => { const n = x.flat ? 0 : 1, d = x.flat ? Math.floor(x.from) - Math.floor(x.to) : x.from - x.to; return { t: x.flat ? '5K<span class="pc"> on a flat course</span>' : eventName(x.ev), x: fmtTime(x.from, n), y: fmtTime(x.to, n), d: d > 0.05 ? by(d) : '–', guess: !x.raced }; });
   if (!L.length) return '';
-  return sec('How far you\'ve come', `<div class="im h${c.grp ? ' im3' : ''}"><span>Best ${c.grp ? 'marks' : 'times'}</span><span>${names[0]}</span><span>${names.at(-1)}</span>${c.grp ? '' : '<span>Faster by</span>'}</div>${L.map((x) => `<div class="im${c.grp ? ' im3' : ''}"><b>${x.t}</b><span>${x.x}</span><b class="bg">${x.y}</b>${c.grp ? '' : `<em>${x.d}</em>`}</div>`).join('')}`);
+  return sec('How far you\'ve come', `<div class="im h${c.grp ? ' im3' : ''}"><span>Best ${c.grp ? 'marks' : 'times'}</span><span>${names[0]}</span><span>${names.at(-1)}</span>${c.grp ? '' : '<span>Faster by</span>'}</div>${L.map((x) => `<div class="im${c.grp ? ' im3' : ''}"><b>${x.t}</b><span>${x.x}</span><b class="bg">${x.y}</b>${c.grp ? '' : `<em>${x.d}</em>`}</div>`).join('')}${L.some((x) => x.guess) ? `<p class="muted">${L.filter((x) => x.guess).map((x) => x.t).join(', ')}: not raced both years, so what you'd run in a time trial.</p>` : ''}`);
 }
 /** @param {Career} c @param {'hs' | 'college'} tier @param {H.Year[]} years @param {string[]} names */
 function yearsHtml(c, tier, years, names) {

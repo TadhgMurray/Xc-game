@@ -41,10 +41,6 @@
 .fc-note { font-size: 14px; margin: 8px 0 0; }
 
 /* ---------- recruiting summary (hub) ---------- */
-.rstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
-.rstats div { background: var(--chalk); padding: 8px 10px; }
-.rstats b { display: block; font: 400 34px/1 var(--lcd); }
-.rstats span { font-size: 13px; color: var(--mute); }
 .badge { display: inline-block; background: var(--flag); color: #fff; padding: 2px 8px; font: 700 13px/1.2 var(--text); margin-left: 6px; }
 .btn.dark .badge { background: var(--gold); color: var(--ink); }
 
@@ -60,11 +56,6 @@
 .msg.k-offer .tag { background: var(--turf); color: #fff; }
 
 /* ---------- recruiting board ---------- */
-.rgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.rcol { display: grid; gap: 22px; align-content: start; }
-.rcol section { display: grid; gap: 12px; }
-.sec-h { font-size: 26px; font-weight: 800; }
-.sec-h .muted { font-weight: 600; }
 .rprof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 8px; }
 .rprof b { font: 400 34px/1 var(--lcd); }
 .big-stars { font-size: 22px; }
@@ -77,7 +68,6 @@
 .facts { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 15px; line-height: 1.35; }
 .facts dt { color: var(--mute); font-weight: 600; font-size: 14px; }
 .facts dd { margin: 0; }
-.pc-act { margin-top: 12px; }
 /* finding a college among all of them */
 .pk { max-width: 860px; }
 .pk-ask { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 12px; margin-bottom: 14px; }
@@ -100,21 +90,6 @@
 .pk-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pk-own b { font-size: 20px; }
 /* a school on signing day: a row, and its card under it when it's pressed */
-.srow { background: var(--paper); border-bottom: 1px dashed var(--quiet); }
-.srow > summary { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 14px; gap: 0 12px; align-items: center; min-height: 60px; padding: 8px 12px 8px 10px; list-style: none; cursor: pointer; }
-.srow > summary::-webkit-details-marker { display: none; }
-.srow > summary::after { content: "▾"; }
-.srow[open] > summary::after { content: "▴"; }
-.srow[open] > summary { background: var(--hi); }
-@media (hover: hover) { .srow > summary:hover { background: var(--hi); } }
-.srow .cl { align-self: stretch; }
-.sr-n b { display: block; font-size: 17px; line-height: 1.2; }
-.srow summary small { display: block; font-size: 14px; color: var(--mute); }
-.sr-o { text-align: right; }
-.sr-o b { font-size: 15px; }
-.srow .pcard > .cl, .srow .pc-h h4 { display: none; }
-.srow .pcard { grid-template-columns: minmax(0, 1fr); padding-left: 30px; }
-.pro-stop { align-items: center; margin-top: 10px; padding-top: 18px; border-top: 2px dashed var(--quiet); }
 .roster-peek { margin-top: 10px; font-size: 14px; }
 .roster-peek summary { cursor: pointer; font-weight: 600; }
 .roster-peek ol { margin: 6px 0 0; padding-left: 1.6em; columns: 2; column-gap: 24px; }
@@ -125,13 +100,9 @@
 
 /* programs watching you */
 .watch { display: grid; gap: 2px; }
-.wrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(60px, 120px) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.wrow .swatch { margin: 0; }
-.watch > .wrow { content-visibility: auto; contain-intrinsic-size: auto 52px; } /* (there can be seventy) */
+
 .wn { display: grid; line-height: 1.2; }
 .wn small { font-size: 13px; }
-.ibar { height: 8px; background: var(--chalk); overflow: hidden; }
-.ibar i { display: block; height: 100%; background: var(--flag); }
 .wv { font: 700 15px var(--cond); min-width: 4em; text-align: right; }
 
 /* ---------- college: program panel, depth chart, poll ---------- */
@@ -149,17 +120,12 @@
 .depth.poll li { grid-template-columns: 2.2em minmax(0, 1fr) 0 0; }
 
 /* ---------- off-season ---------- */
-.choice2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .choice { --bd: var(--quiet); --bw: 2px; border: 0; background: var(--paper); padding: 18px 20px; display: grid; gap: 8px; align-content: start; }
 .choice h3 { font-size: 30px; font-weight: 800; }
 .choice p { margin: 0; }
 .choice .btn { justify-self: start; margin-top: 6px; }
 
-@media (max-width: 1000px) {
-  .rgrid { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
-  .choice2 { grid-template-columns: minmax(0, 1fr); }
   .formbox { grid-template-columns: minmax(0, 1fr); }
   .fb-num { grid-template-columns: auto auto auto; align-items: center; gap: 10px; }
   .fb-num b { font-size: 40px; }
@@ -167,8 +133,6 @@
   .facts dt { margin-top: 6px; }
   .pc-h h4 { font-size: 23px; flex-basis: 100%; }
   .roster-peek ol { columns: 1; }
-  .wrow { grid-template-columns: 14px minmax(0, 1fr) auto; }
-  .wrow .ibar { grid-column: 2 / -1; grid-row: 2; }
   .pcard { padding: 12px 12px 12px 10px; gap: 10px; }
 }
 
@@ -215,11 +179,10 @@ table.h2h td small { font-size: 13px; }
 /* (one panel behind a row of the same name: not named twice) */
 .frow > .fold-in > .panel:only-child > h3:first-child, .frow > .fold-in > .panel:only-child > .fc-h > h3 { display: none; }
 .frow .decide.warm { border: 0; padding: 0; margin: 0; } .frow .decide.warm > .label { display: none; }
-.goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .goal-row h3, .goal-row p { margin: 0; } .goal-row p { flex: 1 1 12em; }
 .mins { border-collapse: collapse; } .mins th, .mins td { text-align: left; padding: 4px 14px 4px 0; font-variant-numeric: tabular-nums; } .mins th { font-weight: 700; padding-right: 22px; } .mins + p { margin: 10px 0 0; }
 .wk-where { margin: 4px 0 12px; line-height: 1.45; } .wk-where .mp-fc { display: inline; }
 .wk-fit .tut-link { float: none; margin: 0; padding: 4px 0; }
-.offs > :is(.frows, .btn-row, .goal-row) { content-visibility: visible; } /* (closed they cost nothing, and it cut their edges off) */
+.offs > :is(.frows, .btn-row) { content-visibility: visible; } /* (closed they cost nothing, and it cut their edges off) */
 #niggle .plan-grid, #rehab .plan-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 @media (max-width: 560px) { #niggle .plan-grid, #rehab .plan-grid { grid-template-columns: minmax(0, 1fr); } #niggle .plan, #rehab .plan { min-height: 0; } }
  .wk-fit b.good { color: var(--good); } .wk-fit b.bad { color: var(--flag); }
@@ -235,14 +198,11 @@ table.h2h td small { font-size: 13px; }
 .foot-bar .btn.dark { background: var(--flag); }
 @media (max-width: 760px) {
   .phone { display: block; } .tag > .phone { display: inline; }
-  .mg-facts, .band-in:has(> .me-card) canvas.sprite { display: none; }
+  .mg-facts { display: none; }
   /* the week's buttons across the whole bar; over them, only what waits for you */
   .foot-in:has(.wk-note) { flex-direction: column; align-items: stretch; gap: 6px; }
   .foot-in:has(.wk-note) .foot-t b, .foot-t:has(.wk-note:not(.ask)) { display: none; }
   .foot-in:has(.wk-note) .btn { flex: 1 1 auto; }
-}
-@media (max-height: 520px) {
-  .band:has(.me-card) { padding-top: 10px; } .band-in:has(> .me-card) canvas.sprite { display: none; }
 }
 
 /* a question over the bar, on the results */
@@ -259,13 +219,9 @@ table.h2h td small { font-size: 13px; }
 .bye { margin: 0; padding: 9px 0; border-top: 1px dashed var(--quiet); }
 .bottle { display: block; margin: 6px 4px 0 auto; padding: 4px 6px; border: 0; background: none; line-height: 0; cursor: pointer; } .bottle:disabled { cursor: default; }
 /* followers and deals (ui/followers.js): the hub's row, a button that looks like the rows around it, and the page */
-.frow-go { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; text-align: left; min-height: 48px; padding: 9px 14px 8px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 4px 4px 0 0 var(--ink); cursor: pointer; }
-.frow-go:hover { background: #fff1bd; } .frow-go:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.frow-go b { font: 400 26px/1 var(--lcd); } .frow-go span { font-size: 15px; line-height: 1.3; color: var(--mute); } .frow-go span.warn { color: var(--flag); }
-.fm-pg { align-items: start; } .fm-col { display: grid; gap: 18px; min-width: 0; }
 .fm-n { margin: 0; } .fm-n b { font: 400 44px/1 var(--lcd); } .fm-n span { color: var(--mute); margin-left: 6px; } .fm-n .down, .fm-ch .down { color: var(--flag); }
 .fm-ch { list-style: none; margin: 10px 0 0; padding: 0; } .fm-ch li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #cbbf9e; } .fm-ch li:last-child { border-bottom: 0; }
-.fm-aura { margin: 8px 0 0; } .fm-pg .panel > .muted { margin: 10px 0 0; font-size: 14px; }
+.fm-aura { margin: 8px 0 0; }
 .fm-deals { list-style: none; margin: 0; padding: 0; } .fm-deals li { padding: 10px 0; border-bottom: 1px dashed #cbbf9e; } .fm-deals li:last-child { border-bottom: 0; } .fm-deals p { margin: 4px 0 8px; }
 .fm-pg .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fm-pg .plan:disabled { opacity: .5; cursor: default; } .fm-pg .panel > .plan-grid + .muted { margin-top: 10px; } .fm-n + .plan-grid { margin-top: 10px; }
 .frow-go { grid-template-columns: auto minmax(0, 1fr) auto; } .frow-go::after { content: "→"; font: 700 18px/1 var(--text); align-self: center; }

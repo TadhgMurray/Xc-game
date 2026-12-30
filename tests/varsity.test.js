@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js'), V = await import('../js/game/varsity.js'), G = await import('../js/game/goal.js');
 const { attending } = await import('../js/game/rivals.js');
-const { minutesPanel } = await import('../js/ui/minutes.js');
+const { minutesRows } = await import('../js/ui/minutes.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const make = (slow = 0, seed = 5, sex = 'M') => {
   const r = new RNG(seed), k = Math.random; Math.random = () => r.next();
@@ -61,12 +61,12 @@ test('minutes: each whole one got under for 5K since the first race, and the nex
   const c = make(); c.history = [h(1325, 1), h(1273, 1), h(1300, 1), h(1174, 2), h(900, 2, { dist: 4000 }), h(1004, 3)];
   assert.deepEqual(V.minutes(c).map((x) => [x.m, x.time, x.year]), [[22, 1273, 1], [21, 1174, 2], [20, 1174, 2], [19, 1004, 3], [18, 1004, 3], [17, 1004, 3]]);
   assert.deepEqual(V.nextMinute(c), { m: 16, away: 44 }); assert.equal(V.minuteLine(c), 'Under 17:00 for 5K for the first time.');
-  assert.match(minutesPanel(c), /5K, under 22<.*21 and 20<.*19 to 17<.*Next: 16:00, 44 s away\./s);
-  c.history = [h(1260, 1)]; assert.equal(minutesPanel(c), ''); assert.equal(V.nextMinute(c).m, 20); assert.equal(V.minuteLine(c), null);
-  c.tier = 'college'; assert.equal(minutesPanel(c), '');
+  assert.match(minutesRows(c), /Break 16:00 in a 5K race<.*Your best is 16:44, about \d\d:\d\d on a flat course<.*44 s to go<.*Broke 19:00 to 17:00 in a race<.*16:44 as a junior<.*Broke 21:00 and 20:00 in a race<.*Broke 22:00 in a race</s);
+  c.history = [h(1260, 1)]; assert.equal(minutesRows(c), ''); assert.equal(V.nextMinute(c).m, 20); assert.equal(V.minuteLine(c), null);
+  c.tier = 'college'; assert.equal(minutesRows(c), '');
 });
 
 test('an old save has none of it, and opens and races as it should', () => {
   const c = make(23), old = JSON.parse(JSON.stringify(c)); delete old.raceJv; delete old.seven;
-  const x = K.migrateCareer(old); run(x, meet(x, 'dual')); assert.ok(x.history.at(-1).place); assert.equal(minutesPanel(x), '');
+  const x = K.migrateCareer(old); run(x, meet(x, 'dual')); assert.ok(x.history.at(-1).place); assert.equal(minutesRows(x), '');
 });

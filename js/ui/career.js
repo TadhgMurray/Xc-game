@@ -150,7 +150,7 @@ function winter(app, c, done) {
 /** A career in the sprints, jumps, throws or multis has its own pages (tfHub.js), and these of ours. @param {App} app @param {Career} c @param {Flash | null} [flash] */
 function tfHub(app, c, flash) {
   setCareerOwner(c.profile); setBookCareer(c);
-  tfScreen(app, c, flash, { signing: signingDay, offseason, summary, askRetire, askAbandon, recruiting: (a, k, done) => board(a, k, { back: done }), open: tfOpen });
+  tfScreen(app, c, flash, { signing: signingDay, offseason, over: proDecision, summary, askRetire, askAbandon, recruiting: (a, k, done) => board(a, k, { back: done }), open: tfOpen });
 }
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] */
 const tfOpen = (app, c, flash) => (TF.isTf(c) ? tfHub(app, c, flash) : hub(app, c, flash));
@@ -674,6 +674,7 @@ function askAbandon(app, c) {
 function proDecision(app, c) {
   const quit = () => askRetire(app, c, () => summary(app, c));
   if (c.tier === 'college' && c.ended !== 'college') { overPage(app, c, 'college', { go: () => proDecision(app, c), retire: quit, section: overSection(c), after: overWired(c) }); return; }
+  if (TF.isTf(c)) { careerScreen(app, c); return; }
   bookBand(app, proPage(c));
   onPage({ sel: '[data-x],[data-deal],[data-job]', click: (b) => { if (mark(b)) proDecision(app, c); else if (b.dataset.x === 'pro') { K.turnPro(c, signing(c)); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else if (b.dataset.x === 'college') signingDay(app, c); else if (b.dataset.x === 'over') { delete c.ended; proDecision(app, c); } else quit(); } });
 }

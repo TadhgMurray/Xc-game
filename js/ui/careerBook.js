@@ -74,7 +74,7 @@ export function placesOf(c, W) {
 
 /** Where you are, for the head of every page. @param {Career} c @param {Week} W */
 export function whereYou(c, W) {
-  const cls = `${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}`, week = `week ${W.e.week} of ${c.sched[c.sched.length - 1].week}`, trk = W.trk ? (T.isIndoorSeason(c) ? ', indoors' : ', track') : '';
+  const cls = `${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}`, week = `week\u00a0${W.e.week}\u00a0of\u00a0${c.sched[c.sched.length - 1].week}`, trk = W.trk ? (T.isIndoorSeason(c) ? ', indoors' : ', track') : '';
   return `<span class="pc">${cls}, ${c.ath.age}<br>Season ${c.season}${trk}, ${week}</span><span class="ph">${cls}, ${week}</span><br>${fmtTime(K.flat5k(c.ath), 0)} on a flat 5K`;
 }
 
@@ -124,7 +124,7 @@ export function ratingsFar(c, was) {
 }
 /** A time then and now, in large. @param {number} from @param {number} to @param {string} what */
 export function bigTimes(from, to, what) {
-  const d = Math.round(from) - Math.round(to);
+  const d = Math.floor(from) - Math.floor(to);
   return `<div class="bigt"><span>${fmtTime(from, 0)}</span><i>→</i><span>${fmtTime(to, 0)}</span><em${d > 0 ? '' : ' class="sl"'}>${d ? `${Math.abs(d)} s ${d > 0 ? 'faster' : 'slower'}` : 'The same'}<small>${what}</small></em></div>`;
 }
 
