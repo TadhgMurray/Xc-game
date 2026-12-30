@@ -285,7 +285,7 @@ function canvasOf(spr) {
 export class PixelPeople {
   /** @param {PeopleScene} sc */
   constructor(sc) {
-    /** the last picture of each who has stopped past the line @type {WeakMap<object, Sprite>} */ this.rests = new WeakMap();
+    /** the last picture of each who has stopped past the line @type {WeakMap<object, { what: string, spr: Sprite }>} */ this.rests = new WeakMap();
     this.sc = sc;
     // the scene makes its people only once it has a canvas of art pixels (and drops them with it)
     if (!sc.art) throw new Error('PixelPeople: the scene has no art canvas');
@@ -1109,16 +1109,16 @@ export class PixelPeople {
 
   /**
    * A runner who has stopped past the line (afterLine.js), in a pose of its own: at [x, y, s]; key: which, wide: how wide it is, m; draw(g, k) in meters, y up.
-   * The last picture they had stands in for one there is no time to make this frame.
+   * The last picture they had of the same pose stands in for one there is no time to make this frame.
    * @param {CanvasRenderingContext2D} ctx @param {DrawnRunner} r @param {number[]} at @param {{ key: string, wide: number }} P @param {(g: CanvasRenderingContext2D, k: number) => void} draw
    */
   // eslint-disable-next-line max-params -- as side() and back() are
   pose(ctx, r, [x, y, s], { key, wide }, draw) {
     const f = this.f, kTrue = s * this.sc.dpr * f, k = (this.tooBig(kTrue / f) ? pband(this.art.height * (this.tallest() - 0.02)) : pband(kTrue / f)) * f, ck = `z${/** @type {any} */ (r).idx}|${r.ath.id ?? r.ath.name ?? ''}|${key}|${k}`;
-    const last = this.rests.get(r), near = !!last && Math.abs((last.k ?? 0) / k - 1) < 0.3;
+    const what = key.replace(/[^a-z].*/, ''), had = this.rests.get(r), last = had?.what === what ? had.spr : undefined, near = !!last && Math.abs((last.k ?? 0) / k - 1) < 0.3;
     const spr = this.get(ck, () => this.sprite(boxFor(k, f, wide, 2.5), (g, X, Y) => { g.translate(X, Y); g.scale(k, -k); g.lineJoin = 'round'; g.lineCap = 'round'; draw(g, k); }, this.ss(k)), !near || this.bt < 2.5) ?? last;
     if (!spr) return false;
-    if (spr !== last) { spr.k = k; this.rests.set(r, this.instead(last, spr)); }
+    if (spr !== had?.spr) { spr.k = k; this.rests.set(r, { what, spr: this.instead(had?.spr, spr) }); }
     this.put(ctx, spr, x, y, kTrue);
     return true;
   }
