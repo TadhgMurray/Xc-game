@@ -86,6 +86,17 @@
 .pl .tbl-wrap { box-shadow: none; margin: 0; background: none; }
 @media (max-width: 899px) { .daily .at-go { display: none; } }
 
+/* ---------- the start sheet, on the trail sign or the scoreboard ---------- */
+.st-sign { --edge: #2c1a0e; --card: #f6ecd2; --head: #5a3010; --rule: #cbbf9e; --pick: #2f5a2b; } .st-board { --edge: #1a1f30; --card: #fffbef; --head: #1a1f30; --rule: #d9d1b8; --pick: #ab402d; }
+.overlay .card:is(.st-sign, .st-board) { background: var(--card); --bd: var(--edge); }
+:is(.st-sign, .st-board) .st-head { padding: 18px 24px 16px; border-bottom: 4px solid var(--edge); } :is(.st-sign, .st-board) .st-head::before, :is(.st-sign, .st-board) .st-head::after { display: none; }
+.st-sign .st-head { background: repeating-linear-gradient(180deg, #7a4a28 0 26px, #6b3f21 26px 28px); } .st-sign .st-head h3 { color: #ffe3a0; text-shadow: 2px 2px 0 #2c1a0e; } .st-sign .st-line { color: #f7e8c8; }
+.st-board .st-head { background: radial-gradient(#ffffff14 1.2px, transparent 1.6px) 0 0 / 6px 6px, #0d1220; border-bottom-color: #8a94a2; } .st-board .st-head h3 { color: #ffd23f; text-shadow: none; }
+:is(.st-sign, .st-board) .st-sec { border-top: 1px dashed var(--rule); } :is(.st-sign, .st-board) .st-sec > h4 { color: var(--head); }
+.st-sign .st-foot { background: #3a2114; border-top: 3px solid #e8c46a; } .st-board .st-foot { background: #0d1220; border-top: 3px solid #8a94a2; }
+:is(.st-sign, .st-board) .st-foot .btn:not(.go) { border: 0; background: none; box-shadow: none; color: #fff; min-height: 44px; padding: 8px 4px; font: 700 16.5px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; } :is(.st-sign, .st-board) .st-foot .muted { color: #f3e0ba; }
+@media (max-width: 700px) { :is(.st-sign, .st-board) .st-head { padding: 14px 16px 12px; } }
+
 /* ---------- plain lists: friends, records, your profile ---------- */
 .lk-plain { --card: #fffbef; --rule: #d9d1b8; --pick: #2a6a2c; }
 .lk-plain .pl:not(td) { box-shadow: none; border-top: 3px solid var(--ink); margin-bottom: 24px; }

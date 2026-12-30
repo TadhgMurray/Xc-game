@@ -17,7 +17,6 @@ import { courseRating, courseParts, conditions, raceDay, dayParts, secText } fro
 import { sound } from '../audio.js';
 import { music } from '../music/index.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
-import { courseLook } from './look.js';
 import { cutBrief } from './cutHud.js';
 import { tempoWord } from '../sim/easyRace.js';
 
@@ -222,8 +221,8 @@ function dayLine(race) {
  */
 export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false }) {
   const note = courseNote(race);
-  return `<div class="card sheetc">
-      <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
+  return `<div class="card sheetc st-${race.course.track ? 'board' : 'sign'}">
+      <div class="st-head"><h3>${esc(race.course.name)}</h3>
         <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(dayLine(race))}.</p></div>
       <div class="st-body">
         <div>${assist && onTouch() && firstRace() ? firstKeys() : ''}${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>

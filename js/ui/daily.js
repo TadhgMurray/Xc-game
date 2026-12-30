@@ -62,14 +62,15 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   if (!c || !race) { app.home(); return; }
   const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
   aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), wx: seasonDay(c, race.forecast), solo: true }); // (its ground begun while you read)
-  const fc = race.forecast, when = hourText(race), row = (/** @type {string} */ label, /** @type {string | number} */ v, cls = '') => `<div class="pl-row${cls}"><b>${label}</b><i>${v}</i></div>`;
+  // the weather, and on a line of its own what may fall
+  const fc = race.forecast, said = fc ? forecastShort(fc) : '', may = /^(.*), (\d+%) chance of (\S+) ?(.*)$/.exec(said), sky = may ? may.slice(1) : said ? [said] : [], when = hourText(race), row = (/** @type {string} */ label, /** @type {string | number} */ v, cls = '') => `<div class="pl-row${cls}"><b>${label}</b><i>${v}</i></div>`;
   const go = mine ? `${mine[1] ? '<button class="btn go" data-o="share">Share</button>' : ''}<button class="${mine[1] ? 'lk-a' : 'btn go'}" data-o="race">Run it again</button>` : '<button class="btn go" data-o="race">To the start line</button>';
   bandPage(app, {
     look: { k: 'trail', scene: 'xc-2' }, crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', pageCls: 'daily',
     head: `<p class="lead">${dayName(today)}${mine ? `. The next one is up at ${nextAt(today)}.` : ''}</p>`, foot: `<div class="foot-bar at-foot">${go}</div>`,
     body: `<div class="pl daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
       <div><div class="pl q-card"><div class="meta"><h3>${esc(c.name)}</h3><div class="where">${esc(c.place)}</div></div>
-        ${row('Race', `${esc(DIVS[d.div].label)}, ${esc(xcDist(race.D))}`)}${row('Starters', race.runners.length)}${when ? row('Start', esc(when)) : ''}${fc ? row('Weather', esc(forecastShort(fc))) : ''}${
+        ${row('Race', `${esc(DIVS[d.div].label)}, ${esc(xcDist(race.D))}`)}${row('Starters', race.runners.length)}${when ? row('Start', esc(when)) : ''}${sky.length ? row('Weather', esc(sky[0])) + (sky[1] ? row(sky[2][0].toUpperCase() + sky[2].slice(1), esc(`${sky[1]} chance${sky[3] ? `, ${sky[3]}` : ''}`)) : '') : ''}${
         mine ? row('Your counted try', tryText(mine), ' me') : row('Your tries', 'First one counts')}${run || best > 1 ? row('In a row', `${run} ${run === 1 ? 'day' : 'days'}${best > run ? `, best ${best}` : ''}`) : ''}
         <div class="at-go">${go}</div></div>
       ${before.length ? `<div class="pl"><h3 class="pl-h">${before.length > 1 ? `Your last ${before.length} races` : 'Your last race'}</h3>${before.map((t) => { const x = dailyOn(t[0]); return `<div class="pl-row"><span><b>${esc(courseOf(x.course)?.name ?? '')}</b><small>${dayName(t[0], true)}, ${esc(DIVS[x.div].short)}</small></span><i>${tryText(t)}</i></div>`; }).join('')}</div>` : ''}</div>

@@ -11,7 +11,6 @@ import { setText } from './patch.js';
 import { $, $opt } from './screenTypes.js';
 import { sound } from '../audio.js';
 import { music } from '../music/index.js';
-import { courseLook } from './look.js';
 import { onTouch, viewPickers } from './raceSheet.js';
 
 /** @typedef {import('../sim/sprintRace.js').SprintRace} SprintRace */
@@ -123,7 +122,7 @@ export function laneTable(race, meet) {
 export function sheetHtml(race, meet) {
   const t = hourText(race), c = race.course, H = race.spec.hurdles;
   const what = [`${esc(raceDiv(race.div))} ${esc(race.spec.name)}. ${esc(meet.roundText)}.`, H ? `${H.n} hurdles, ${Math.round(H.H * 100)} cm.` : '', meet.rule].filter(Boolean).join(' ');
-  return `<div class="card sheetc"><div class="st-head" style="${courseLook(c)}"><h3>${esc(meet.meetName || c.name)}</h3><p class="st-line">${what}<br>${esc(t ? `${t[0].toUpperCase()}${t.slice(1)}.` : c.place)}</p></div>
+  return `<div class="card sheetc st-board"><div class="st-head"><h3>${esc(meet.meetName || c.name)}</h3><p class="st-line">${what}<br>${esc(t ? `${t[0].toUpperCase()}${t.slice(1)}.` : c.place)}</p></div>
     <div class="st-body"><div><div class="st-sec"><h4>Lane draw</h4>${laneTable(race, meet)}</div></div>
       <div>${race.me ? `<div class="st-sec"><h4>Controls</h4>${sprintKeys(race)}</div>` : ''}<div class="st-sec"><h4>Settings</h4>${viewPickers()}${sound.panel()}${music.panel()}</div></div></div>
     <div class="st-foot"><button class="btn go" data-o="go">${race.me ? 'To the blocks' : 'Watch it'}</button><button class="btn ghost" data-o="quit">Back to setup</button></div></div>`;
