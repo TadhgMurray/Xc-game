@@ -22,7 +22,7 @@ import { bandPage } from './pageKit.js';
 // every few seconds, and the first list usually comes at once). MIN_MS: it waits at least this
 // long, so a fuller race heard a moment later still wins.
 const LOOK_MS = 3500, MIN_MS = 1200;
-const LOOKING = '<p class="mp-wait-line"><span class="mp-spin"></span>Looking for races…</p>';
+const LOOKING = '<p class="pl-row"><span class="mp-spin"></span>Looking for races…</p>';
 
 /** the words a listing is shown and searched by @param {Listing} x */
 function describe(x) {
@@ -48,10 +48,7 @@ async function openDir() {
 function rowHtml(x) {
   const w = describe(x), open = isOpen(x);
   const state = x.ph === 'race' ? '. Racing now' : '. On the results';
-  return `<li><button class="mp-row-btn" data-code="${esc(x.code)}"${open ? '' : ' disabled'}>
-        <b>${esc(w.title)}</b><span class="mp-n">${x.n} of ${x.max}</span>
-        <small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}. ${x.speed}×.</small>
-        <small>Host: ${esc(w.host)}${open ? '' : state}</small></button></li>`;
+  return `<button class="pl-row" data-code="${esc(x.code)}"${open ? '' : ' disabled'}><span><b>${esc(w.title)}</b><small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}. ${x.speed}×.</small><small>Host: ${esc(w.host)}${open ? '' : state}</small></span><i>${x.n} of ${x.max}</i></button>`;
 }
 
 /** @param {App} app @param {Deps} d */
@@ -62,12 +59,12 @@ export async function browseRaces(app, d) {
   let q = '', first = true;
   const stop = () => { B?.stop(); B = null; };
   bandPage(app, {
-    screen: 'mp-browse', pageCls: 'mp-lobby',
+    look: { k: 'plain' }, screen: 'mp-browse',
     crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
     title: 'Open races',
-    body: `<div class="mp-search"><label class="label" for="br-q">Search</label><input type="search" id="br-q" autocomplete="off" placeholder="Course, division, event or host"></div>
-      <div id="br-list">${LOOKING}</div>
-      <div class="btn-row"><button class="btn go" data-o="quick">Quick join</button><button class="btn" data-o="host">Host a race</button></div>`,
+    body: `<div class="pl"><label class="c-find"><input type="search" id="br-q" autocomplete="off" placeholder="Course, division, event or host" aria-label="Search"></label></div>
+      <div class="pl" id="br-list">${LOOKING}</div>
+      <div class="btn-row"><button class="btn go" data-o="quick">Quick join</button><button class="lk-a" data-o="host">Host a race</button></div>`,
   });
   const page = $('#scr-page');
   page.onchange = page.onkeydown = null;
@@ -76,8 +73,8 @@ export async function browseRaces(app, d) {
     /** @type {Listing[]} */
     const all = B.list(), shown = all.filter((x) => matches(x, q));
     if (!all.length) {
-      el.innerHTML = first ? LOOKING : '<p>No open races right now.</p>';
-    } else el.innerHTML = shown.length ? `<ul class="mp-browse">${shown.map(rowHtml).join('')}</ul>` : `<p>No open race matches "${esc(q)}".</p>`;
+      el.innerHTML = first ? LOOKING : '<p class="pl-row">No open races right now.</p>';
+    } else el.innerHTML = shown.length ? shown.map(rowHtml).join('') : `<p class="pl-row">No open race matches "${esc(q)}".</p>`;
   };
   page.onclick = (/** @type {MouseEvent} */ e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button'); if (!b) return;
@@ -96,7 +93,7 @@ export async function browseRaces(app, d) {
   if (d.stale(f)) { chan?.leave(); return; }
   if (!chan) {
     const el = $('#br-list');
-    if (el) el.innerHTML = '<p>Couldn\'t reach the list of races. Try again in a moment, or join with a code.</p>';
+    if (el) el.innerHTML = '<p class="pl-row">Couldn\'t reach the list of races. Try again in a moment, or join with a code.</p>';
     return;
   }
   B = new Browser(chan, { ok: CHECKS, onChange: () => draw() });

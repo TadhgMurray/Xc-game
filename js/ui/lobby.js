@@ -8,7 +8,7 @@ import { evMeters, evShort } from '../data/events.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { WEATHERS, wxAt, wxChoices } from '../sim/forecast.js';
 import { HOURS, PICKS, clockText, hourOfSetup, startTime } from '../data/hours.js';
-import { KIT_KEYS } from '../game/multi.js';
+import { KIT_KEYS, kitOf } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
 import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
@@ -24,7 +24,6 @@ import { factsRow } from './facts.js';
 import { measureFor, pickSpeed, speedFact, speedRow } from './netSpeed.js';
 import { stepCost } from './paceTrial.js';
 import { sharedEntry } from './mpCareer.js';
-import { hasShared } from '../game/mpCareer.js';
 import { leagueEntry } from './league.js';
 import { loadProfiles, activeProfile } from '../game/profiles.js';
 import { publicId } from './profile.js';
@@ -33,7 +32,7 @@ import { findBox, findCourses, foundLine } from './courseFind.js';
 import { askHere, numberIn, sayHere } from '../net/here.js';
 import { holdSeat, takeSeat } from '../net/seat.js';
 import { noTag } from './playerNo.js';
-import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './pageKit.js';
+import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage, footBar, nameTyped, part, partTabs, pressRow, setRow } from './pageKit.js';
 import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, teamDot, teamsOf } from './lobbyTeams.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -78,7 +77,7 @@ const newFlow = () => ++flow;
 const stale = (/** @type {number} */ f) => f !== flow;
 /** @param {App} app @param {Me} me */
 const deps = (app, me) => ({
-  me, flow: newFlow, stale, back: (note = '') => multiEntry(app, note),
+  me, flow: newFlow, stale, back: (note = '') => onlinePage(app, note),
   /** @param {string} code @param {{ quick?: string[] | null }} [opts] */
   join: (code, opts) => joinRace(app, me, code, opts),
   /** @param {{ pub?: boolean }} [opts] */
@@ -87,17 +86,22 @@ const deps = (app, me) => ({
 });
 
 // --- the way in -------------------------------------------------------------------------
+/** @param {string} go @param {string} t @param {string} sub */
+const wayRow = (go, t, sub) => `<button class="pl-row" data-go="${go}"><span><b>${t}</b><small>${sub}</small></span></button>`;
 /** @param {Me} me */
-const onlineHtml = (me) => `<div id="lb-me">${meEditor(me)}</div>
-  <div class="btn-row mp-ways"><button class="btn go" data-go="quick">Quick join</button><button class="btn" data-go="browse">Find a race</button><button class="btn" data-go="host">Host a race</button></div>
-  <div class="mp-join"><label class="label" for="lb-code">Or join with a code</label><div class="mp-join-row"><input type="text" id="lb-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="btn" data-go="join">Join</button></div></div>`;
+const onlineHtml = (me) => `<div class="g2"><div class="pl"><button class="pl-row" data-go="quick"><span><b>Quick join</b><small>The fullest open race, or a new one of yours</small></span></button>${wayRow('browse', 'Find a race', 'Every open race')}${wayRow('host', 'Host a race', 'With a code and a link for friends')}
+    <div class="pl-row in"><label for="lb-code"><b>Join with a code</b></label><input type="text" id="lb-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="btn go" data-go="join">Join</button></div></div>
+  <div class="pl"><h3 class="pl-h">You</h3><div id="lb-me">${meEditor(me)}</div></div></div>`;
 
 /** @param {App} app @param {Me} me @param {HTMLElement} b */
 function onEntry(app, me, b) {
   if (b.dataset.nav === 'home') { newFlow(); return app.home(); }
+  if (b.dataset.nav === 'friends') { newFlow(); return multiEntry(app); }
+  if (rowClick(b)) return;
   if (meClick(me, b)) { saveMe(me); setMe(me); return; }
   const go = b.dataset.go;
   if (!go) return;
+  if (go === 'online') return onlinePage(app);
   if (go === 'shared') return sharedEntry(app);
   if (go === 'league') return leagueEntry(app);
   if (go === 'team') return import('./teamCareer.js').then((m) => m.teamEntry(app));
@@ -116,30 +120,31 @@ function onEntry(app, me, b) {
   }
 }
 
-/** @param {App} app @param {string} [note] @param {{ join?: string, pid?: string, key?: string }} [opts] pid, key: who they were in it */
-export function multiEntry(app, note = '', opts = {}) {
+/** Race friends: every way there is. @param {App} app */
+export function multiEntry(app) {
   newFlow();
   const me = myself();
   bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race friends',
-    pageCls: 'mp-entry', screen: 'mp-entry',
-    body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-      <div class="grid2">
-        <div><h3>Online</h3><div id="lb-online"><p class="muted">Checking for a connection…</p></div></div>
-        <div><h3>One screen</h3><p>Two to four players. Players 3 and 4 need a controller. On a phone it's two, held sideways.</p><div class="btn-row"><button class="btn go" data-go="local">Set up a race</button></div></div>
-      </div>
-      <div class="grid2 mp-careers">
-        <div><h3>Shared career</h3><p>A runner each, taking turns on this device.</p><div class="btn-row"><button class="btn go" data-go="shared">${hasShared() ? 'Continue' : 'Start one'}</button></div></div>
-        <div><h3>League</h3><p>Everyone has their own career, and your runners meet in races.</p><div class="btn-row"><button class="btn" data-go="league">Leagues</button></div></div>
-        <div><h3>Team career</h3><p>One team, a runner each, on your own phones.</p><div class="btn-row"><button class="btn" data-go="team">Team careers</button></div></div>
-      </div>`,
+    look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race friends', pageCls: 'g2', screen: 'mp-entry',
+    body: `<div class="pl"><h3 class="pl-h">Race</h3>${wayRow('online', 'Online', 'Friends on their own phones or computers')}${wayRow('local', 'One screen', 'Two to four players')}</div>
+      <div class="pl"><h3 class="pl-h">Career</h3>${wayRow('shared', 'Shared career', 'A runner each, taking turns on this device')}${wayRow('league', 'League', 'A career each. Your runners meet in races')}${wayRow('team', 'Team career', 'One team, a runner each, on your own phones')}</div>`,
   });
-  const page = onPage({ click: (b) => onEntry(app, me, b), key: (e, t) => { if (e.key === 'Enter' && t.id === 'lb-code') q('[data-go=join]', page)?.click(); } });
+  onPage({ click: (b) => onEntry(app, me, b) });
+}
+/** Racing online: who you are, and the ways in. @param {App} app @param {string} [note] @param {{ join?: string, pid?: string, key?: string }} [opts] pid, key: who they were in it */
+function onlinePage(app, note = '', opts = {}) {
+  newFlow(); meRow = setupRow = ''; lbTab = 'race';
+  const me = myself();
+  bandPage(app, {
+    look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-nav="friends">← Race friends</button>', title: 'Online', screen: 'mp-online',
+    body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}<div id="lb-online"><div class="pl"><p class="pl-row">Checking for a connection…</p></div></div>`,
+  });
+  const page = onPage({ click: (b) => onEntry(app, me, b), input: (t) => { if (t.id === 'lb-name') nameTyped(t); }, key: (e, t) => { if (e.key === 'Enter' && t.id === 'lb-code') q('[data-go=join]', page)?.click(); } });
   const f = flow;
   pickTransport().then(async (/** @type {unknown} */ tr) => {
     const box = q('#lb-online');
     if (!box || stale(f)) return;
-    if (!tr) { box.innerHTML = `<p>${OFFLINE}</p>`; return; }
+    if (!tr) { box.innerHTML = `<div class="pl"><p class="pl-row">${OFFLINE}</p></div>`; return; }
     if (!mine().name) { const n = await profileName(); if (n) me.name = cleanName(n); }
     if (stale(f) || !q('#lb-online')) return;
     box.innerHTML = onlineHtml(me);
@@ -155,7 +160,7 @@ export function joinFromLink(app) {
     if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u.href); }
   } catch { return false; }
   if (!code) return false;
-  multiEntry(app, '', { join: code });
+  onlinePage(app, '', { join: code });
   return true;
 }
 /** a page loaded again in the middle of an online race goes back to it @param {App} app */
@@ -163,21 +168,30 @@ export function backToRace(app) {
   const s = takeSeat();
   if (s?.kind === 'team') void import('./teamLive.js').then((m) => m.backToTeamRace(app, s));
   else if (s?.kind === 'league') void import('./leagueLive.js').then((m) => m.backToLeagueRace(app, s));
-  else if (s) multiEntry(app, '', { join: s.code, pid: s.pid, key: s.key });
+  else if (s) onlinePage(app, '', { join: s.code, pid: s.pid, key: s.key });
 }
 /** @param {string} code */
 export function inviteLink(code) {
   try { const u = new URL(location.href); u.hash = ''; u.searchParams.set('join', code); return u.href; } catch { return ''; }
 }
 
+/** the row of your own settings that is open, and of the race's */
+let meRow = '', setupRow = '';
+/** a row of either pressed @param {HTMLElement} b */
+function rowClick(b) {
+  if (!b.dataset.row) return false;
+  const on = pressRow(b);
+  if (b.closest('#lb-me')) meRow = on; else setupRow = on;
+  return true;
+}
 /** @param {Me} me @param {boolean} [locked] @param {boolean} [teamsOn] the host has made teams: no uniform to pick */
 function meEditor(me, locked = false, teamsOn = false) {
   const off = locked ? ' disabled' : '';
   return `<div class="mp-me${locked ? ' locked' : ''}">
-    <div><label class="label" for="lb-name">Your name</label><input type="text" id="lb-name" value="${esc(me.name)}" maxlength="24" autocomplete="off"${off}></div>
-    <div class="mp-kitrow"${teamsOn ? ' hidden' : ''}><span class="label">Uniform</span><div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div></div>
-    <div><span class="label">Level</span><div class="seg">${LVLS().map((l) => `<button data-lvl="${l.k}" class="${me.level === l.k ? 'on' : ''}"${off}>${l.label}</button>`).join('')}</div></div>
-    <div><span class="label">Strength</span><div class="chips">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="chip ${me.str === k ? 'on' : ''}" data-str="${k}" title="${esc(t.sub)}"${off}>${t.label}</button>`).join('')}</div></div>
+    ${setRow('name', 'Your name', esc(me.name), `<input type="text" id="lb-name" value="${esc(me.name)}" maxlength="24" autocomplete="off" aria-label="Your name"${off}>`, meRow)}
+    <div class="mp-kitrow"${teamsOn ? ' hidden' : ''}>${setRow('kit', 'Uniform', esc(kitOf(me.kit).label), `<div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div>`, meRow)}</div>
+    ${setRow('lvl', 'Level', LVLS().find((l) => l.k === me.level)?.label ?? '', `<div class="seg">${LVLS().map((l) => `<button data-lvl="${l.k}" class="${me.level === l.k ? 'on' : ''}"${off}>${l.label}</button>`).join('')}</div>`, meRow)}
+    ${setRow('str', 'Strength', esc(STRS()[me.str]?.label ?? ''), `<div class="seg">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="${me.str === k ? 'on' : ''}" data-str="${k}"${off}>${t.label}</button>`).join('')}</div><p class="q-note">${esc(STRS()[me.str]?.sub ?? '')}</p>`, meRow)}
   </div>`;
 }
 /** @param {Me} me @param {boolean} [locked] */
@@ -195,7 +209,7 @@ function readName(me) { const i = /** @type {HTMLInputElement | null} */ (q('#lb
 // --- connecting ---------------------------------------------------------------------------
 /** @param {App} app @param {string} text @param {() => void} onCancel */
 function connecting(app, text, onCancel) {
-  bandPage(app, { crumbs: '<button class="btn ghost small" data-o="cancel">← Cancel</button>', title: 'Race friends', pageCls: 'mp-lobby', screen: 'mp-connecting', body: `<p class="mp-wait-line"><span class="mp-spin"></span>${esc(text)}</p>` });
+  bandPage(app, { look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-o="cancel">← Cancel</button>', title: 'Race friends', pageCls: 'mp-lobby', screen: 'mp-connecting', body: `<div class="pl"><p class="pl-row"><span class="mp-spin"></span>${esc(text)}</p></div>` });
   onPage({ sel: '[data-o=cancel]', click: () => { newFlow(); onCancel(); } });
 }
 /** @returns {Setup} */
@@ -255,7 +269,7 @@ function goLobby(app, S, note = '') {
     ui(L).told = true;
   }
   watchLeave(L);
-  if (L.closed) return multiEntry(app, note);
+  if (L.closed) return onlinePage(app, note);
   return L instanceof HostSession ? hostLobby(app, L, note) : guestLobby(app, L, note);
 }
 /** @param {Session} S @returns {Session} */
@@ -288,13 +302,13 @@ async function freeRoom(tr, f) {
 async function hostRace(app, me, { pub = false } = {}) {
   saveMe(me);
   const f = newFlow();
-  connecting(app, 'Setting up your race…', () => multiEntry(app));
+  connecting(app, 'Setting up your race…', () => onlinePage(app));
   const tr = await pickTransport();
   if (stale(f)) return;
-  if (!tr) return multiEntry(app, OFFLINE);
+  if (!tr) return onlinePage(app, OFFLINE);
   const room = await freeRoom(tr, f);
   if (room === undefined) return;
-  if (!room) return multiEntry(app, NO_CONNECT);
+  if (!room) return onlinePage(app, NO_CONNECT);
   const saved = mine();
   const S = new HostSession(room.chan, { pid: makePid(), code: room.code, me, kits: KIT_KEYS, ok: CHECKS, setup: { hour: 'random', wx: 'random', far: true, .../** @type {Setup} */ (saved.setup ?? defaultSetup()) }, pub, lobby: { name: saved.lname ?? '' } });
   void sayHere(room.code, S.pid);
@@ -305,14 +319,14 @@ async function hostRace(app, me, { pub = false } = {}) {
 async function joinRace(app, me, code, { quick = null, pid, key } = {}) {
   saveMe(me);
   const f = newFlow();
-  connecting(app, `Joining race ${code}…`, () => multiEntry(app));
+  connecting(app, `Joining race ${code}…`, () => onlinePage(app));
   const tr = await pickTransport();
   if (stale(f)) return;
-  if (!tr) return multiEntry(app, OFFLINE);
+  if (!tr) return onlinePage(app, OFFLINE);
   let chan;
   try { chan = await openRoom(tr, code, undefined, key); } catch (e) { console.warn(e); }
   if (stale(f)) { chan?.leave(); return; }
-  if (!chan) return quick ? quickJoin(app, deps(app, me), quick) : multiEntry(app, NO_CONNECT);
+  if (!chan) return quick ? quickJoin(app, deps(app, me), quick) : onlinePage(app, NO_CONNECT);
   const S = new GuestSession(chan, { pid: pid ?? makePid(), again: !!pid, code, me, kits: KIT_KEYS, ok: CHECKS, handoff: true });
   void sayHere(code, S.pid);
   ui(S).quick = quick;
@@ -389,8 +403,11 @@ function copyLink(app) {
   const pick = () => { i.focus(); i.select(); try { if (document.execCommand('copy')) return done(); } catch { /* no copy */ } app.toast('Copy the link from the box.'); };
   try { navigator.clipboard.writeText(i.value).then(done, pick); } catch { pick(); }
 }
+/** the part of the lobby a phone shows */
+let lbTab = 'race';
+const lobbyTabs = () => partTabs([['race', 'Race'], ['who', 'Runners'], ['chat', 'Chat']], lbTab);
 /** @param {boolean} on */
-const chatBlock = (on) => `<div class="mp-chat"><h3>Chat</h3><div class="mp-chat-log" id="lb-chat" aria-live="polite"></div><div class="mp-chat-row"><input type="text" id="lb-say" maxlength="${CHAT_LEN}" autocomplete="off" placeholder="${on ? 'Say something' : 'Chat is off while a race is on'}"${on ? '' : ' disabled'} aria-label="Chat"><button class="btn" data-o="say"${on ? '' : ' disabled'}>Send</button></div></div>`;
+const chatBlock = (on) => `<div class="mp-chat pl"><h3 class="pl-h">Chat</h3><div class="mp-chat-log" id="lb-chat" aria-live="polite"></div><div class="mp-chat-row"><input type="text" id="lb-say" maxlength="${CHAT_LEN}" autocomplete="off" placeholder="${on ? 'Say something' : 'Chat is off while a race is on'}"${on ? '' : ' disabled'} aria-label="Chat"><button class="btn" data-o="say"${on ? '' : ' disabled'}>Send</button></div></div>`;
 /** @param {Chat[]} log @param {string} myPid */
 function chatLines(log, myPid) {
   const el = q('#lb-chat');
@@ -400,6 +417,7 @@ function chatLines(log, myPid) {
   el.dataset.k = key;
   el.innerHTML = log.length ? log.map((c) => `<p class="${c.p === myPid ? 'me' : ''}"><b>${esc(c.nm)}</b> ${esc(c.t)}</p>`).join('') : '<p class="muted">Nothing said yet.</p>';
   el.scrollTop = el.scrollHeight;
+  if (log.length) q('[data-pt=chat]:not(.on)')?.classList.add('new');
 }
 /** @param {App} app @param {Session} S */
 function sendChat(app, S) {
@@ -415,22 +433,24 @@ const lobbyPage = (app, S, click) => onPage({
   click: (b) => {
     if (b.dataset.o === 'copy') return copyLink(app);
     if (b.dataset.o === 'say') return sendChat(app, S);
+    if (b.dataset.pt) { lbTab = b.dataset.pt; return; }
+    if (rowClick(b)) return;
     return click(b);
   },
 });
 /** @param {Session} S @param {Me} me */
 function typedName(S, me) {
+  const t = /** @type {HTMLInputElement | null} */ (q('#lb-name')); if (t) nameTyped(t);
   const u = ui(S); readName(me); clearTimeout(u.nameT);
   u.nameT = setTimeout(() => { if (S.closed) return; saveMe(me); S.setMe(me); }, 400);
 }
 
 /** ordinary or guillotine, and how hard the cuts are: where there's room for them @param {HostSession} S @param {Setup} s
- * @param {(k: string, opts: ReadonlyArray<readonly [string, string]>, on: string) => string} seg */
+ * @param {(k: string, label: string, opts: ReadonlyArray<readonly [string, string]>, on: string) => string} seg */
 function rulesRows(S, s, seg) {
   if (!cutsIn({ ...s, cuts: 'standard' })) return '';
-  const rows = `<div><span class="label">Rules</span>${seg('rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']], s.cuts ? 'cuts' : 'race')}</div>`;
-  if (!s.cuts) return rows;
-  return `${rows}<div><span class="label">Cuts</span>${seg('cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="muted mp-small" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p></div>`;
+  const rows = seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']], s.cuts ? 'cuts' : 'race');
+  return s.cuts ? `${rows}${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="pl-note" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p>` : rows;
 }
 /** the courses that fit what's typed in the search, to tap @param {string} find */
 function foundCourses(find) {
@@ -446,21 +466,23 @@ const wxShown = (s) => (s.weather === 'settled' ? 'settled' : wxAt({ id: s.place
 /** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
-  const seg = (/** @type {string} */ k, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`;
+  const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => setRow(k, label, opts.find((o) => o[0] === on)?.[1] ?? '', `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`, setupRow);
+  const place = `${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="seg" data-s="place" id="lb-found"></div>`}<label class="pl-row sel"><b>${trk ? 'All stadiums' : 'All courses'}</b><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+  const name = or(S.lobby.name, `${meOf(S).name}'s race`);
   return `<div class="mp-set">
-    <div>${seg('kind', [['xc', 'Cross country'], ['track', 'Track']], trk ? 'track' : 'xc')}</div>
-    <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="chips small" data-s="place" id="lb-found"></div>`}</div>
-    <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
-    ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
-    ${!trk && c && distancesOf(c).length > 1 ? `<div><span class="label">Distance</span>${seg('dist', distancesOf(c).map((d) => [d, esc(xcDist(d))]), pickedDistance(c, s.div, s.dist))}</div>` : ''}
-    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}</div>
+    ${seg('kind', 'Sport', [['xc', 'Cross country'], ['track', 'Track']], trk ? 'track' : 'xc')}
+    ${setRow('place', trk ? 'Stadium' : 'Course', esc(c?.name ?? ''), place, setupRow)}
+    ${seg('div', 'Division', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}
+    ${trk ? seg('ev', 'Event', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev) : ''}
+    ${!trk && c && distancesOf(c).length > 1 ? seg('dist', 'Distance', distancesOf(c).map((d) => [d, esc(xcDist(d))]), pickedDistance(c, s.div, s.dist)) : ''}
+    ${seg('field', 'Field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}
     ${rulesRows(S, s, seg)}
-    ${cutsIn(s) ? '' : teamsBlock(s, tier)}
-    ${c?.indoor ? '' : `<div><span class="label">Time of day</span>${seg('hour', PICKS, s.hour ?? 'random')}</div>`}
-    ${c?.indoor ? '' : `<div><span class="label">Weather</span>${seg('wx', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}</div>`}
-    <div id="lb-speed">${speedOf(S)}</div>
-    <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}</div>
-    <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>
+    ${cutsIn(s) ? '' : setRow('teams', 'Teams', esc(teamsFact(s)), teamsBlock(s, tier), setupRow)}
+    ${c?.indoor ? '' : seg('hour', 'Time of day', PICKS, s.hour ?? 'random')}
+    ${c?.indoor ? '' : seg('wx', 'Weather', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}
+    ${setRow('speed', 'Speed', esc(speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (S.list()), fieldSize(s, /** @type {Player[]} */ (S.list())))), `<div id="lb-speed">${speedOf(S)}</div>`, setupRow)}
+    ${seg('pub', 'Who can join', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}
+    ${setRow('lname', 'Race name', esc(name), `<input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}" aria-label="Race name">`, setupRow)}
   </div>`;
 }
 /** @param {Setup} cur @param {string} k @param {string} v */
@@ -549,12 +571,11 @@ function hostLobby(app, S, note = '') {
   };
   const render = () => {
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: esc(or(S.lobby.name, 'Your race')),
+      look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: esc(or(S.lobby.name, 'Your race')),
       head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-host',
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
-        <div class="grid2"><div><h3>The race</h3>${setupHtml(S)}</div><div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, false, !!teamsOf(S.lobby.setup).length)}</div></div></div>
-        ${chatBlock(!noChat(S.lobby))}
-        <div class="q-go"><button class="btn go" id="lb-start">${S.lobby.rid ? 'Race again' : 'Start the race'}</button><span id="lb-wait" class="muted"></span></div>`,
+        ${lobbyTabs()}<div class="g2"><div ${part('race', lbTab)}><div class="pl"><h3 class="pl-h">The race</h3>${setupHtml(S)}</div></div><div><div ${part('who', lbTab)}><div class="pl"><h3 class="pl-h">Runners</h3><div id="lb-players"></div></div><div class="pl"><h3 class="pl-h">You</h3><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, false, !!teamsOf(S.lobby.setup).length)}</div></div></div><div ${part('chat', lbTab)}>${chatBlock(!noChat(S.lobby))}</div></div></div>`,
+      foot: footBar('<span id="lb-wait"></span>', '', `<button class="btn go" id="lb-start">${S.lobby.rid ? 'Race again' : 'Start the race'}</button>`),
     });
     list(); waitLine(); chatLines(S.chat, S.pid);
   };
@@ -581,7 +602,7 @@ function hostLobby(app, S, note = '') {
   pageOn(S, 'chat', (/** @type {Chat[]} */ log) => chatLines(log, S.pid));
   pageOn(S, 'yield', () => goLobby(app, S, "Another player has this lobby now, so you're in it as a guest."));
   const page = lobbyPage(app, S, (b) => {
-    if (b.dataset.o === 'leave') { clearPage(S); closeSession(S); return multiEntry(app); }
+    if (b.dataset.o === 'leave') { clearPage(S); closeSession(S); return onlinePage(app); }
     if (b.dataset.kick) return kick(b.dataset.kick);
     if (T.click(b)) return;
     const g = /** @type {HTMLElement | null} */ (b.closest('[data-s]'));
@@ -608,6 +629,7 @@ function hostLobby(app, S, note = '') {
       if (S.closed || !q('#lb-lname')) return;
       S.setName(t.value); store.set(MY, { ...mine(), lname: S.lobby.name });
       const h = q('.band h2'); if (h) h.textContent = or(S.lobby.name, 'Your race');
+      nameTyped(t);
     }, 400);
   };
 }
@@ -622,7 +644,7 @@ function startHost(app, S) {
   const info = S.start((Math.random() * 2 ** 31) | 0, { later: true });
   const race = Object.assign(buildMpRace(setupOf(info), /** @type {Player[]} */ (info.players)), { online: true });
   Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
-  const leave = () => { closeSession(S); multiEntry(app); };
+  const leave = () => { closeSession(S); onlinePage(app); };
   pageOn(S, 'yield', () => { stopListing(S); });
   keepSeat(S, race);
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
@@ -654,7 +676,7 @@ function phaseLine(L, pid) {
   return inRace(L, pid) ? 'The host starts the race when everyone is ready.' : 'Joining…';
 }
 /** @param {Me} me @param {Lobby} L */
-function readyLabel(me, L) { if (me.ready) return 'Ready. Tap to change something'; return L.rid ? 'Ready for another' : "I'm ready"; }
+function readyLabel(me, L) { if (me.ready) return 'Change something'; return L.rid ? 'Ready for another' : "I'm ready"; }
 /** @param {string} why */
 const goneLine = (why) => (why === 'offline' ? 'Lost the connection to that race.' : 'The host has left, so that race is off.');
 
@@ -673,13 +695,13 @@ function guestLobby(app, S, note = '') {
   const render = () => {
     const L = /** @type {Lobby | null} */ (S.lobby);
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: L ? esc(or(L.name, 'In the lobby')) : 'Joining',
+      look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: L ? esc(or(L.name, 'In the lobby')) : 'Joining',
       head: L ? codeBlock(S) : '', pageCls: 'mp-lobby', screen: 'mp-guest', // (a code to pass on once there is a race behind it)
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
-        ${L ? `<div class="grid2"><div><h3>The race</h3><div id="lb-setup">${setupFacts(L.setup, L.pl)}</div><p class="muted" id="lb-phase">${phaseLine(L, S.pid)}</p><div id="lb-watch">${watchBtn(L, S.pid)}</div></div>
-          <div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, me.ready, !!teamsOf(L.setup).length)}</div></div></div>
-          ${chatBlock(canChat(L, S.pid))}<div class="q-go"><button class="btn go ${me.ready ? 'on' : ''}" id="lb-ready">${readyLabel(me, L)}</button></div>`
-        : `<p class="mp-wait-line"><span class="mp-spin"></span>Looking for race <b>${esc(S.code)}</b>…</p>`}`,
+        ${L ? `${lobbyTabs()}<div class="g2"><div><div ${part('race', lbTab)}><div class="pl"><h3 class="pl-h">The race</h3><div id="lb-setup">${setupFacts(L.setup, L.pl)}</div></div></div><div ${part('chat', lbTab)}>${chatBlock(canChat(L, S.pid))}</div></div>
+          <div ${part('who', lbTab)}><div class="pl"><h3 class="pl-h">Runners</h3><div id="lb-players"></div></div><div class="pl"><h3 class="pl-h">You</h3><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, me.ready, !!teamsOf(L.setup).length)}</div></div></div></div>`
+        : `<div class="pl"><p class="pl-row"><span class="mp-spin"></span>Looking for race ${esc(S.code)}…</p></div>`}`,
+      foot: L ? footBar(`<span id="lb-phase">${phaseLine(L, S.pid)}</span>`, '', `<span id="lb-watch">${watchBtn(L, S.pid)}</span><button class="btn go ${me.ready ? 'on' : ''}" id="lb-ready">${readyLabel(me, L)}</button>`) : '',
     });
     if (L) { list(L); chatLines(L.chat, S.pid); }
   };
@@ -687,7 +709,7 @@ function guestLobby(app, S, note = '') {
   const out = (/** @type {string} */ msg, retry = false) => {
     clearPage(S); closeSession(S);
     const quick = ui(S).quick;
-    if (retry && quick && quick.length < 3) quickJoin(app, deps(app, myself()), quick); else multiEntry(app, msg);
+    if (retry && quick && quick.length < 3) quickJoin(app, deps(app, myself()), quick); else onlinePage(app, msg);
   };
   if (S.saidKicked) { out('The host took you out of that race.'); return; }
   if (S.saidGone) { out(goneLine(String(S.saidGone))); return; }
@@ -723,8 +745,8 @@ function guestLobby(app, S, note = '') {
 function startGuest(app, S, L) {
   clearPage(S); ui(S).lastRid = L.rid; S.setMe({ ready: false });
   const race = Object.assign(buildMpRace(L.setup, L.pl), { online: true });
-  if (!sameCheck(race, L)) { closeSession(S); return multiEntry(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
-  const leave = () => { closeSession(S); multiEntry(app); };
+  if (!sameCheck(race, L)) { closeSession(S); return onlinePage(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
+  const leave = () => { closeSession(S); onlinePage(app); };
   pageOn(S, 'host', (H) => { void syncListing(H); });
   keepSeat(S, race);
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave, onLobby: () => goLobby(app, S) }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });

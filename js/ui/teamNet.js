@@ -18,7 +18,7 @@ import { pickTransport } from '../net/transport.js';
 import { makePid } from '../net/protocol.js';
 import { CHECKS } from './quickMulti.js';
 import { $, hit } from './screenTypes.js';
-import { flashHtml } from './pageKit.js';
+import { flashHtml, wear } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -206,7 +206,7 @@ export const online = () => net.room?.peers ?? [];
 export function page(app, title, body, { back, code = '', tag = 'Team career' }) {
   app.page(`
     <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button><span class="tag">${esc(tag)}</span></div><h2>${esc(title)}</h2></div></div>
-    <div class="page"><div class="page-in lg tc" data-code="${esc(code)}">${body}</div></div>`, 'team-' + (code || title));
+    <div class="page"><div class="page-in lg tc" data-code="${esc(code)}">${body}</div></div>`, 'team-' + (code || title)); wear({ k: 'plain' });
   const pg = $('#scr-page');
   pg.oninput = null; pg.onchange = null; pg.onkeydown = null;
   pg.onclick = (e) => { if (hit(e, '[data-o=back]')) back(); };

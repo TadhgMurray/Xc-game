@@ -18,7 +18,7 @@ import * as TR from './training.js';
 import { profilePage } from './profile.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
 import { schoolPick } from './schoolPick.js';
-import { ask, panel, tableHtml, segButtons, plural, BIG } from './pageKit.js';
+import { ask, panel, tableHtml, segButtons, plural, BIG, part, partTabs, pickPart } from './pageKit.js';
 import { noTag } from './playerNo.js';
 import {
   LEVEL, nameCache, net, setView, isView, stopPoll, screens, stateOf, evName, keepRace, cleanRows, sync, namesFor, sig,
@@ -57,30 +57,29 @@ const errText = (/** @type {unknown} */ err) => /** @type {{ message?: string }}
 
 // --- the way in ----------------------------------------------------------------------------------------
 /** @param {Team} T */
-const teamLi = (T) => `<li><span><b>${esc(T.def.name)}</b><small>${esc(T.c.team.name)}. ${esc(fullName(T.c.ath))}, season ${posAt(T, TC.careerStep(T.c)).season}.</small></span><span class="r"><button class="btn small go" data-open="${esc(T.code)}">Open</button></span></li>`;
+const teamLi = (T) => `<button class="pl-row" data-open="${esc(T.code)}"><span><b>${esc(T.def.name)}</b><small>${esc(T.c.team.name)}. ${esc(fullName(T.c.ath))}, season ${posAt(T, TC.careerStep(T.c)).season}</small></span></button>`;
 
 /** @param {App} app @param {string} [note] */
 export async function teamEntry(app, note = '') {
-  net.view = { kind: 'entry', code: null };
+  net.view = { kind: 'entry', code: null }; tab = 'week';
   const back = () => { void toRaceFriends(app); };
-  page(app, 'Team careers', '<p class="muted">Checking for an account…</p>', { back });
+  page(app, 'Team careers', '<div class="pl"><p class="pl-row">Checking for an account…</p></div>', { back });
   const b = await backend(), me = await whoAmI();
   if (!b.kind) {
-    const pg = page(app, 'Team careers', `<p>A team career needs everyone signed in, and you can't sign in from this copy of the game.</p><p>A shared career works on one device: two to four of you take turns.</p><div class="btn-row"><button class="btn go" data-o="shared">Shared career</button></div>`, { back });
+    const pg = page(app, 'Team careers', `<div class="pl"><p class="pl-row">A team career needs everyone signed in, and you can't sign in from this copy of the game.</p><button class="pl-row" data-o="shared"><span><b>Shared career</b><small>Two to four of you take turns on this device</small></span></button></div>`, { back });
     pg.onclick = async (e) => { if (hit(e, '[data-o=back]')) { back(); return; } if (hit(e, '[data-o=shared]')) { const { sharedEntry } = await import('./mpCareer.js'); sharedEntry(app); } };
     return;
   }
   if (!me) {
-    const pg = page(app, 'Team careers', '<p>Sign in first, from your profile. Teams are kept with your account.</p><div class="btn-row"><button class="btn go" data-o="profile">Your profile</button></div>', { back });
+    const pg = page(app, 'Team careers', '<div class="pl"><p class="pl-row">Sign in first, from your profile. Teams are kept with your account.</p><button class="pl-row" data-o="profile"><b>Your profile</b></button></div>', { back });
     pg.onclick = (e) => { if (hit(e, '[data-o=back]')) { back(); return; } if (hit(e, '[data-o=profile]')) profilePage(app, { back: () => teamEntry(app) }); };
     return;
   }
   const list = /** @type {Team[]} */ (TC.loadTeams().list.filter((/** @type {Team} */ T) => T.uid === me.uid));
   const pg = page(app, 'Team careers', `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-    ${list.length ? `<ul class="pf-list lg-list">${list.map(teamLi).join('')}</ul>` : '<p class="muted">You aren\'t on a team yet.</p>'}
-    <div class="grid2">
-      <div><h3>New team</h3><p class="muted mpc-small">You pick the school and when the week moves on.</p><div class="btn-row"><button class="btn go" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}>Make a team</button></div></div>
-      <div><h3>Join a team</h3><div class="mp-join-row"><input type="text" id="tc-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Team code"><button class="btn" data-o="join">Join</button></div></div>
+    <div class="g2"><div class="pl"><h3 class="pl-h">Your teams</h3>${list.map(teamLi).join('') || '<p class="pl-row">You aren\'t on a team yet.</p>'}</div>
+      <div class="pl"><button class="pl-row" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}><span><b>Make a team</b><small>You pick the school and when the week moves on</small></span></button>
+      <div class="pl-row in"><label for="tc-code"><b>Join a team</b></label><input type="text" id="tc-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn go" data-o="join">Join</button></div></div>
     </div>`, { back });
   pg.onkeydown = (e) => { if (e.key === 'Enter' && /** @type {HTMLElement} */ (e.target).id === 'tc-code') $opt('[data-o=join]', pg)?.click(); };
   pg.onclick = (e) => {
@@ -138,7 +137,7 @@ const localTime = (/** @type {number} */ at) => new Date(Date.UTC(2000, 0, 1, 0,
 const ruleText = (def, creator = 'the creator') => (def.rule.kind === 'daily' ? `when everyone has set their week, or at ${localTime(def.rule.at)} each day` : `when everyone has set their week, or when ${creator} says go`);
 
 /** @param {NewTeam} st */
-const newTeamHtml = (st) => `<div class="mpc-new"><div class="mpc-opts">
+const newTeamHtml = (st) => `<div class="mpc-new"><div class="g2"><div class="pl mpc-opts">
     <div><label class="label" for="tc-name">Team name</label><input type="text" id="tc-name" maxlength="40" value="${esc(st.name)}" placeholder="The team's name" autocomplete="off"></div>
     <div><span class="label">Region</span><div class="seg" data-k="region">${segButtons(Object.keys(REGIONS).map((r) => [r, r]), st.region)}</div></div>
     <div><label class="label" for="tc-school">School</label><select id="tc-school">${SCHOOLS[st.region].map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select></div>
@@ -147,7 +146,7 @@ const newTeamHtml = (st) => `<div class="mpc-new"><div class="mpc-opts">
       <p class="muted mpc-small">${st.rule === 'daily' ? "Or sooner, when everyone has set their week. Anyone who hasn't gets the coach's plan." : 'Or sooner, when everyone has set their week.'}</p></div>
     <div><span class="label">Seasons</span><div class="seg" data-k="seasons">${segButtons([['track', 'Cross country and track'], ['xc', 'Cross country only']], st.seasons)}</div></div>
   </div>
-  <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(st.r)}</div>
+  <div class="pl mpc-rows"><h3 class="pl-h">Your runner</h3><div class="mpc-row">${runnerForm(st.r)}</div></div></div>
   <div class="q-go"><button class="btn go" id="tc-go">Make the team</button><span class="muted" id="tc-err"></span></div></div>`;
 
 /** @param {App} app */
@@ -215,7 +214,7 @@ async function findTeam(code, uid) {
 async function joinPage(app, code) {
   const T0 = TC.teamByCode(code);
   if (T0) return openTeam(app, T0);
-  page(app, 'Join a team', '<p class="muted">Looking for the team…</p>', { back: () => teamEntry(app) });
+  page(app, 'Join a team', '<div class="pl"><p class="pl-row">Looking for the team…</p></div>', { back: () => teamEntry(app) });
   const me = await whoAmI().catch((/** @type {unknown} */ err) => errText(err));
   if (typeof me === 'string') return teamEntry(app, me);
   if (!me) return teamEntry(app, 'Sign in first, from your profile.');
@@ -224,11 +223,10 @@ async function joinPage(app, code) {
   const { rows, owner, def, others } = found, had = rows[me.uid]?.ath && !rows[me.uid].left ? rows[me.uid].ath : null, nm = await namesFor([owner]), made = nm[owner];
   const clk = tc.clock(def, rows, Date.now(), TC.allSheets(rows)), pos = tc.stepPos(def, clk.g), r = runnerState();
   const render = () => {
-    const pg = page(app, def.name, `<div class="mpc-new">
-      <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
+    const pg = page(app, def.name, `<div class="mpc-new"><div class="g2"><div class="pl"><p class="pl-row">${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
       ${others.length ? `<ul class="pf-list">${others.map(([, x]) => `<li><span>${esc(x.ath?.first)} ${esc(x.ath?.last)}<small>${esc(x.ath?.cls ?? '')}</small></span><span class="r">${x.ath?.sex === 'F' ? 'Girls' : 'Boys'}</span></li>`).join('')}</ul>` : ''}
-      <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}${had ? ` <b>Your runner here is ${esc(had.first)} ${esc(had.last)}, on another device. Joining here starts a new one in their place.</b>` : ''}</p>
-      <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(r)}</div>
+      <p class="pl-note">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}${had ? ` <b>Your runner here is ${esc(had.first)} ${esc(had.last)}, on another device. Joining here starts a new one in their place.</b>` : ''}</p></div>
+      <div class="pl mpc-rows"><h3 class="pl-h">Your runner</h3><div class="mpc-row">${runnerForm(r)}</div></div></div>
       <div class="q-go"><button class="btn go" id="tc-go">Join the team</button><span class="muted" id="tc-err"></span></div></div>`, { back: () => teamEntry(app), tag: 'Join a team', code: '' });
     pg.onchange = () => readRunner(r);
     pg.onclick = async (e) => {
@@ -372,6 +370,8 @@ function standingRows(T, x) {
 }
 const inviteLink = (/** @type {Team} */ T) => { try { const u = new URL(location.href); u.search = '?team=' + T.code; u.hash = ''; return u.href; } catch { return ''; } };
 
+/** the part of the page a phone shows */
+let tab = 'week';
 /** @param {App} app @param {Team} T @param {Flash[] | null} [flash] @param {{ syncing?: boolean }} [o] */
 function teamPage(app, T, flash = null, { syncing = false } = {}) {
   if (net.view.kind !== 'live') setView('team', T);
@@ -397,15 +397,15 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   /** @type {(string | [string, string])[]} */
   const mCols = [['Wk', 'class="opt"'], 'Meet', ...divs.map((d) => /** @type {[string, string]} */ ([divShort(d), 'class="r"'])), ['You', 'class="r"']];
   const sCols = /** @type {(string | [string, string])[]} */ (['Runner', ['OVR', 'class="r opt"'], ['Races', 'class="r"'], ['Best', 'class="r"'], ['Teammates', 'class="r" title="Times ahead of a teammate on the team, and behind"']]);
-  const pg = page(app, def.name, `${panelsHtml(flash)}${lastSeasonPanel(T, pos.season)}${wkCard}${trackPanel(T, def, pos, TC.oldMembers(st.rows), isOwner)}
+  const invite = panel('Invite friends', `<div class="mp-code lg-code"><span class="label">Team code</span><b class="lcd">${esc(T.code)}</b><small>Friends join from Race friends, Team career, or with the link.</small></div>${link ? `<div class="mp-join-row tc-link"><input type="text" readonly value="${esc(link)}" aria-label="Invite link" id="tc-link"><button class="btn" data-o="copy">Copy</button></div>` : ''}`);
+  const pg = page(app, def.name, `${panelsHtml(flash)}${lastSeasonPanel(T, pos.season)}${partTabs([['week', 'Week'], ['meets', 'Meets'], ['team', 'Season'], ['more', 'Team']], tab)}<div class="g2"><div><div ${part('week', tab)}>${wkCard}</div><div ${part('more', tab)}>${trackPanel(T, def, pos, TC.oldMembers(st.rows), isOwner)}
     ${pos.tier === 'college' ? "<p class=\"muted mpc-small\">Transfers aren't open in a team career: the team stays at one college. To race for another college, leave the team and start a career of your own.</p>" : ''}
     ${collegeHtml(def, pos, isOwner && TC.canPickCollege(def, now) && pos.season >= 3)}
-    ${panel('Meets this season', tableHtml(mCols, results.map((x) => (x.part !== 'xc' ? trackRow : xcRow)(T, x, divs, myDiv, now)).join(''), 'res tc-res'))}
-    ${panel('The team this season', `${tableHtml(sCols, table.map((x) => standingRows(T, x)).join(''), 'res tc-table')}<p class="muted pf-small">Teammates: times ahead of and behind a teammate who plays.</p>`)}
-    ${pastSeasons(T, pos.season)}
-    ${panel('Invite friends', `<div class="mp-code lg-code"><span class="label">Team code</span><b class="lcd">${esc(T.code)}</b><small>Friends join from Race friends, Team career, or with the link.</small></div>${link ? `<div class="mp-join-row tc-link"><input type="text" readonly value="${esc(link)}" aria-label="Invite link" id="tc-link"><button class="btn" data-o="copy">Copy</button></div>` : ''}`)}
-    <div class="btn-row"><button class="btn small" data-o="runner">Your runner</button><button class="btn small ghost" data-o="leave">Leave the team</button></div>`, { back: () => { leaveRoom(); void teamEntry(app); }, code: T.code });
-  pg.onclick = (e) => { const b = hit(e); if (b) void teamClick(app, T, b, needSet && b.dataset.o === 'set'); };
+    ${invite}</div></div><div><div ${part('meets', tab)}>${panel('Meets this season', tableHtml(mCols, results.map((x) => (x.part !== 'xc' ? trackRow : xcRow)(T, x, divs, myDiv, now)).join(''), 'res tc-res'))}</div>
+    <div ${part('team', tab)}>${panel('The team this season', `${tableHtml(sCols, table.map((x) => standingRows(T, x)).join(''), 'res tc-table')}<p class="muted pf-small">Teammates: times ahead of and behind a teammate who plays.</p>`)}
+    ${pastSeasons(T, pos.season)}</div></div></div>
+    <div class="r-end"><button class="lk-a" data-o="runner">Your runner</button><button class="lk-a" data-o="leave">Leave the team</button></div>`, { back: () => { leaveRoom(); void teamEntry(app); }, code: T.code });
+  pg.onclick = (e) => { const b = hit(e); if (b?.dataset.pt) { tab = b.dataset.pt; pickPart(b); return; } if (b) void teamClick(app, T, b, needSet && b.dataset.o === 'set'); };
   wireSeasons((n) => teamSeason(T, n));
   void watchRoom(T, { g: TC.careerStep(c), div: myDiv, host: null });
   if (net.room) net.room.onChange = () => { if (isView('team', T) && $opt(`#scr-page.on .tc[data-code="${T.code}"]`)) markOnline(); };

@@ -8,7 +8,7 @@ import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
-import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml, plural } from './pageKit.js';
+import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, plural, cutList, nameTyped, part, partTabs, pressRow, setRow } from './pageKit.js';
 import { mine } from '../net/marks.js';
 import { noTag } from './playerNo.js';
 
@@ -21,8 +21,11 @@ const dateText = (t) => { try { return new Date(t).toLocaleDateString(undefined,
 const MODE = { quick: 'Quick race', career: 'Career', online: 'Online', league: 'League' };
 /** @type {Record<string, string>} */
 const KIND = { career: 'Career', coach: 'Coach (old save)', manager: 'Coach', shared: 'Shared career' };
-/** @param {string} t */
-const muted = (t) => `<p class="muted">${t}</p>`;
+/** a line of a list @param {string} name @param {string} small @param {string} end @param {string} [more] what it says once the list is all open */
+const row = (name, small, end, more = '') => `<span><b>${name}</b>${small && `<small>${small}</small>`}${more && `<small class="more">${more}</small>`}</span><i>${end}</i>`;
+const line = (/** @type {Parameters<typeof row>} */ ...a) => `<div class="pl-row">${row(...a)}</div>`, none = (/** @type {string} */ t) => `<div class="pl-row"><b>${t}</b></div>`;
+/** the part a phone shows, and the row that is open */
+let tab = 'races', open = '';
 
 export const publicId = P.publicId;
 
@@ -67,19 +70,22 @@ function stats(p) {
   const s = p.stats;
   const pbs = Object.entries(s.pb).map(([k, v]) => ({ k, ...v, label: P.pbLabel(k), best: s.best[k] }))
     .sort((a, b) => (a.k[0] === b.k[0] ? a.label.localeCompare(b.label) : +(a.k[0] !== 'x') * 2 - 1)); // cross country first
-  return { s, T: P.totals(s), h2h: P.h2hTotals(s), pbs, saves: Object.values(s.saves).sort((a, b) => b.at - a.at), bf: s.c.saved?.races };
+  return { s, T: P.totals(s), h2h: P.h2hTotals(s), pbs, saves: Object.entries(s.saves).map(([k, v]) => ({ ...v, k })).sort((a, b) => b.at - a.at), bf: s.c.saved?.races };
 }
 
 /** A PR as it is written: a time, or a jump's or a throw's mark. @param {{ k: string, t: number }} x */
 const best = (x) => (kindOf(P.pbEvent(x.k)) ? markText(P.pbEvent(x.k), x.t) : fmtTime(x.t, x.k[0] === 't' ? 2 : 1));
 /** @param {{ what: string, where?: string, vs?: string, pl: number, of: number, t: number, ev?: number, mode?: string }} r */
-function recentRow(r) {
-  let sub = r.vs ? `<small>with ${esc(r.vs)}</small>` : '';
-  if (r.where && r.where !== r.what) sub = `<small>${esc(r.where)}${r.vs ? `, with ${esc(r.vs)}` : ''}</small>`;
-  return `<li><span>${esc(r.what)}${sub}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${r.ev ? markText(r.ev, r.t) : fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] ?? '')}` : ''}</small></span></li>`;
+const recentRow = (r) => line(esc(r.what), esc([r.where !== r.what ? r.where : '', r.ev ? markText(r.ev, r.t) : fmtTime(r.t)].filter(Boolean).join(', ')), `${ordinal(r.pl)} of ${r.of}`, esc([r.vs ? `with ${r.vs}` : '', MODE[r.mode ?? ''] ?? ''].filter(Boolean).join(', ')));
+/** the button that opens a save this device is on now @type {Record<string, string>} */
+const OPENS = { career: 'harrier.career', manager: 'harrier.dynasty' };
+/** @param {{ k: string, name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
+function saveRow(x) {
+  const [kind, seed] = x.k.split(':'), now = !!OPENS[kind] && String(store.get(OPENS[kind])?.seed ?? 0) === seed;
+  const won = [x.wins ? plural(x.wins, 'win') : '', x.titles ? plural(x.titles, 'title') : ''].filter(Boolean).join(', ');
+  const html = row(esc(x.name), esc([x.kind === 'career' ? '' : KIND[x.kind], x.line, x.over ? 'finished' : '', won].filter(Boolean).join(', ')), x.races ? plural(x.races, 'race') : '');
+  return now ? `<button class="pl-row" data-save="${kind}">${html}</button>` : `<div class="pl-row">${html}</div>`;
 }
-/** @param {{ name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
-const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? plural(x.races, 'race') : ''}<small>${x.wins ? plural(x.wins, 'win') : ''}${x.titles ? `${x.wins ? ', ' : ''}${plural(x.titles, 'title')}` : ''}</small></span></li>`;
 
 // shared careers (and the career code under them) load with the profile page, not with the menu
 /** @type {typeof import('../game/mpCareer.js') | null} */
@@ -87,44 +93,41 @@ let MPC = null;
 
 /** @param {App} app @param {{ back?: () => void, note?: string }} [o] */
 export function profilePage(app, o = {}) {
+  if (!q('#scr-page.on .pf')) { tab = 'races'; open = ''; }
   if (!MPC) { import('../game/mpCareer.js').then((m) => { MPC = m; profilePage(app, o); }).catch(console.error); return; }
   const { back = () => app.home(), note = '' } = o;
   const st = P.loadProfiles(), p = P.activeProfile(st);
   const { s, T, h2h, pbs, saves, bf } = stats(p);
   bandPage(app, {
-    screen: 'profile', pageCls: 'pf', titleCls: 'pf-h',
+    look: { k: 'plain' }, screen: 'profile', pageCls: 'pf r3', titleCls: 'pf-h',
     crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
     title: `<canvas class="sprite" data-sprite="profile" data-kit="${esc(p.kit)}" aria-hidden="true"></canvas>${esc(p.name)}`,
     head: factsRow([['Races', T.races], ['Wins', T.wins], ['Podiums', T.pods], ['Since', dateText(p.created)]]),
-    body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-      <div class="grid2">
-        <div style="display:grid;gap:22px;align-content:start">
-          ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${best(x)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
-          ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
-            ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
-          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Nobody yet.'))}
-        </div>
-        <div style="display:grid;gap:22px;align-content:start">
-          ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
-          ${panel('Name and uniform', `
-            <div class="mp-me"><div><label class="label" for="pf-name">Name</label><input type="text" id="pf-name" value="${esc(p.name)}" maxlength="24" autocomplete="off"></div>
-            <div><span class="label">Uniform</span><div class="kits">${kitButtons(p.kit, 'data-kit')}</div></div></div>`)}
-          ${panel('Account', '<p class="muted">Checking…</p>', ' id="pf-acct"')}
-          ${panel('Players on this device', `<ul class="pf-list">${st.list.map((/** @type {Profile} */ x) => `<li class="${x.id === p.id ? 'me' : ''}"><span>${kitDot(x.kit)} ${esc(x.name)}</span><span class="r">${x.id === p.id ? '<small>Playing</small>' : `<button class="btn small" data-use="${esc(x.id)}">Play as</button>`}</span></li>`).join('')}</ul>
-            <div class="btn-row"><button class="btn small" data-o="switch">Add a player</button>${st.list.length > 1 ? '<button class="btn small ghost" data-o="del">Remove this profile</button>' : ''}</div>`)}
-        </div>
-      </div>`,
+    body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}${partTabs([['races', 'Races'], ['bests', 'Bests'], ['saves', 'Saves'], ['you', 'You']], tab)}
+      <div ${part('bests', tab)}>${cutList('Personal bests', pbs.length ? pbs.map((x) => { const name = x.label.replace(' (new route)', ''); return line(esc(name), '', best(x), [name === x.label ? '' : 'New route', x.best ? `Best place ${ordinal(x.best)}` : ''].filter(Boolean).join(', ')); }) : [none('No races yet')], { more: !!pbs.length })}</div>
+      <div ${part('races', tab)}>${cutList('Latest races', s.recent.length ? s.recent.map(recentRow) : [none('Nothing yet')], { n: 6, more: !!s.recent.length, note: bf ? `<p class="pl-note more">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : '' })}
+        ${h2h.length ? cutList('Head to head', h2h.map((x) => line(esc(or(x.name, 'Someone')), '', `Won ${x.w}, lost ${x.l}`)), { n: 5 }) : ''}</div>
+      <div><div ${part('saves', tab)}>${cutList('Saves', saves.length ? saves.map(saveRow) : [none('No saves yet')], { n: 5 })}</div>
+        <div ${part('you', tab)}><div class="pl"><h3 class="pl-h">You</h3>
+          ${setRow('name', 'Name', esc(p.name), `<input type="text" id="pf-name" value="${esc(p.name)}" maxlength="24" autocomplete="off" aria-label="Name">`, open)}
+          ${setRow('kit', 'Uniform', esc(KITS.find((k) => k.k === p.kit)?.label ?? ''), `<div class="kits">${kitButtons(p.kit, 'data-kit')}</div>`, open)}
+          ${setRow('acct', 'Account', p.account ? esc(or(p.account.user, 'Linked')) : 'On this device', '<div id="pf-acct"><p>Checking…</p></div>', open)}</div>
+        <div class="pl"><h3 class="pl-h">Players</h3>${st.list.map((/** @type {Profile} */ x) => (x.id === p.id ? `<div class="pl-row me">${kitDot(x.kit)}<b>${esc(x.name)}</b><i>Playing</i></div>` : `<button class="pl-row" data-use="${esc(x.id)}">${kitDot(x.kit)}<b>${esc(x.name)}</b><i>Play as</i></button>`)).join('')}
+          <button class="pl-row" data-o="switch"><b>Add a player</b></button>${st.list.length > 1 ? '<button class="pl-row" data-o="del"><b>Remove this profile</b></button>' : ''}</div></div></div>`,
   });
   const rer = (n = '') => profilePage(app, { back, note: n });
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let nameT;
   onPage({
-    input: (t) => { if (t.id === 'pf-name') { clearTimeout(nameT); nameT = setTimeout(() => P.editProfile(p.id, { name: t.value }), 400); } },
+    input: (t) => { if (t.id === 'pf-name') { nameTyped(t); clearTimeout(nameT); nameT = setTimeout(() => P.editProfile(p.id, { name: t.value }), 400); } },
     click: async (b) => {
+      if (b.dataset.pt) { tab = b.dataset.pt; return; }
+      if (b.dataset.row) { open = pressRow(b); return; }
       // a name still waiting to be saved is saved first, so the next page shows it
       const nm = /** @type {HTMLInputElement | null} */ (q('#pf-name'));
       if (nameT !== undefined && nm) { clearTimeout(nameT); nameT = undefined; P.editProfile(p.id, { name: nm.value }); }
       if (b.dataset.o === 'back') return back();
+      if (b.dataset.save) return b.dataset.save === 'career' ? import('./career.js').then((m) => m.continueCareer(app)).catch(app.loadFailed) : import('./manager.js').then((m) => m.continueDynasty(app)).catch(app.loadFailed);
       if (b.dataset.kit) { P.editProfile(p.id, { kit: b.dataset.kit }); return rer(); }
       if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }
       if (b.dataset.o === 'switch') return switchModal(app, () => rer());
@@ -142,7 +145,7 @@ async function accountBox(p) {
   if (!q('#pf-acct')) return;
   const b = await backend(), me = await whoAmI();
   const box = q('#pf-acct'); if (!box) return;
-  box.innerHTML = `<h3>Account</h3>${accountText(p, b.kind, me)}`;
+  box.innerHTML = accountText(p, b.kind, me);
 }
 /**
  * @param {Profile} p @param {string | null} kind how this copy of the game signs in, if it can

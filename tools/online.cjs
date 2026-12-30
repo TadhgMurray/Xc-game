@@ -71,10 +71,10 @@ for (const K of [Race, (await import('/js/sim/guillotine.js')).CutRace]) { const
   };
   for (let i = 0; i < tabs; i++) await tab(i);
   if (N('slow', 0) > 1) await (await cx.newCDPSession(pages[tabs - 1])).send('Emulation.setCPUThrottlingRate', { rate: N('slow', 0) });
-  const name = async (p, n) => { await p.click('[data-go=mp], [data-go=multi]').catch(() => {}); await p.waitForSelector('#lb-name', { timeout: 15000 }); await p.fill('#lb-name', n); };
+  const name = async (p, n) => { await p.click('[data-go=mp], [data-go=multi]').catch(() => {}); await p.click('[data-go=online]').catch(() => {}); await p.waitForSelector('#lb-name', { timeout: 15000, state: 'attached' }); await p.click('#lb-me [data-row=name]'); await p.fill('#lb-name', n); };
   await name(pages[0], 'Ana'); await pages[0].click('[data-go=host]'); await pages[0].waitForSelector('#lb-codeval', { timeout: 15000 });
   const code = await pages[0].textContent('#lb-codeval');
-  if (ask) await pages[0].click('[data-s=pub] [data-v="1"]');
+  if (ask) { await pages[0].click('[data-row=pub]'); await pages[0].click('[data-s=pub] [data-v="1"]'); }
   for (let i = 1; i < tabs; i++) { await name(pages[i], ['Ben', 'Cleo', 'Dee'][i - 1]); await pages[i].fill('#lb-code', code); await pages[i].click('[data-go=join]'); await pages[i].waitForSelector('#lb-ready', { timeout: 15000 }); }
   await pages[0].waitForTimeout(1500 + delay * 2);
   const shot = async (k) => { if (shots) for (const i of [0, 1]) await pages[i].screenshot({ path: path.join(shots, `${k}-${i ? 'guest' : 'host'}-${N('w', 1280)}.png`), fullPage: k === 'lobby' }); };

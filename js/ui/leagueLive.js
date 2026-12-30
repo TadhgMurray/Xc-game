@@ -308,9 +308,9 @@ async function openRoom(app, room, key) {
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
   bandPage(app, {
-    screen: 'league-live', pageCls: 'mpc-hand',
+    look: { k: 'plain' }, screen: 'league-live', pageCls: 'mpc-hand',
     crumbs: '<button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Live with your league</span>',
-    title: esc(title), body: `<div id="lv-body">${body}</div>`,
+    title: esc(title), body: `<div class="pl pad" id="lv-body">${body}</div>`,
   });
   onPage({ sel: '[data-o=leave]', click: onLeave });
 }

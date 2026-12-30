@@ -39,7 +39,7 @@ export function onPage({ click, sel, change, input, key }) {
   const p = /** @type {HTMLElement} */ (q('#scr-page'));
   /** @param {Event} e */
   const tgt = (e) => /** @type {HTMLInputElement} */ (e.target);
-  p.onclick = click ? (e) => { const b = hit(e, sel); if (b) click(b, e); } : null;
+  p.onclick = click ? (e) => { const b = hit(e, sel); if (!b) return; if (b.hasAttribute('data-all')) return allRows(b); if (b.dataset.pt) pickPart(b); click(b, e); } : null;
   p.onchange = change ? (e) => change(tgt(e)) : null;
   p.oninput = input ? (e) => input(tgt(e)) : null;
   p.onkeydown = key ? (e) => key(e, tgt(e)) : null;
@@ -128,9 +128,25 @@ export const nameTyped = (t) => { const i = t.closest('.qs-in')?.previousElement
 /** a setting's line pressed: opened, and the one that was open shut; or shut again @param {HTMLElement} b @returns {string} the row now open, or none */
 export function pressRow(b) {
   const on = b.getAttribute('aria-expanded') !== 'true';
-  for (const x of b.parentElement?.querySelectorAll('[data-row]') ?? []) { const o = on && x === b; x.setAttribute('aria-expanded', String(o)); /** @type {HTMLElement} */ (x.nextElementSibling).hidden = !o; }
+  for (const x of (b.closest('.pl') ?? b.parentElement)?.querySelectorAll('[data-row]') ?? []) { const o = on && x === b; x.setAttribute('aria-expanded', String(o)); /** @type {HTMLElement} */ (x.nextElementSibling).hidden = !o; }
   if (on) b.nextElementSibling?.querySelector('input')?.focus({ preventScroll: true });
   return on ? String(b.dataset.row) : '';
+}
+/** A list that starts short: its first rows, and a link for the rest (allRows). Whatever has the class "more" is only there with the rest.
+ * @param {string} title @param {string[]} rows @param {{ n?: number, note?: string, more?: boolean, cls?: string }} [o] n: how many at first; more: the rows have more to say, so there's a link either way */
+export const cutList = (title, rows, { n = 8, note = '', more = false, cls = '' } = {}) => { const w = rows.length > n ? `All ${rows.length}` : more && rows.length ? 'Details' : '';
+  return `<div class="pl cutl${cls && ` ${cls}`}"><h3 class="pl-h"><span>${title}</span>${w && `<button class="lk-a" data-all="${w}" aria-expanded="false">${w}</button>`}</h3>${note}${rows.slice(0, n).join('')}${rows.length > n ? `<div class="more">${rows.slice(n).join('')}</div>` : ''}</div>`; };
+/** @param {HTMLElement} b */
+function allRows(b) { const on = !!b.closest('.cutl')?.classList.toggle('all'); b.textContent = on ? 'Fewer' : String(b.dataset.all); b.setAttribute('aria-expanded', String(on)); }
+/** a phone shows one part of the page at a time: the tabs for them @param {ReadonlyArray<readonly [string, string]>} tabs @param {string} cur */
+export const partTabs = (tabs, cur) => `<div class="tabs3 ph">${tabs.map(([k, l]) => `<button data-pt="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+/** and a part's attributes @param {string} k @param {string} cur @param {string} [cls] */
+export const part = (k, cur, cls = '') => `data-part="${k}" class="${cls}${k === cur ? '' : ' pt-off'}"`;
+/** @param {HTMLElement} b */
+export function pickPart(b) {
+  for (const x of b.parentElement?.children ?? []) x.classList.toggle('on', x === b);
+  b.classList.remove('new');
+  for (const x of b.closest('.page-in')?.querySelectorAll('[data-part]') ?? []) x.classList.toggle('pt-off', /** @type {HTMLElement} */ (x).dataset.part !== b.dataset.pt);
 }
 /** the bar at the foot of the screen, in sight however far the page is scrolled: what the button is for, and the button (or two or three)
  * @param {string} title @param {string} line @param {string} button all of them markup */

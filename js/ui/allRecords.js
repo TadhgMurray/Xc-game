@@ -32,21 +32,24 @@ export function keyOf(v) {
   if (v.wx && !v.trk && !v.same) return wxKey(k, v.wx);
   return v.same ? sameKey(k) : k;
 }
-/** @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
-export function boardHtml(b, v) {
-  const o = { trk: v.trk, same: v.same, me: mine().id, at: b.me }, top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? oval : v.venue.name}, ${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk).replace(/ /g, '\u00a0')}${v.wx ? `, ${IN_WX[v.wx]}` : ''}`;
+/** what a board is of, for boardTable @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
+const of = (b, v) => ({ trk: v.trk, same: v.same, me: mine().id, at: b.me });
+/** its best mark, on the scoreboard @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
+export function boardBox(b, v) {
+  const o = of(b, v), top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? `${oval}, ` : ''}${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk).replace(/ /g, '\u00a0')}${v.wx ? `, ${IN_WX[v.wx]}` : ''}`;
   return `<div class="rec-card"><span class="label">${v.trk || v.wx ? 'All-time best' : 'Course record'}, ${esc(what)}</span>${top
-    ? `<div class="rec-time num">${R.fmtMark(top.t, v.trk)}</div><div><b>${esc(top.n)}</b>${noTag(top.no)}${top.id === o.me ? ' <span class="tag">You</span>' : ''} <span class="muted">${esc([top.rn, top.r ? `rating ${top.r}` : ''].filter(Boolean).join(', '))}</span></div><div class="muted" style="font-size:14px">${day(top.d)}${top.e !== ENGINE ? ', older version' : ''}</div>`
-    : '<p class="muted" style="margin:6px 0 0">No marks yet.</p>'}${v.same && okSame(keyOf(v)) ? '<div class="btn-row" style="margin-top:12px"><button class="btn go" data-run>Race it</button></div>' : ''}</div>
-    ${b.rows.length > 1 ? `<div>${boardTable(b.rows, { ...o, from: 2 })}</div>` : ''}
-    ${b.old.map((rows) => `<div><h3 style="font-size:26px;margin-bottom:8px">On the old route</h3>${boardTable(rows, { ...o, at: null, most: 10 })}</div>`).join('')}`;
+    ? `<div class="rec-time num">${R.fmtMark(top.t, v.trk)}</div><div><b>${esc(top.n)}</b>${noTag(top.no)}${top.id === o.me ? ' <span class="tag">You</span>' : ''}</div><div class="muted">${esc([top.rn, top.r ? `rating ${top.r}` : '', day(top.d), top.e !== ENGINE ? 'older version' : ''].filter(Boolean).join(', '))}</div>`
+    : '<p>No marks yet.</p>'}${v.same && okSame(keyOf(v)) ? '<div class="btn-row" style="margin-top:12px"><button class="btn go" data-run>Race it</button></div>' : ''}</div>`;
 }
+/** and the rest of it @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
+export const boardLists = (b, v) => (b.rows.length > 1 ? `<div class="pl"><h3 class="pl-h">${v.trk ? 'Fastest' : 'Fastest here'}</h3>${boardTable(b.rows, of(b, v))}</div>` : '')
+  + b.old.map((rows) => `<div class="pl"><h3 class="pl-h">On the old route</h3>${boardTable(rows, { ...of(b, v), at: null, most: 10 })}</div>`).join('');
 /** your name on the boards, on or off, and all of it taken down */
 export function choiceHtml() {
   const m = mine();
-  return `<div class="mk-choice"><div><span class="label">Show my runs</span><div class="seg" data-k="share"><button data-v="on" class="${m.on ? 'on' : ''}">On</button><button data-v="off" class="${m.on ? '' : 'on'}">Off</button></div></div>
-    <div><label class="label" for="mk-name">Name</label><input type="text" id="mk-name" maxlength="24" autocomplete="off" value="${esc(m.name)}"></div>
-    ${m.id ? '<button class="btn ghost" data-down>Delete my marks</button>' : ''}</div>`;
+  return `<div class="pl"><div class="pl-row"><b>Show my runs</b><div class="seg" data-k="share"><button data-v="on" class="${m.on ? 'on' : ''}">On</button><button data-v="off" class="${m.on ? '' : 'on'}">Off</button></div></div>
+    <label class="pl-row in"><b>Name</b><input type="text" id="mk-name" maxlength="24" autocomplete="off" value="${esc(m.name)}"></label>
+    ${m.id ? '<button class="pl-row" data-down><b>Delete my marks</b></button>' : ''}</div>`;
 }
 /** @param {HTMLElement} b a button pressed @param {() => void} again the page drawn again @returns {boolean} it was one of these */
 export function choiceClick(b, again) {

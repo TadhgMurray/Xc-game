@@ -158,9 +158,9 @@ async function openRoom(app, code, key) {
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
   bandPage(app, {
-    screen: 'team-live', pageCls: 'mpc-hand',
+    look: { k: 'plain' }, screen: 'team-live', pageCls: 'mpc-hand',
     crumbs: '<button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Race day, live</span>',
-    title: esc(title), body: `<div id="tc-live">${body}</div>`,
+    title: esc(title), body: `<div class="pl pad" id="tc-live">${body}</div>`,
   });
   $('#scr-page').onclick = (e) => { if (hit(e, '[data-o=leave]')) onLeave(); };
 }
