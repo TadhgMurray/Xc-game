@@ -17,9 +17,10 @@ export function onWay(v, s) {
 }
 /** the race meter nearest to a place @param {View} v @param {number} x @param {number} y */
 export function nearestS(v, x, y) {
-  const D = v.sc.track.D; let best = Infinity, at = 0;
-  const look = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ by) => { for (let s = a; s <= b; s += by) { const p = v.at(Math.round(s)), d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < best - 0.5) { best = d; at = s; } } };
-  look(0, D, 8); const c = at; look(Math.max(0, c - 8), Math.min(D, c + 8), 1);
+  const D = v.sc.track.D; let slack = 2, best = Infinity, at = 0;
+  const look = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ by) => { for (let s = a; s <= b; s += by) { const p = v.at(Math.round(s)), d = Math.hypot(p.x - x, p.y - y); if (d < best - slack) { best = d; at = s; } } };
+  look(0, D, 8); const c = at; slack = 0; // (of two laps the first)
+  look(Math.max(0, c - 8), Math.min(D, c + 8), 1);
   return at;
 }
 

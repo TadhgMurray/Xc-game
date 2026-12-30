@@ -35,6 +35,7 @@ export function raceOn(doc, seed = 1) {
 const looks = (d) => JSON.stringify({ ...d, name: '', names: [] });
 
 export class LiveLand {
+  /** so many frames still to draw: a new one's colors settle in its first few */ more = 0;
   /** called before each frame while the page wants them @type {((dt: number) => void) | null} */ step = null;
   /** @param {{ doc: () => OwnDoc, marks: () => import('./creatorStand.js').Marks, ready?: () => void }} o */
   constructor(o) {
@@ -92,7 +93,7 @@ export class LiveLand {
     const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t;
     if (this.step) { this.step(dt); this.dirty = true; }
     if (this.next && this.seen) this.warm(this.next, this.step ? BIT : BITS);
-    if (this.dirty && this.now && this.host.clientWidth) { this.dirty = false; this.frame(this.now, this.step ? dt : 0); }
+    if (this.dirty && this.now && this.host.clientWidth) { this.dirty = false; this.frame(this.now, this.step || this.more ? dt : 0); if (this.more) { this.more--; this.dirty = true; } }
     if (this.step || (this.next && this.seen) || (this.dirty && this.now)) this.run();
   };
   /** @param {Made} m @param {number} ms */
@@ -102,7 +103,7 @@ export class LiveLand {
     const was = this.now;
     this.next = null; this.now = m; m.cv.style.visibility = ''; this.took = performance.now() - this.from;
     if (was) this.free(was);
-    this.dirty = true; this.o.ready?.();
+    this.more = 8; this.dirty = true; this.o.ready?.();
   }
   /** @param {Made} m */
   free(m) {
