@@ -911,7 +911,7 @@ export class RaceView {
     if (focus.done) secTxt = focus.out ? 'Out' : 'Finished';
     const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
     const part = sp.length === 1 && race.splitAt[0] < race.course.lap - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
-    let nextTxt = fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
+    let nextTxt = fin === 'Finished' ? '' : fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
     const rh = race.relayHud?.(focus);
     if (rh) { secTxt = rh.sec; nextTxt = rh.next; }
     this.setTxt('sec', el.sec, secTxt); this.setTxt('next', el.next, nextTxt);
