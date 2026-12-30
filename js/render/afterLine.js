@@ -13,7 +13,6 @@ import { computePose, drawRunnerFigure, fallAmount, kitFor } from './runner.js';
 /** what: the picture; fr: which moment of it; flip: facing left; u: how far they have wandered, m (out: carried away, m); wide: how wide its shadow is, m
  * @typedef {{ what: 'walk' | 'hips' | 'knees' | 'fours' | 'sit' | 'lie' | 'come' | 'carry', fr: number, flip: boolean, u: number, wide: number, gone: boolean }} At */
 
-/** when each was first seen standing still: the race's time @type {WeakMap<object, number>} */ const STOPPED = new WeakMap();
 /** someone walking: strides a second, m a stride (two steps) */ const PACE = 0.85, STRIDE = 1.2;
 /** the pictures of a stride */ const STEPS = 8;
 /** when the organizers come for someone on the ground, s after they lay down, how long they take to get there, and how far off they come from, m */
@@ -26,9 +25,7 @@ const CALL = 7, COMING = 7, FROM = 7, LIFT = 1.6, OFF = 15;
 export function restNow(sc, r, room) {
   const { race } = sc;
   if (!r.done || r.v > 0 || race.sprint || r.time == null || fallAmount(r, race.t) > 0) { return null; }
-  let t0 = STOPPED.get(r) ?? Infinity;
-  if (t0 > race.t) STOPPED.set(r, (t0 = race.t));
-  const t = race.t - t0, flip = chance(r, 3) < 0.5, breath = Math.floor(race.t * 1.6 + chance(r, 4) * 2) & 1;
+  const t = Math.max(0, race.t - (r.stopT ?? race.t)), flip = chance(r, 3) < 0.5, breath = Math.floor(race.t * 1.6 + chance(r, 4) * 2) & 1;
   const n = race.runners.length;
   if (t > CALL && carried(r, n)) {
     const k = t - CALL, away = chance(r, 5) < 0.5;
@@ -61,7 +58,7 @@ const SIT = { hip: 0.13, lean: -0.38, legs: [[0.34, 0.3, 0.62, -0.06, 0.84, -0.0
 const FLAT = [{ hip: 0, lean: -0.02, legs: [[0.16, -0.42, 0.05, -0.86, 0.27, -0.9], [0.03, -0.45, 0.02, -0.9, 0.24, -0.94]], arms: [[0.16, -0.24, 0.05, -0.46], [-0.1, 0.27, 0.02, 0.5]], tilt: -0.1 },
   { hip: 0, lean: -0.02, legs: [[0.16, -0.42, 0.05, -0.86, 0.27, -0.9], [0.03, -0.45, 0.02, -0.9, 0.24, -0.94]], arms: [[0.17, -0.22, 0.12, -0.47], [0.12, -0.26, 0.1, -0.5]], tilt: -0.1 }];
 const HELD = { hip: 0, lean: 0.12, legs: [[-0.12, -0.42, 0.1, -0.82, 0.18, -1.02], [-0.16, -0.4, 0.06, -0.82, 0.14, -1.02]], arms: [[-0.1, 0.25, -0.16, 0.46], [-0.06, 0.26, -0.12, 0.48]], tilt: -0.55 };
-/** the organizers' vests, and who they are */
+/** the organizers' singlets, and who they are */
 const VEST = { primary: '#e8a91c', secondary: '#e8a91c', style: /** @type {'plain'} */ ('plain'), shorts: '#23262c' };
 const HAIR = ['#2b1d14', '#8a5a2b', '#161616', '#5a3b22'], SKIN = ['#e5b48f', '#8d5a3b', '#f1c9a5', '#c68a5e'];
 

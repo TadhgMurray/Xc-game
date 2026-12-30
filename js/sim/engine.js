@@ -4,4 +4,5 @@
 // asks for it.
 // 2: everyone has a kick, relay legs of 800 m and up run as the open race is, and high school track fields have a front as fast as
 // the real one
-export const ENGINE = 2;
+// 3: runners take the inside when it is free, and wet hills and bends bring them down
+export const ENGINE = 3;

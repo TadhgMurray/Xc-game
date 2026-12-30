@@ -89,7 +89,7 @@ test('guillotine: an ordinary race is what it was before there were any', () => 
   const hash = [1, 2, 3].map((s) => { const r = make(Race, s, { id: ['mtsac', 'vcp', 'lavern'][s - 1], me: null }); r.simulateToEnd(0.1); return hashStr(table(r) + r.events.map((e) => e.t + e.text).join('\n')); });
   assert.deepEqual(hash, ORDINARY);
 });
-const ORDINARY = [1106564285, 2184702414, 581627250];
+const ORDINARY = [2847165534, 1639316958, 718767465];
 
 test('guillotine: close at the cut, more so for the runners\' habits, and the best still win', () => {
   const near = (plain) => {
@@ -105,7 +105,8 @@ test('guillotine: close at the cut, more so for the runners\' habits, and the be
     return { near: sum / n, same };
   };
   const a = near(true), b = near(false);
-  assert.ok(b.near > a.near * 1.25 && b.near > 15, `${a.near} ${b.near}`); assert.equal(b.same, 4);
+  // (fewer than it was, with or without the cuts: they go round the bends in file now)
+  assert.ok(b.near > a.near * 1.25 && b.near > 12, `${a.near} ${b.near}`); assert.equal(b.same, 4);
 });
 
 test('guillotine: they don\'t run through each other to make a cut', () => {

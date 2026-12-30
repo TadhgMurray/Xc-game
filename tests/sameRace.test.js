@@ -25,13 +25,13 @@ import { hashStr } from '../js/util.js';
 // (mtsac210, moments, cuts and two again, and crystal84, when their lines went onto the mapped trails: other courses there, told apart by the board's
 // route, not another engine; every other race as it was.)
 const WAS = {
-  shelby210: 3314336515, mtsac210: 3443566369, vcp154: 2666480459, crystal84: 223582365, dual: 1169413627, pro: 2749371530,
-  watched: 1230676427, moments: 2858120216, cuts: 1962992159, cutsTrack: 2931905247, t800: 3899047928, t1500: 1470307177,
-  mile: 2709708643, steeple: 1163525354, hsSteeple: 2319999153, oval: 1007460956, oval1000: 4215839006, t10000: 2365896083,
-  r4x400: 2948287362, r4x800: 2369099139, dmr: 844039180, two: 3839353091,
+  shelby210: 2405973003, mtsac210: 1117852428, vcp154: 1200563411, crystal84: 2046736937, dual: 658873570, pro: 3272278784,
+  watched: 1741027322, moments: 2827653765, cuts: 2978125273, cutsTrack: 3531957659, t800: 1052840831, t1500: 4112917787,
+  mile: 1941519363, steeple: 339259719, hsSteeple: 2091897703, oval: 2961289980, oval1000: 899176598, t10000: 2874933235,
+  r4x400: 1765904284, r4x800: 3339167334, dmr: 2604642634, two: 1244279523,
 };
 
-/** what the feed says in all of them */ const WORDS = 2684109253;
+/** what the feed says in all of them */ const WORDS = 760818069;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
@@ -44,5 +44,5 @@ test('every kind of race is the race it was, to the last bit', async () => {
 // (Not a course that got its real route, or whose lap was traced again: each has a board of its own, js/sim/route.js routeVersion. Only this line, then.)
 test('races that changed are a new engine', () => {
   const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
-  assert.equal(now, '2: 198564220', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
+  assert.equal(now, '3: 1986569682', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });

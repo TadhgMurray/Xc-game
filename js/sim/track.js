@@ -390,7 +390,8 @@ export class Track {
     const i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
     if (this.detour) { const d = this.detour[i]; if (d) return d; }
     const co = Math.min(8, Math.max(-8, off));
-    const v = 1 + this.curv[i] * co * 0.6;
+    // (a cross country course is measured along the short way, which is where they run: less is to be won inside its middle than is lost outside it)
+    const x = this.curv[i] * co, v = 1 + x * (x < 0 && !this.course.track ? 0.4 : 0.6);
     return Math.min(1.12, Math.max(0.88, v));
   }
   /** lineFactor() of A[0], A[1], put in A[2] (as costIn) @param {Float64Array} A */

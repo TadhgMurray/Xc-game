@@ -114,7 +114,8 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
     // (a clear sky, whose clouds are cut at their feet; hills, where the far side of the field slants)
     for (const o of process.env.CASES ? JSON.parse(process.env.CASES) : [{ course: 'shelby', day: { weather: 'clear' } }, { course: 'mtsac', day: { weather: 'overcast' } },
       { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' },
-      { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 440, 1200] },
+      // (not as one of the trees beside the lens is first seen: it is planted for good by where the camera is just then, and put straight there each of the two has its own moment)
+      { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 460, 1200] },
       // (a track from behind, its lines cut off where nearer ground hides them)
       { course: 'hayward', dist: 5000, teams: 3, view: 'chase' }, { course: 'hayward', dist: 3001, teams: 3, view: 'chase', at: [0, 62, 105] },
       // (two on one screen: one from behind and one from the side, then the other way round)

@@ -84,7 +84,7 @@ export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3
   function no(key, id, t) {
     const B = boards.get(key), mine = B?.rows.find((r) => r.id === id);
     if (!B) return boards.size >= BOARDS ? 'slow' : '';
-    if (mine && (key[0] === 'd' || mine.t <= t)) return 'own'; // (the race of the day: the first try is the one that counts)
+    if (mine && (key[0] === 'd' || mine.t <= Math.round(t * 100) / 100)) return 'own'; // (the race of the day: the first try is the one that counts)
     return B.rows.length >= keeps(key) && t >= B.rows[B.rows.length - 1].t ? 'slow' : '';
   }
   function place(key, row) {

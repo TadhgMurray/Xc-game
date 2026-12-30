@@ -86,6 +86,7 @@ export function meetForecast(course, seed, key = '', month = null, was = false) 
 /** slips a second on the steepest wet ground (slipRisk), and how much of that each kind of ground gives @type {Record<string, number>} */
 const GRIP = { grass: 1, woods: 1, dirt: 0.9, mud: 1.2, sand: 0.3, gravel: 0.5, paved: 0.2, track: 0.08 }, SLIP = 0.0007,
   /** and how many times that at the end of days of rain */ MIRE = 17;
+/** how long someone held up leaves the inside alone, s */ const AROUND = 2;
 const FALL_RATE = 0.0007, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 /** @type {Record<import('./types.js').Tactic, number>} how hard each style goes out */
 const START_PUSH = { front: 1.05, kick: 0.97, pack: 1, even: 1 };
@@ -232,6 +233,7 @@ export class Race {
     /** @type {import('./easyRace.js').EasyRace|null|undefined} who is taking it easy (easyRace.js) */ this.easy = cfg.easy ? undefined : null;
     this.talk = talkState();
     this._pendingFin = 0;
+    /** how many went down together just now, and when the last did */ this._downN = 0; this._downT = -99;
     /** how slick the ground is, 0 to 1 */ this._slick = 0;
     this._lo = 0;
     this._hi = 0;
@@ -911,8 +913,9 @@ export class Race {
     const oval = !!this.course.track, bend = this.track.bendAhead[this.track.idx(r.s)], ab = bend < 0 ? -bend : bend;
     // how much they want it: on the track all the time once the field has broken for the curb, else as a bend comes up
     const want = oval ? smooth(clamp((r.s - 20) / 110, 0, 1))
-      : r.s > 200 ? clamp((ab - 0.003) * 170, 0, 1) * (0.72 + 0.28 * (r.ath.a.iq || 50) / 100) : 0;
-    if (want > 0) r.lt = lerp(r.lt, clamp(this.insideOf(r, oval || bend > 0 ? 1 : -1), lo, hi), want);
+      : r.s > 200 ? smooth(clamp((r.s - 200) / 400, 0, 1)) * clamp((ab - 0.003) * 170, 0, 1) * (0.72 + 0.28 * (r.ath.a.iq || 50) / 100) : 0;
+    if (r.blocked) r.heldAt = this.t; // (on the way around someone: not back in behind them)
+    if (want > 0 && !(this.t - (r.heldAt ?? -9) < AROUND)) r.lt = lerp(r.lt, clamp(this.insideOf(r, oval || bend > 0 ? 1 : -1), lo, hi), want);
     if (r.mudO != null) r.lt = lerp(r.lt, w * 0.5 + r.mudO, 0.85); // mud lines: the firmer outside
   }
 
@@ -1009,8 +1012,8 @@ export class Race {
    */
   fallRisk(r, contact, pile, w) {
     const tr = this.track, ix = tr.idx(Math.max(0, r.s));
-    let k = FALL_RATE * contact + PILE_RATE * pile;
-    if (r.s < 300) k *= 4; // the start crush
+    // (the start crush: four times the trips. Over someone who is down it is no worse there, and the more are down the more see it and go around)
+    let k = FALL_RATE * contact * (r.s < 300 ? 4 : 1) + (pile > 0 ? PILE_RATE * pile / (1 + 0.3 * (this.t - this._downT < 4 ? this._downN : 0)) : 0);
     k *= 1 + 1.6 * mudAtO(tr, ix, r.l - w / 2);
     if (tr.grade[ix] < -0.04) k *= 1.6; // downhill, feet everywhere
     if (tr.obst[ix] > 1.05) k *= 2.2; // hay bales, water
@@ -1117,6 +1120,7 @@ export class Race {
     const hard = this.rng.next();
     r.fall = { t0: this.t, dur: 1.6 + hard * 2.2, side: this.rng.next() < 0.5 ? -1 : 1 };
     r.fallT0 = this.t;
+    this._downN = this.t - this._downT < 4 ? this._downN + 1 : 1; this._downT = this.t;
     r.falls = (r.falls ?? 0) + 1;
     (r.fallAt ??= []).push(Math.round(realAt(this, r.s)));
     if (hard > (why === 'slip' ? 0.975 : 0.88)) r.hurt = (r.hurt ?? 0) + 1; // a bad one: a twisted ankle, a spiked shin
@@ -1129,7 +1133,7 @@ export class Race {
     const where = onStretch(this.track.sectionAt(Math.max(0, r.s)).name), P = this.player, name = shortName(r.ath);
     if (r.isPlayer) {
       if (why === 'slip') this.log(`${name} slips ${where}.`, 'move', r);
-    else if (why) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
+      else if (why) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
       else this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` ${where}`}.`, 'player', r);
       return;
     }
@@ -1140,7 +1144,7 @@ export class Race {
 
   /** Past the line: slow down and drift aside. @param {Runner} r @param {number} dt */
   coast(r, dt) {
-    if (r.v <= 0.6) { r.v = 0; return; }
+    if (r.v <= 0.6) { r.v = 0; r.stopT ??= this.t; return; }
     r.v = Math.max(0, r.v - (0.65 + 0.6 * chance(r, 9)) * dt); // (not all of them stopping in one heap)
     r.s += r.v * dt;
     r.l += clamp(r.lt - r.l, -0.6 * dt, 0.6 * dt);

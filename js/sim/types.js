@@ -229,6 +229,8 @@
  * @property {Fall|null} [fall]
  * @property {number} [fallT0]
  * @property {number} [falls]
+ * @property {number} [stopT] when they came to a stop past the line, on the race's clock
+ * @property {number} [heldAt] when they were last held up behind someone
  * @property {number[]} [fallAt]
  * @property {number} [hurt]
  * @property {number} [dipAt]

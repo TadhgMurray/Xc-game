@@ -24,7 +24,7 @@ import { clamp } from '../util.js';
 const OUT = /** @type {SceneRunner['out']} */ (/** @type {unknown} */ ({}));
 const KINDS = ['rain', 'snow', 'sleet'];
 /** the numbers before the runners', and each runner's */
-const HEAD = 32, EACH = 14;
+const HEAD = 32, EACH = 15;
 /** a relay's: whose leg it is with each team, then those standing in the zone and easing off, never more of them to a team than so many */
 const LEG = 1, FIG = 8, FIGS = 3;
 /** the ground sent with each picture, from behind the one followed to past the farthest drawn (chase.js reach), m */
@@ -60,7 +60,7 @@ export function raceFrom(q) {
   const runners = /** @type {SceneRunner[]} */ (/** @type {unknown} */ (q.runners.map((r) => ({
     ath: r.ath, team: r.team, teamId: r.teamId, idx: r.idx, isPlayer: r.isPlayer, tag: r.tag, s: r.s, l: r.l, v: r.v, vl: r.vl, phase: r.phase,
     curPlace: r.curPlace, place: r.place, done: false, bonk: false, fall: null, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
-    vEq: 0, ph: r.ph, lean: 0, time: null, nj: 0, out: undefined,
+    vEq: 0, ph: r.ph, lean: 0, time: null, nj: 0, out: undefined, stopT: undefined,
   }))));
   /** @type {Sky} */ const sky = q.live ? skyOf(q.live.sky) /* (as it is when it is begun: in the rain the wet ground's shader is made ready before the race) */ : { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
   const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, hour: q.hour, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
@@ -95,7 +95,7 @@ export function pack(A, race, set, dt, look, side = false) {
     A[o] = r.s; A[o + 1] = r.l; A[o + 2] = r.v; A[o + 3] = r.curPlace; A[o + 4] = r.place;
     A[o + 5] = (r.done ? 1 : 0) + (r.bonk ? 2 : 0) + (d ? 4 : 0) + (r.out ? 8 : 0);
     if (d) { A[o + 6] = d.t0; A[o + 7] = d.dur; A[o + 8] = d.side; }
-    A[o + 9] = O[i].idx; A[o + 10] = r.vEq; A[o + 11] = r.lean ?? 0; A[o + 12] = r.time ?? -1; A[o + 13] = r.nj ?? 0;
+    A[o + 9] = O[i].idx; A[o + 10] = r.vEq; A[o + 11] = r.lean ?? 0; A[o + 12] = r.time ?? -1; A[o + 13] = r.nj ?? 0; A[o + 14] = r.stopT ?? -1;
     o += EACH;
   }
   if ('figures' in race) o = packLegs(A, race, o);
@@ -163,7 +163,7 @@ export function unpack(A, race, set, look) {
     r.s = A[o]; r.l = A[o + 1]; r.v = A[o + 2]; r.curPlace = A[o + 3] | 0; r.place = A[o + 4] | 0; r.done = (k & 1) > 0; r.bonk = (k & 2) > 0; r.out = k & 8 ? OUT : undefined;
     if (!(k & 4)) r.fall = null;
     else if (r.fall?.t0 !== A[o + 6]) r.fall = { t0: A[o + 6], dur: A[o + 7], side: A[o + 8] };
-    O[i] = R[A[o + 9]]; r.vEq = A[o + 10]; r.lean = A[o + 11]; r.time = A[o + 12] < 0 ? null : A[o + 12]; r.nj = A[o + 13];
+    O[i] = R[A[o + 9]]; r.vEq = A[o + 10]; r.lean = A[o + 11]; r.time = A[o + 12] < 0 ? null : A[o + 12]; r.nj = A[o + 13]; r.stopT = A[o + 14] < 0 ? undefined : A[o + 14];
     o += EACH;
   }
   if ('figures' in race) o = unpackLegs(A, race, o);
