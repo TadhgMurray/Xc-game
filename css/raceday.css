@@ -206,3 +206,7 @@
   .sheet:has(.rl-page) > .band .band-in { max-width: 1080px; } .sheet:has(.rl-page) .band .facts-row { display: flex; flex-wrap: wrap; gap: 8px 28px; } .sheet:has(.rl-page) .band .facts-row :is(dt, dd) { font-size: 15px; }
 }
 .page-in:has(> .fld-top) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+/* the start sheet's choices: words, the one picked filled in */
+.st-sec .chips { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-inline: -9px; }
+.st-sec .chips .chip, .st-sec .chips .chip.on { border: 0; box-shadow: none; margin: 0; background: none; min-height: 40px; padding: 7px 9px 8px; font: 600 16px/1.2 var(--text); }
+.st-sec .chips .chip.on { background: #2a6a2c; color: #fff; }
