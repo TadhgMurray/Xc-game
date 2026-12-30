@@ -10,11 +10,11 @@ import { dayKey, keyOfRace, okSame } from './boards.js';
 /** What is sent: the run, and its race, or the day whose race it was, or the Same runner board. @typedef {{ o?: import('./runLog.js').RaceNote, day?: number, same?: string, l: import('./runLog.js').RunLog }} Sent */
 /** wx: the weather it was run in, where that counts @typedef {{ key: string, t: number, r: number | null, rn: string, wx?: string }} Checked */
 
-/** is it a race and a run at all? @param {any} s @returns {s is Sent} */
-export function okSent(s) {
+/** is it a race and a run at all? @param {any} s @param {(id: string) => boolean} [made] the courses somebody made that it may be on (runLog.js okRace) @returns {s is Sent} */
+export function okSent(s, made) {
   if (!s || !okLog(s.l)) return false;
   if (typeof s.same === 'string') return okSame(s.same) && !s.o && s.day == null;
-  return Number.isInteger(s.day) ? s.day > 20000 && s.day < 40000 && !s.o : okRace(s.o);
+  return Number.isInteger(s.day) ? s.day > 20000 && s.day < 40000 && !s.o : okRace(s.o, made);
 }
 /** the board it is for @param {Sent} s @param {() => string} race the race's own */
 const boardOf = (s, race) => s.same ?? (s.day != null ? dayKey(s.day) : race());
@@ -40,6 +40,6 @@ function* again(o, s) {
   const P = /** @type {import('../sim/types.js').Runner} */ (race.player);
   /** @type {number | null} */ let r = null;
   try { r = rateRace(race)?.by.get(P.ath.id)?.pts ?? null; } catch { /* no rating for this one */ }
-  const wx = s.o && !race.course.track ? wxOf(race) : null; // (a track has no boards by weather)
+  const wx = s.o && !race.course.track && !race.course.own ? wxOf(race) : null; // (a track has no boards by weather, nor a course somebody made)
   return { ...(wx ? { wx } : {}), key: boardOf(s, () => keyOfRace(race)), t: Math.round(t * 100) / 100, r, rn: s.day != null || s.same ? '' : fullName(P.ath) };
 }

@@ -10,6 +10,7 @@
 //   teams/<code>.json     a team career: owner, members and each member's row
 //   numbers.json          every player's own number (server/numbers.mjs)
 //   marks/                all players' records (server/marks.mjs, with its own calls: /api/marks)
+//   courses/              the courses players have made and shared (server/courses.mjs: /api/courses)
 //   share/                results someone shared, for 90 days (server/share.mjs: /api/share, and the pages at /api/r/)
 // Every write goes to a temporary file first and is then renamed over the old one.
 //
@@ -39,6 +40,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { marksApi } from './marks.mjs';
+import { coursesApi } from './courses.mjs';
 import { shareApi } from './share.mjs';
 import { accountId, deviceId, playerNumbers, whosHere } from './numbers.mjs';
 import crypto from 'node:crypto';
@@ -155,7 +157,9 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     return [200, { token: newToken(uid), uid, user: u.user, no: noOf(uid) }];
   }
 
-  const marks = marksApi({ dir, numbers, now, limited, log, changed: () => respCache.clear() }); // all players' records
+  const courses = coursesApi({ dir, now, limited, log, changed: () => respCache.clear() }); // the courses players share
+  const marks = marksApi({ dir, numbers, made: courses, now, limited, log, changed: () => respCache.clear() }); // all players' records
+  courses.join(marks);
   const shared = shareApi({ dir, now, limited, log, trustProxy, home: origins?.find((o) => o.startsWith('https:')) }); // results shared by a link
   async function route(req, url, body, ip) {
     const p = url.pathname.replace(/\/+$/, ''), M = req.method;
@@ -169,6 +173,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     const me = who(req);
     if (p.startsWith('/api/share')) return shared.route(p, M, body, ip) ?? [404, { error: 'Not found.' }];
     if (p.startsWith('/api/marks')) return marks.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
+    if (p.startsWith('/api/courses')) return courses.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
     if (p === '/api/here' && M === 'GET') return [200, { nos: here.who(String(url.searchParams.get('room')), String(url.searchParams.get('pids') || '').split(',').slice(0, 64)) }];
     if (p === '/api/here' && M === 'POST') {
       if (limited('he:' + ip, 60)) return [429, { error: 'Try again later.' }];
@@ -343,5 +348,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  }, { counts, page: shared.page, close: () => { if (soon) saveTokens(); marks.close(); } });
+  }, { counts, courses, page: shared.page, close: () => { if (soon) saveTokens(); marks.close(); } });
 }

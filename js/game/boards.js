@@ -5,6 +5,7 @@
 //   t|o|hsB|1600            a track event, on any outdoor track (i: indoors)
 //   s|x|vcp|1a2b3c|hsB|5000, s|t|o|hsB|1600   the same, everyone with the same runner in the same race (ui/sameRunner.js)
 //   w|rain|x|vcp|1a2b3c|hsB|5000   a course's board of the runs in one kind of weather (they stand on its own board too)
+//   o|1a2b3c|hsB|5000       a course somebody made and shared (server/courses.mjs), by what its times are kept under (ownCourse.js idOf)
 //   d|20812                 a day's race of the day
 
 import { DIVISIONS, TRACK_EVENTS, courseById } from '../data/courses.js';
@@ -37,8 +38,11 @@ export function routeOf(id, D) {
   }
   return r;
 }
+/** what a made course's times are kept under, out of its id: the same one when only its looks or its name change @param {string} id */
+export const raceIn = (id) => id.split('_')[1] ?? '';
 /** @param {string} id the course or stadium @param {string} div @param {number} D the distance, or the track event @returns {string} */
 export function boardKey(id, div, D) {
+  if (id.startsWith('own_')) return `o|${raceIn(id)}|${div}|${Math.round(D)}`;
   const c = courseById(id);
   return c?.track ? trackKey(!!c.indoor, div, D) : `x|${id}|${routeOf(id, D)}|${div}|${Math.round(D)}`;
 }
@@ -73,6 +77,7 @@ export function okKey(key) {
   if (!Object.hasOwn(DIVISIONS, p[p.length - 2] ?? '') || !/^\d{2,5}$/.test(p[p.length - 1])) return false;
   // (a jump, a throw or a multi has no board: nothing can check one again as a race is checked)
   if (p[0] === 't') return p.length === 4 && !biggerWins(Number(p[3])) && (p[1] === 'o' || p[1] === 'i');
+  if (p[0] === 'o') return p.length === 4 && /^[a-z0-9]{1,8}$/.test(p[1]); // (whether there is such a course only the server knows)
   return p[0] === 'x' && p.length === 5 && !!courseById(p[1]) && /^[a-z0-9]{1,8}$/.test(p[2]);
 }
 /** @param {string} key */
