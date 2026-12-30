@@ -19,7 +19,7 @@ import { gamepads, onPad } from './screenFit.js';
 import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
 import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, tableHtml } from './pageKit.js';
-import { bookBand } from './logbook.js';
+import { bookBand, nameHead, part, sec, setTab } from './logbook.js';
 import { results } from './results.js';
 import { runOut } from './runOut.js';
 
@@ -32,7 +32,7 @@ import { runOut } from './runOut.js';
 /** @typedef {import('../game/career.js').Meet} Meet */
 /** @typedef {{ x: Player, title: string, lines: Line[] }} Report */
 /** @typedef {{ prof: string, newName: string, first: string, last: string, sex: K.Sex, talent: K.Talent, archetype: K.Archetype, school: number }} Row */
-/** @typedef {{ n: number, mode: string, region: string, rows: Row[] }} Setup */
+/** @typedef {{ n: number, at: number, mode: string, region: string, rows: Row[] }} Setup */
 
 const profiles = () => P.loadProfiles();
 const HS = /** @type {Partial<Record<string, string[][]>>} */ (HS_TEAMS);
@@ -69,7 +69,7 @@ function begin(app, st) {
 export function sharedNew(app) {
   const pst = profiles(), others = pst.list.filter((x) => x.id !== pst.active);
   /** @type {Setup} */
-  const st = { n: 2, mode: 'team', region: 'Northeast', rows: Array.from({ length: S.MAX_SHARED }, (_, i) => {
+  const st = { n: 2, at: 0, mode: 'team', region: 'Northeast', rows: Array.from({ length: S.MAX_SHARED }, (_, i) => {
     const p = i === 0 ? P.activeProfile(pst) : others.at(i - 1) ?? null, [first, ...rest] = (p?.name ?? `Player ${i + 1}`).split(' ');
     return { prof: p?.id ?? 'new', newName: '', first: first.slice(0, 16), last: or(rest.join(' '), LASTS[i]).slice(0, 18), sex: 'F', talent: 'prospect', archetype: 'balanced', school: i };
   }) };
@@ -79,46 +79,69 @@ export function sharedNew(app) {
       if (r) Object.assign(r, { [f]: f === 'school' ? +inp.value : inp.value });
     }
   };
+  let listHtml = () => '';
   const render = () => {
+    st.at = Math.min(st.at, st.n - 1);
     const schools = schoolsOf(st.region), profs = profiles().list;
     const schoolSel = (/** @type {number} */ sel, /** @type {string} */ attrs) => `<select ${attrs}>${schools.map((s, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select>`;
-    const row = (/** @type {Row} */ r, /** @type {number} */ i) => `<div class="mpc-row">
-      <div class="mpc-who"><b>P${i + 1}</b><select data-f="prof" data-i="${i}" aria-label="Player ${i + 1} profile">${profs.map((p) => `<option value="${esc(p.id)}" ${r.prof === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="new" ${r.prof === 'new' ? 'selected' : ''}>New player…</option></select>${r.prof === 'new' ? `<input type="text" data-f="newName" data-i="${i}" value="${esc(r.newName)}" maxlength="24" placeholder="Player's name" aria-label="New player's name">` : ''}</div>
-      <div class="mpc-name"><input type="text" data-f="first" data-i="${i}" value="${esc(r.first)}" maxlength="16" aria-label="Runner's first name"><input type="text" data-f="last" data-i="${i}" value="${esc(r.last)}" maxlength="18" aria-label="Runner's last name"></div>
-      <div class="seg small" data-k="sex" data-i="${i}">${segButtons([['F', 'Girls'], ['M', 'Boys']], r.sex)}</div>
-      <div class="seg small" data-k="talent" data-i="${i}">${segButtons(Object.entries(K.TALENT).map(([k, t]) => [k, t.label]), r.talent)}</div>
-      <div class="chips small" data-k="archetype" data-i="${i}">${Object.entries(K.ARCHETYPES).map(([k, t]) => `<button class="chip ${r.archetype === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div>
-      ${st.mode === 'rivals' ? schoolSel(r.school, `data-f="school" data-i="${i}" aria-label="Player ${i + 1} school"`) : ''}</div>`;
+    const kindOf = (/** @type {Row} */ r) => [r.sex === 'F' ? 'Girls' : 'Boys', K.TALENT[r.talent].label, K.ARCHETYPES[r.archetype].label].join(', ');
+    listHtml = () => st.rows.slice(0, st.n).map((r, i) => `<button type="button" class="mpc-pl${i === st.at ? ' on' : ''}" data-at="${i}"><b>${i + 1}</b><span>${esc(`${r.first.trim() || 'Runner'} ${r.last.trim()}`)}<small>${st.mode === 'rivals' ? `${esc(schools[r.school]?.[0] ?? '')}. ` : ''}${kindOf(r)}</small></span></button>`).join('');
+    const field = (/** @type {string} */ t, /** @type {string} */ html, sub = '') => `<div class="mpc-f"><b>${t}</b><div>${html}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+    const card = (/** @type {Row} */ r, /** @type {number} */ i) => {
+      const k = profs.find((p) => p.id === r.prof)?.kit ?? KITS[i % KITS.length].k, inp = (/** @type {string} */ f, /** @type {string} */ v, /** @type {number} */ n, /** @type {string} */ said) => `<input type="text" data-f="${f}" data-i="${i}" value="${esc(v)}" maxlength="${n}" aria-label="${said}"${f === 'newName' ? ' placeholder="Your name"' : ''}>`;
+      return part(`p${i}`, `${nameHead(KITS.find((x) => x.k === k)?.colors[0] ?? '#22293a', `Player ${i + 1}`, 'Who they are, and the runner they start with')}
+      ${field('Player', `<select data-f="prof" data-i="${i}" aria-label="Player ${i + 1} profile">${profs.map((p) => `<option value="${esc(p.id)}" ${r.prof === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="new" ${r.prof === 'new' ? 'selected' : ''}>New player…</option></select>${r.prof === 'new' ? inp('newName', r.newName, 24, "New player's name") : ''}`)}
+      ${field('Runner', `<div class="mpc-two">${inp('first', r.first, 16, "Runner's first name")}${inp('last', r.last, 18, "Runner's last name")}</div>`)}
+      ${st.mode === 'rivals' ? field('School', schoolSel(r.school, `data-f="school" data-i="${i}" aria-label="Player ${i + 1} school"`)) : ''}
+      ${field('Races', `<div class="seg" data-k="sex" data-i="${i}">${segButtons([['F', 'Girls'], ['M', 'Boys']], r.sex)}</div>`)}
+      ${field('Talent', `<div class="seg" data-k="talent" data-i="${i}">${segButtons(Object.entries(K.TALENT).map(([v, t]) => [v, t.label]), r.talent)}</div>`, K.TALENT[r.talent].sub)}
+      ${field('Strength', `<div class="seg" data-k="archetype" data-i="${i}">${segButtons(Object.entries(K.ARCHETYPES).map(([v, t]) => [v, t.label]), r.archetype)}</div>`, K.ARCHETYPES[r.archetype].sub)}`, i === st.at ? 'cur' : '');
+    };
     bookBand(app, {
       crumbs: '<button class="btn ghost small" data-o="back">← Back</button>', title: 'Shared career',
       head: '<p class="lead">A runner each, taking turns on this device.</p>',
       cls: 'mpc-new', screen: 'mpc-new',
-      body: `<div class="mpc-opts">
-          <div><span class="label">Players</span><div class="seg" data-k="n">${segButtons([[2, '2'], [3, '3'], [4, '4']], st.n)}</div></div>
-          <div><span class="label">Teams</span><div class="seg" data-k="mode">${segButtons([['team', 'Same team'], ['rivals', 'Rival schools']], st.mode)}</div></div>
-          <div><span class="label">Region</span><div class="seg" data-k="region">${segButtons(Object.keys(REGIONS).map((r) => [r, r]), st.region)}</div></div>
-          ${st.mode === 'team' ? `<div><label class="label" for="mpc-school">School</label>${schoolSel(st.rows[0].school, 'id="mpc-school" data-f="school" data-i="0"')}</div>` : ''}</div>
-        <div class="mpc-rows">${st.rows.slice(0, st.n).map(row).join('')}</div>
-        <p class="muted mpc-small">${st.mode === 'team' ? 'Girls and boys race in their own races.' : 'A school each, all in one region.'} Track meets are run one player at a time.</p>
-        <span class="muted" id="mpc-err"></span>`,
-      foot: '<button class="btn go" id="mpc-go">Start freshman year</button>',
+      tabs: [['set', 'Setup'], ...st.rows.slice(0, st.n).map((_, i) => /** @type {[string, string]} */ ([`p${i}`, st.n > 2 ? `P${i + 1}` : `Player ${i + 1}`]))],
+      onTab: (k) => { if (k !== 'set') at(+k.slice(1)); },
+      body: part('set', `${sec('Setup', `${field('Players', `<div class="seg" data-k="n">${segButtons([[2, '2'], [3, '3'], [4, '4']], st.n)}</div>`)}
+          ${field('Teams', `<div class="seg" data-k="mode">${segButtons([['team', 'Same team'], ['rivals', 'Rival schools']], st.mode)}</div>`)}
+          ${field('Region', `<select data-f="region" aria-label="Region">${Object.keys(REGIONS).map((r) => `<option ${r === st.region ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`)}
+          ${st.mode === 'team' ? field('School', schoolSel(st.rows[0].school, 'id="mpc-school" data-f="school" data-i="0" aria-label="School"')) : ''}`)}
+        ${sec('Runners', `<div id="mpc-list">${listHtml()}</div>`)}
+        <p class="muted mpc-small">${st.mode === 'team' ? 'Girls and boys race in their own races.' : 'A school each, all in one region.'} Track meets are run one player at a time.</p>`),
+      right: st.rows.slice(0, st.n).map(card).join(''),
+      foot: '<button class="btn go" id="mpc-go">Start freshman year</button>', note: '<span id="mpc-err"></span>',
     });
+  };
+  /** this player's page open @param {number} i */
+  const at = (i) => {
+    st.at = i;
+    $$('.mpc-new .bk-r > .bk-p').forEach((p, k) => p.classList.toggle('cur', k === i));
+    /** @type {HTMLElement} */ (q('#mpc-list')).innerHTML = listHtml();
   };
   render();
   onPage({
-    change: (t) => { if (!t.dataset.f) return; read(); if (t.dataset.f === 'prof' || t.id === 'mpc-school') render(); },
+    change: (t) => {
+      if (!t.dataset.f) return;
+      if (t.dataset.f === 'region') { read(); st.region = t.value; st.rows.forEach((r, i) => { r.school = i; }); render(); return; }
+      read(); if (t.dataset.f === 'prof' || t.dataset.f === 'school') render(); else /** @type {HTMLElement} */ (q('#mpc-list')).innerHTML = listHtml();
+    },
     click: (b) => {
       if (b.dataset.o === 'back') return app.home();
       read();
+      if (b.dataset.at) { at(+b.dataset.at); if (/** @type {HTMLElement | null} */ (q('.mpc-new .bk-tabs'))?.offsetParent) { setTab('mpc-new', `p${st.at}`); render(); } return; }
       const g = /** @type {HTMLElement | null} */ (b.closest('[data-k]')), v = b.dataset.v;
       if (g && v) {
         const k = String(g.dataset.k);
         if (g.dataset.i !== undefined) Object.assign(st.rows[+g.dataset.i], { [k]: v });
         else if (k === 'n') st.n = +v;
-        else { Object.assign(st, { [k]: v }); if (k === 'region') st.rows.forEach((r, i) => { r.school = i; }); }
+        else Object.assign(st, { [k]: v });
         return render();
       }
-      if (b.id === 'mpc-go') begin(app, st);
+      if (b.id !== 'mpc-go') return;
+      const no = st.rows.slice(0, st.n).findIndex((r) => r.prof === 'new' && !r.newName.trim());
+      if (no >= 0) { st.at = no; setTab('mpc-new', `p${no}`); render(); /** @type {HTMLElement | null} */ (q(`[data-f=newName][data-i="${no}"]`))?.focus(); }
+      begin(app, st);
     },
   });
 }

@@ -216,17 +216,19 @@ function dayLine(race) {
 }
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string, look?: boolean }} o look: the course can be looked over first (coursePreview.js); coach: the pick of your coach's place; plan: planning the race
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string, look?: boolean, map?: boolean }} o map: the course drawn on it, where the screen is wide; look: the course can be looked over first (coursePreview.js); coach: the pick of your coach's place; plan: planning the race
  * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false }) {
+export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false, map = false }) {
   const note = courseNote(race);
   return `<div class="card sheetc st-${race.course.track ? 'board' : 'sign'}">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
         <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(dayLine(race))}.</p></div>
       <div class="st-body">
-        <div>${assist && onTouch() && firstRace() ? firstKeys() : ''}${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
-        <div>${coach}${yourKick(race)}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div class="st-brief">${assist && onTouch() && firstRace() ? firstKeys() : ''}${race.cuts ? cutBrief(race) : ''}${brief}${plan}${coach}${yourKick(race)}</div>
+        <div class="st-lay">${map ? '<canvas class="st-map" role="img" aria-label="Map of the course"></canvas><canvas class="st-prof" role="img" aria-label="The hills of the course"></canvas>' : ''}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}</div>
+        <div class="st-run">${how}</div>
+        <div class="st-set"><div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${look ? '<button class="btn" data-o="look">See the course</button>' : ''}${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }

@@ -32,18 +32,6 @@
 .pf-new { margin-bottom: 14px; }
 
 /* ---------- shared careers ---------- */
-.mpc-new { display: grid; gap: 22px; }
-.mpc-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
-.mpc-opts select { max-width: 100%; }
-.mpc-rows { display: grid; gap: 14px; }
-.mpc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
-.mpc-row > .seg, .mpc-row > .chips, .mpc-row > select { grid-column: 1 / -1; }
-.mpc-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.mpc-who b { background: var(--ink); color: #fff; font: 800 15px/1 var(--text); padding: 6px 8px; }
-.mpc-who select, .mpc-who input { flex: 1; min-width: min(100%, 6.5em); }
-.mpc-who input { min-width: min(100%, 8em); } /* (a new player's name: on a phone, under the picker it cut short) */
-.mpc-name { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
-.mpc-name input { min-width: 0; }
 .mpc-small { font-size: 14px; margin: 0; }
 .mpc-hand { display: grid; gap: 22px; }
 .mpc-tbl small { display: block; }

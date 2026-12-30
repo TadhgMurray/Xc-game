@@ -210,3 +210,21 @@
 .st-sec .chips { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-inline: -9px; }
 .st-sec .chips .chip, .st-sec .chips .chip.on { border: 0; box-shadow: none; margin: 0; background: none; min-height: 40px; padding: 7px 9px 8px; font: 600 16px/1.2 var(--text); }
 .st-sec .chips .chip.on { background: #2a6a2c; color: #fff; }
+/* on a computer the start sheet takes the screen: the course drawn large, what to know, how to run it */
+.st-map, .st-prof { display: none; } .st-lay:empty { display: none; } .st-prof { background: #0c0d0c; }
+.sheetc .assist { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: stretch; padding: 6px 0; } .sheetc .assist .lbl { flex: 0 0 76px; align-self: center; }
+.sheetc .assist .chip, .sheetc .assist .chip.on { flex: 1 1 0; min-width: 84px; border: 0; box-shadow: none; margin: 0; background: none; min-height: 40px; padding: 7px 9px 8px; text-align: left; font: 600 16px/1.2 var(--text); }
+.sheetc .assist .chip small { font-size: 14px; } .sheetc .assist .chip.on { background: #2a6a2c; color: #fff; }
+@media (min-width: 1000px) and (min-height: 600px) {
+  .overlay .card.sheetc:is(.st-sign, .st-board):has(.st-lay) { width: min(1640px, 100vw - 48px); max-width: none; height: calc(100vh - 40px); max-height: none; }
+  .card.sheetc:is(.st-sign, .st-board) .st-head { padding: 14px 24px 12px; }
+  .st-body:has(> .st-lay) { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1.35fr) minmax(0, .95fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; gap: 0 34px; padding: 18px 24px 10px; }
+  .st-lay { grid-area: 1 / 1 / 3 / 2; } .st-brief { grid-area: 1 / 2 / 3 / 3; } .st-run { grid-area: 1 / 3 / 2 / 4; } .st-set { grid-area: 2 / 3 / 3 / 4; }
+  .st-body > .st-lay { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; align-self: start; height: calc(100vh - 292px); }
+  .st-map { display: block; width: 100%; flex: 1 1 200px; min-height: 200px; border: 3px solid var(--edge, #1a1f30); }
+  .st-prof { display: block; width: 100%; height: 118px; flex: none; border: 3px solid var(--edge, #1a1f30); } .st-board .st-prof { display: none; }
+  .st-lay .st-sec { border-top: 0; padding-top: 0; margin: 0; flex: none; }
+  /* a track has less to say: its settings under both */
+  .st-board .st-lay { grid-area: 1 / 1 / 2 / 2; position: static; height: auto; } .st-board .st-brief { grid-area: 1 / 2 / 2 / 3; } .st-board .st-run { grid-area: 1 / 3 / 3 / 4; } .st-board .st-set { grid-area: 2 / 1 / 3 / 3; }
+  .st-board .st-map { flex: none; aspect-ratio: 1.45; } .st-board .st-set .st-sec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 34px; margin-top: 16px; } .st-board .st-set h4 { grid-column: 1 / -1; }
+}

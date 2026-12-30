@@ -86,6 +86,6 @@ export const moreHtml = (nav, main) => sec('More', nav.filter((p) => !main.inclu
 
 /**
  * A page drawn as one of the menu's (pageKit bandPage), in the book: `body` is the left page and `right` the other.
- * @param {App} app @param {{ crumbs?: string, title: string, head?: string, body: string, right?: string, screen?: string, foot?: string, note?: string, tabs?: Book['tabs'], cls?: string, open?: boolean, main?: string[], nav?: Place[], at?: string, onNav?: (k: string) => void, badge?: string, keep?: string }} o
+ * @param {App} app @param {{ crumbs?: string, title: string, head?: string, body: string, right?: string, screen?: string, foot?: string, note?: string, tabs?: Book['tabs'], onTab?: Book['onTab'], cls?: string, open?: boolean, main?: string[], nav?: Place[], at?: string, onNav?: (k: string) => void, badge?: string, keep?: string }} o
  */
 export const bookBand = (app, { head = '', body, ...o }) => bookPage(app, { ...o, lines: head.replace(/^<p class="lead">([\s\S]*)<\/p>$/, '$1'), left: body });

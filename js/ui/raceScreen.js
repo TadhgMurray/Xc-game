@@ -705,7 +705,9 @@ export class RaceView {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), coach: this.coachable ? coachPicker(this.race) : '', plan: this.planner?.html() ?? '', assist: player ? this.assist : null,
-      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player, look: this.canLook() }));
+      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player, look: this.canLook(), map: this.opts.day == null }));
+    const lay = () => this.drawLay(intro);
+    requestAnimationFrame(lay); new ResizeObserver(lay).observe(intro);
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
@@ -715,6 +717,12 @@ export class RaceView {
     // (Enter starts it; one still held from the page before doesn't)
     intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
     $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
+  }
+  /** the course on the start sheet: its map and its hills @param {HTMLElement} intro */
+  drawLay(intro) {
+    const { race } = this, map = $canvas('.st-map', intro), prof = $canvas('.st-prof', intro);
+    if (map?.offsetParent) drawMap(map, race.course, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
+    if (prof?.offsetParent) drawProfile(prof, { track: race.track, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
   }
   /** a course of your own to look over first (coursePreview.js): not one others are waiting at, nor a track, nor the race of the day while it counts (its course is a surprise) */
   canLook() { return !this.mp && this.opts.day == null && !this.race.course.track && this.race.t === 0; }
