@@ -346,7 +346,9 @@ const attract = {
     const wrap = $('.title-wrap');
     const fit = () => {
       const h = wrap?.getBoundingClientRect().height ?? window.innerHeight * 0.3;
-      scene.insetBottom = h >= window.innerHeight ? 0 : Math.min(window.innerHeight * 0.8, h + 6); // (0: a sidebar, css/home.css)
+      // (beside a sidebar, css/home.css, nothing covers it. Told by where it starts, not by the sidebar's height: on a screen scaled to 125% or
+      // so that is a fraction of a pixel under the window's, and the race was squeezed into the top fifth)
+      scene.insetBottom = el('#attract').getBoundingClientRect().left > 1 ? 0 : Math.min(window.innerHeight * 0.8, h + 6);
     };
     fit();
     if (!this.ro && wrap) { this.ro = new ResizeObserver(fit); this.ro.observe(wrap); }
