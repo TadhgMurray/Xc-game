@@ -25,7 +25,8 @@ import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
 import { $, hit } from './screenTypes.js';
 import { sgn, gainLines, newsLines } from './careerPanels.js';
-import { bandPage, panel, tableHtml, logHtml, onPage, BIG } from './pageKit.js';
+import { panel, tableHtml, logHtml, onPage,  } from './pageKit.js';
+import { bookBand } from './logbook.js';
 import { runOut } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -44,7 +45,7 @@ import { runOut } from './runOut.js';
 export const markT = (t) => fmtTime(t, 2);
 /** @type {Partial<Record<string, string>>} */
 const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held', notset: 'Not entered', scratched: 'Scratched' };
-const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why] : undefined) ?? 'DNS';
+export const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why] : undefined) ?? 'DNS';
 
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {{ temp: number, weather: string }} course */
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
@@ -142,7 +143,7 @@ export function trackRecordsPanel(c, { all = false } = {}) {
 }
 
 /** @param {HistoryEntry} h */
-function markCell(h) {
+export function markCell(h) {
   const v = markOf(String(h.event), /** @type {any} */ (h));
   if (v == null || (!h.time && !biggerWins(String(h.event)))) return '—';
   let tag = h.sb ? ' <span class="tag">SB</span>' : '';
@@ -190,11 +191,10 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
     };
     return;
   }
-  const render = () => bandPage(app, {
-    crumbs: `<span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
+  const render = () => bookBand(app, {
+    crumbs: `<span class="tag">${esc(K.classLabel(c))}</span>`, head: `<p class="lead">${esc(fullName(c.ath))}, ${esc(c.team.name)}</p>`,
     title: indoor ? 'The indoor season' : 'The track season',
-    style: 'display:grid;gap:18px', screen: 'career-track',
-    body: `${pickerBody(c, outlook, pick, indoor)}<div class="btn-row"><button class="btn go" data-ok="1" ${BIG}>Start</button></div>`,
+    screen: 'career-track', body: pickerBody(c, outlook, pick, indoor), foot: '<button class="btn go" data-ok="1">Start</button>',
   });
   render();
   onPage({ click: (b) => { if (b.dataset.ok) return done(); if (b.dataset.ev) { pick = togglePick(pick, Number(b.dataset.ev), T.maxEvents(c.tier)); render(); } } });
@@ -261,12 +261,12 @@ function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
 function between(app, meet, c, lines, run) {
   const ev = T.nextEvent(c, meet), cur = T.meetInProgress(c, meet), P = T.plan(c, meet), me = P.find((x) => x.ev === ev), ago = me && [...P].reverse().find((x) => x.at < me.at && cur?.done[x.ev]?.time);
   const legs = me && ago ? `${T.clockOf(c, meet, P.map((x) => x.ev))(me.at)}, ${restText(me.at - ago.at)} after the ${isRelayKey(ago.ev) ? evShort(ago.ev) : eventIn(String(ago.ev))}. ${T.costNow(c, meet) >= 0.0005 ? `Your legs make you ${slower(T.costNow(c, meet))}.` : 'Your legs are fresh.'}` : '';
-  bandPage(app, {
+  bookBand(app, {
     crumbs: `<span class="tag">${esc(meet.name)}</span>`,
     title: esc(isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventIn(String(ev))}`),
     head: `<p class="lead">${esc(`${isRelayKey(ev) ? `You run ${relayLine(cur?.relay)}. ` : ''}${legs}`)}</p>`,
-    style: 'display:grid;gap:18px', screen: 'career-double',
-    body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button>${c.mp ? '' : '<button class="btn ghost" data-x="out">Scratch it</button>'}</div>`,
+    screen: 'career-double', body: panel('So far', logHtml(lines)),
+    foot: `<button class="btn go" data-x="race">Race it</button><button class="btn" data-x="sim">Simulate it</button>${c.mp ? '' : '<button class="btn" data-x="out">Scratch it</button>'}`,
   });
   onPage({ sel: '[data-x]', click: (b) => {
     if (b.dataset.x === 'out') { if (ev != null) T.scratch(c, meet, ev, true); K.saveCareer(c); lines.push({ t: `You scratched the ${isRelayKey(ev) ? evShort(ev) : eventIn(String(ev))}.` }); }

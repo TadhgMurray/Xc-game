@@ -1,6 +1,7 @@
 // Still to do: the page that asks which near miss you'll chase, and its panel on the hub. The rules are in game/stillToDo.js.
 import { esc, list } from '../util.js';
-import { bandPage, onPage, panel } from './pageKit.js';
+import { onPage, panel } from './pageKit.js';
+import { bookBand } from './logbook.js';
 import * as K from '../game/career.js';
 import * as S from '../game/stillToDo.js';
 
@@ -15,11 +16,11 @@ export function todoPage(app, c, onDone, leave = false) {
   const opts = now && !near.some(same) ? [now, ...near].slice(0, 3) : near, done = S.doneList(c);
   if (!opts.length) { onDone(); return; }
   const card = (/** @type {string} */ k, /** @type {{ t: string, sub: string }} */ x, on = false) => `<button class="plan ${on ? 'on' : ''}" data-todo="${k}" aria-pressed="${on}"><b>${esc(x.t)}</b><span>${esc(x.sub)}</span></button>`;
-  bandPage(app, {
-    crumbs: `${leave ? '<button class="btn small ghost" data-todo="back">← Team</button>' : ''}<span class="tag">${esc(K.classLabel(c))}</span>`, title: 'Still to do', style: 'display:grid;gap:22px;max-width:900px', screen: 'still-to-do',
+  bookBand(app, {
+    crumbs: `${leave ? '<button class="btn small ghost" data-todo="back">← Team</button>' : ''}<span class="tag">${esc(K.classLabel(c))}</span>`, title: 'Still to do', screen: 'still-to-do',
     head: `<p class="lead">${NUM[opts.length]} you nearly did. ${leftText(c)}</p>`,
-    body: panel('Pick one to chase', `<div class="goals">${opts.map((g, i) => card(String(i), S.todoText(c, g), same(g))).join('')}${card('none', { t: 'None of them', sub: 'Race each winter as it comes.' })}</div>`)
-      + (done.length ? panel('Done', done.map((x) => `<p><b>${x.s.length > 1 ? 'Years' : 'Year'} ${list(x.s.map(String))}.</b> ${esc(x.t)}.</p>`).join('')) : ''),
+    body: panel('Pick one to chase', `<div class="goals">${opts.map((g, i) => card(String(i), S.todoText(c, g), same(g))).join('')}${card('none', { t: 'None of them', sub: 'Race each winter as it comes.' })}</div>`),
+    right: done.length ? panel('Done', done.map((x) => `<p><b>${x.s.length > 1 ? 'Years' : 'Year'} ${list(x.s.map(String))}.</b> ${esc(x.t)}.</p>`).join('')) : '',
   });
   onPage({ click: (b) => {
     const k = b.dataset.todo;

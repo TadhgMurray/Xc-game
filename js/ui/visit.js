@@ -5,7 +5,8 @@ import * as K from '../game/career.js';
 import * as V from '../game/visit.js';
 import { ensureRecruit } from '../game/recruiting.js';
 import { conferenceOf, distanceFromHome, programById, scholLabel } from '../game/programs.js';
-import { ask, bandPage, logHtml, onPage, panel, plural } from './pageKit.js';
+import { ask, logHtml, onPage, panel, plural } from './pageKit.js';
+import { bookBand } from './logbook.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Career} Career */
@@ -13,11 +14,10 @@ import { ask, bandPage, logHtml, onPage, panel, plural } from './pageKit.js';
 
 const prog = (/** @type {string} */ id) => /** @type {Program} */ (programById(id));
 
-/** @param {App} app @param {string} pid @param {string} title @param {string} lead @param {string} body */
-function page(app, pid, title, lead, body) {
+/** @param {App} app @param {string} pid @param {string} title @param {string} lead @param {string} body @param {string} [right] @param {string} [foot] */
+function page(app, pid, title, lead, body, right = '', foot = '') {
   const p = prog(pid);
-  bandPage(app, { crumbs: `<span class="tag">Official visit</span><span style="opacity:.85">${esc(p.name)}</span>`, title, head: lead ? `<p class="lead">${lead}</p>` : '',
-    screen: 'career-visit', style: 'display:grid;gap:18px;max-width:860px', bandStyle: `box-shadow:inset 0 -6px 0 ${p.colors[0]}`, body });
+  bookBand(app, { crumbs: `<span class="tag">Official visit to ${esc(p.name)}</span>`, title, head: lead ? `<p class="lead">${lead}</p>` : '', screen: 'career-visit', body, right, foot });
 }
 /** What came of the answers so far @param {V.Trip} t @param {boolean} last only the last one */
 function soFar(t, last) {
@@ -41,7 +41,7 @@ export function weekend(app, c, back) {
   const t = V.trip(c), s = V.stop(c);
   if (!t || !s) return back();
   if (s.kind === 'end') return home(app, c, back);
-  page(app, t.pid, s.day, esc(s.q), `${soFar(t, true)}<div class="plan-grid visit-a">${s.a.map((a, i) => `<button class="plan" data-a="${i}"${a.off ? ' disabled' : ''}><b>${esc(a.t)}</b>${a.sub ? `<span>${esc(a.sub)}</span>` : ''}</button>`).join('')}</div>`);
+  page(app, t.pid, s.day, esc(s.q), `<div class="plan-grid visit-a">${s.a.map((a, i) => `<button class="plan" data-a="${i}"${a.off ? ' disabled' : ''}><b>${esc(a.t)}</b>${a.sub ? `<span>${esc(a.sub)}</span>` : ''}</button>`).join('')}</div>`, soFar(t, true) && panel('Before that', soFar(t, true)));
   onPage({ click: (b) => {
     if (b.dataset.a == null || V.answer(c, Number(b.dataset.a)) == null) return;
     K.saveCareer(c); weekend(app, c, back); window.scrollTo?.(0, 0);
@@ -54,7 +54,6 @@ function home(app, c, back) {
   if (!done) return back();
   K.saveCareer(c);
   const p = prog(done.pid), v = done.rep, tone = v.offered || v.upgraded ? 'good' : v.cut ? 'bad' : '';
-  page(app, p.id, 'Home again', esc(dot(p.name)), `${panel('How it went', logHtml([...(v.lines ?? []).map((x) => ({ t: x, k: tone })), ...(ensureRecruit(c).committed === p.id ? [{ t: `You committed to ${dot(p.name)}`, k: 'good' }] : [])]))}
-    ${panel('What you found out', facts.length ? logHtml(facts.map((x) => ({ t: x }))) : '<p class="muted">Not much.</p>')}<details class="roster-peek"><summary>The weekend</summary>${soFar(t, false)}</details><div class="btn-row"><button class="btn go" data-x="ok">Back to recruiting</button></div>`);
+  page(app, p.id, 'Home again', esc(dot(p.name)), `${panel('How it went', logHtml([...(v.lines ?? []).map((x) => ({ t: x, k: tone })), ...(ensureRecruit(c).committed === p.id ? [{ t: `You committed to ${dot(p.name)}`, k: 'good' }] : [])]))}<details class="roster-peek"><summary>The weekend</summary>${soFar(t, false)}</details>`, panel('What you found out', facts.length ? logHtml(facts.map((x) => ({ t: x }))) : '<p class="muted">Not much.</p>'), '<button class="btn go" data-x="ok">Back to recruiting</button>');
   onPage({ click: (b) => { if (b.dataset.x === 'ok') back(p.id); } });
 }

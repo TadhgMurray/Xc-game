@@ -6,6 +6,7 @@ import { CONFERENCES, DIVISIONS, PROGRAMS, isJuco } from '../game/programs.js';
 import { ALL_STATES } from '../game/homeState.js';
 import { words, more } from './courseFind.js';
 import { bandPage, onPage, q, segButtons } from './pageKit.js';
+import { bookBand } from './logbook.js';
 
 /** @typedef {import('../game/programs.js').Program} Program */
 /** @typedef {import('../game/programs.js').Sex} Sex */
@@ -49,7 +50,7 @@ export function schoolPick(app, o) {
   const divButtons = [['', 'All'], ['D1', 'D-I'], ['D2', 'D-II'], ['D3', 'D-III'], ['NAIA', 'NAIA'], ...(divs === 'all' ? [/** @type {[string, string]} */ (['juco', 'Juco'])] : [])];
   /** @type {Program[]} */
   let hit = [], shown = 0;
-  bandPage(app, {
+  (o.kind === 'write' || o.kind === 'juco' ? bookBand : bandPage)(app, {
     crumbs: `<button class="btn ghost small" data-nav="back">← ${o.back}</button>`, title: o.title, head: o.lead ? `<p class="lead">${o.lead}</p>` : '', screen: 'school-pick',
     body: `<div class="pk"><div class="pk-ask">
       <label class="pk-q"><span class="label">Name</span><input type="search" id="pk-q" value="${esc(a.q)}" placeholder="${divs === 'juco' ? 'Try Iowa, or Mesa' : 'Try Mines, or Saint'}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>

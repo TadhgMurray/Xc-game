@@ -11,6 +11,7 @@
 // are kept in the history with `indoor: true`, so indoor and outdoor season bests and
 // qualifying lists stay apart (personal records are per event, wherever they were run).
 
+import { markStart } from './howFar.js';
 import { clamp, hashStr } from '../util.js';
 import { INDOOR_EVENTS, MILE, TWO_MILE } from '../data/indoor.js';
 import { eventIn } from '../data/courses.js';
@@ -311,6 +312,7 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
     m.injury = Math.max(0, (m.injury || 0) - 2); m.fatigue = Math.min(or(m.fatigue, 0.2), 0.35);
   }
   c.sched = indoorSchedule(c);
+  markStart(c);
   K.note(c, `Indoor season, the ${t.ievents.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;

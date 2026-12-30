@@ -11,15 +11,17 @@ import { markOf, markText, isBetter } from '../data/marks.js';
 import * as K from '../game/career.js';
 import * as T from '../game/tfCareer.js';
 import * as M from '../game/tfMeets.js';
-import { conferenceOf } from '../game/programs.js';
 import { GROUPS, FALLS, TF_LABEL, fallsFor, getTf, shownRatings } from '../game/tfGroups.js';
 import { planHtml, planClick, amount } from './tfPlan.js';
-import { digestHtml, foldRow, wide, wireFolds } from './digest.js';
-import { trackTable, weekCls } from './careerTrack.js';
+import { digestHtml, wireFolds } from './digest.js';
+import { weekCls } from './careerTrack.js';
 import { careerSeason, careerSeasons, wireSeasons } from './seasons.js';
-import { recruitPanel, recruitPeek, trophyCls } from './careerPanels.js';
-import { $, $opt, DIVS } from './screenTypes.js';
-import { onPage, ask, bandPage, panel, tableHtml, BIG, logHtml, footBar, plural } from './pageKit.js';
+import { trophyCls } from './careerPanels.js';
+import { $, $opt,  } from './screenTypes.js';
+import { bookBand, bookPage, moreHtml, part, sec, setTab } from './logbook.js';
+import { seasonPages } from './careerEnds.js';
+import { ensureRecruit } from '../game/recruiting.js';
+import { onPage, ask, panel, tableHtml, logHtml, plural } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -58,21 +60,50 @@ export function tfScreen(app, cc, flash, nav) {
   hub(app, c, flash, nav);
 }
 
-// ---------------------------------------------------------------- the top of the page
-/** @param {TCareer} c */
-function band(c) {
-  const conf = K.program(c), div = String(DIVS[/** @type {import('./screenTypes.js').DivKey} */ (K.divFor(c.tier, c.sex))].label).toLowerCase();
-  const wk = c.tf.part === 'fall' ? 'Fall' : `${partName(c)}, week ${K.current(c)?.week ?? c.sched.length} of ${c.sched.length}`;
+// ---------------------------------------------------------------- the book around every page
+/** the section open, till there's news */
+let secNow = 'week';
+/** Where you are, for the head of every page. @param {TCareer} c */
+function whereYou(c) {
+  const wk = c.tf.part === 'fall' ? 'fall' : `${partName(c).toLowerCase()}, week ${K.current(c)?.week ?? c.sched.length} of ${c.sched.length}`, cls = `${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}`;
   const prs = c.tf.events.slice(0, 3).flatMap((e) => { const v = markOf(e, c.tf.prs[e] ?? null); return v == null ? [] : [`${eventName(e)} ${mk(c, e, v)}`]; });
-  return `<div class="band"><div class="band-in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end">
-    <div><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}</span></div>
-      <h2>${esc(fullName(c.ath))}</h2>
-      <p class="lead">${esc([c.team.name, div, conf && conferenceOf(conf).name].filter(Boolean).join(', '))}. <span class="nb">Season ${c.season}. ${wk}.</span><br>Age ${c.ath.age}${prs.length ? `. ${esc(prs.join(', '))}` : ''}.</p></div>
-    <div class="me-card"><div class="ovr" style="background:#fff;color:var(--ink);width:88px;height:88px;font-size:58px">${Math.round(T.tfOvr(c))}<small>OVR</small></div></div></div></div>`;
+  return `<span class="pc">${cls}, ${c.ath.age}<br>Season ${c.season}, ${wk}</span><span class="ph">${cls}, ${wk}</span>${prs.length ? `<br>${esc(prs.join(', '))}` : ''}`;
 }
-/** @param {App} app @param {TCareer} c @param {string} html @param {string} foot */
-function page(app, c, html, foot) {
-  app.page(`${band(c)}<div class="page"><div class="page-in" style="display:grid;gap:18px;align-content:start">${html}</div></div>${foot}`, 'career-tf');
+/** The sections, the empty ones left out. @param {TCareer} c @returns {import('./logbook.js').Place[]} */
+function places(c) {
+  const offers = c.tier === 'hs' ? Object.keys(ensureRecruit(c).offers).length : 0;
+  /** @type {(import('./logbook.js').Place | false)[]} */
+  const all = [
+    { k: 'week', t: c.tf.part === 'fall' ? 'This fall' : 'This week' }, c.tf.part !== 'fall' && { k: 'sched', t: 'Schedule' }, { k: 'events', t: 'Your events', sub: esc(list(c.tf.events)) },
+    c.tier === 'hs' && c.year > 1 && { k: 'recruit', t: 'Recruiting', n: offers ? plural(offers, 'offer') : '' }, !!teamPanel(c) && { k: 'team', t: 'Team', sub: esc(c.tf.team?.meet ?? '') }, !!rivals(c) && { k: 'rivals', t: 'Rivals' },
+    { k: 'ratings', t: 'Ratings', n: Math.round(T.tfOvr(c)), sub: 'Speed, power, technique' }, { k: 'book', t: 'Record book', sub: 'PRs and trophies' }, { k: 'seasons', t: 'Seasons', sub: 'Every result, season by season' },
+  ];
+  return all.flatMap((p) => (p ? [p] : []));
+}
+/** A section's own pages. @param {TCareer} c @param {string} k @returns {{ left: string, right?: string }} */
+function sectionOf(c, k) {
+  switch (k) {
+    case 'more': return { left: `${moreHtml(places(c), MAIN)}<button type="button" class="r go-r" data-nav="home"><span><b>Menu</b><small>Your career is saved</small></span></button>` };
+    case 'sched': return { left: panel('Schedule', schedule(c)) };
+    case 'events': return { left: panel('Your events', `${eventPicker(c)}<p class="muted">Up to ${M.MAX_EVENTS[c.tier]}. Your main event is the ${esc(eventIn(c.tf.events[0]))}.</p>${coachLine(c)}`) };
+    case 'team': return { left: panel(esc(c.tf.team?.meet ?? 'Team'), teamPanel(c)) };
+    case 'rivals': return { left: panel('Rivals', rivals(c)) };
+    case 'ratings': return { left: ratings(c) };
+    case 'book': return { left: panel('Records', records(c) || '<p class="muted">None yet.</p>'), right: panel('Trophies', c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">None yet.</p>') };
+    default: return { left: (careerSeasons(c, (_k, label, peek, body) => panel(label, `<p class="muted">${peek}</p>${body}`)) || panel('Seasons', '<p class="muted">Your first is under way.</p>')) + more(c) };
+  }
+}
+/** the sections along the bottom of a phone */
+const MAIN = ['week', 'sched', 'events', 'recruit'];
+/** The week's page, or the section that's open. @param {App} app @param {TCareer} c @param {string} html @param {string} foot @param {Nav} nav @param {() => void} again */
+function page(app, c, html, foot, nav, again) {
+  const at = secNow === 'week' || secNow === 'more' || places(c).some((p) => p.k === secNow) ? secNow : 'week', log = c.log.length ? sec('Diary', logHtml(c.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : '';
+  secNow = at;
+  bookPage(app, {
+    title: esc(fullName(c.ath)), lines: whereYou(c), crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', badge: `${Math.round(T.tfOvr(c))}<small>overall</small>`, nav: places(c), main: MAIN, at, foot, screen: at === 'week' ? 'career-tf' : `career-tf:${at}`,
+    ...(at === 'week' ? { left: part('week', html), right: part('now', ratings(c)) + part('log', log), tabs: /** @type {(readonly [string, string] | '')[]} */ ([['week', c.tf.part === 'fall' ? 'Fall' : 'Week'], ['now', 'Ratings'], log && ['log', 'Diary']]) } : sectionOf(c, at)),
+    onNav: (k) => { if (k === 'recruit') { nav.recruiting(app, c, () => { secNow = 'week'; tfScreen(app, c, null, nav); }); return; } secNow = k; again(); },
+  });
   wireFolds($('#scr-page'));
 }
 
@@ -130,35 +161,21 @@ function coachLine(c) {
   return e == null ? '' : `<p style="margin:10px 0 0"><b>Coach: try the ${esc(eventIn(e))}.</b> ${esc(T.coachWord(c, e))}</p>`;
 }
 /** @param {TCareer} c */
-const evFold = (c) => foldRow('tf-events', 'Events', esc(list(c.tf.events)), `${eventPicker(c)}<p class="muted" style="margin:8px 0 0">Up to ${M.MAX_EVENTS[c.tier]}. Your main event is the ${esc(eventIn(c.tf.events[0]))}.</p>${coachLine(c)}`);
-/** @param {TCareer} c */
-function side(c) {
-  const rows = [
-    ['tf-sched', 'Schedule', '', c.tf.part === 'fall' ? '' : schedule(c)],
-    ['tf-prs', 'Records', plural(Object.keys(c.tf.prs).length, 'event'), records(c)],
-    ['tf-riv', 'Rivals', '', rivals(c)],
-    ['tf-team', 'Team', c.tf.team ? esc(c.tf.team.meet) : '', teamPanel(c)],
-  ].filter(([, , , b]) => b).map(([k, l, p, b]) => foldRow(k, l, p, b)).join('');
-  const rec = c.tier === 'hs' && c.year > 1 ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : '';
-  const tro = c.trophies.length ? foldRow('tf-tro', 'Trophies', String(c.trophies.length), `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`) : '';
-  const log = c.log.length ? foldRow('tf-log', 'Diary', '', logHtml(c.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : '';
-  return `<div class="frows">${evFold(c)}${rows}${rec}${tro}${careerSeasons(c, foldRow)}${log}${foldRow('tf-more', 'Career', '', more(c))}</div>`;
-}
-/** @param {TCareer} c */
 function more(c) {
   const move = T.canMove(c);
   return `${c.tier === 'pro' ? `<p>${c.tf.pay ? `Contract: $${c.tf.pay.toLocaleString('en-US')} a year.` : 'No contract.'}${c.tf.cash ? ` Earned so far: $${c.tf.cash.toLocaleString('en-US')}.` : ''}</p>` : ''}
     <div class="btn-row">${move ? '<button class="btn small" data-x="move">Change event group</button>' : ''}${c.tier === 'hs' ? '' : '<button class="btn small" data-x="retire">Retire</button>'}<button class="btn small ghost" data-x="abandon">Abandon career</button></div>
     ${move ? '' : '<p class="muted" style="margin:8px 0 0">You can change event group in the fall.</p>'}`;
 }
-/** The buttons every page here has. True when it was one of them. @param {App} app @param {TCareer} c @param {HTMLElement} b @param {Nav} nav */
-function common(app, c, b, nav) {
+/** The buttons every page here has. True when it was one of them. @param {App} app @param {TCareer} c @param {HTMLElement} b @param {Nav} nav @param {() => void} again */
+function common(app, c, b, nav, again) {
   const d = b.dataset;
+  if (d.sec === 'recruit') { nav.recruiting(app, c, () => { secNow = 'week'; tfScreen(app, c, null, nav); }); return true; }
+  if (d.sec) { secNow = d.sec; again(); return true; }
   if (d.nav === 'home') { app.home(); return true; }
   if (d.x === 'move') { movePage(app, c, nav.open); return true; }
   if (d.x === 'retire') { nav.askRetire(app, c, () => nav.summary(app, c)); return true; }
   if (d.x === 'abandon') { nav.askAbandon(app, c); return true; }
-  if (d.act === 'recruit') { nav.recruiting(app, c, () => tfScreen(app, c, null, nav)); return true; }
   if (d.ev) {
     const ev = Number(d.ev), on = c.tf.events, next = on.includes(ev) ? on.filter((e) => e !== ev) : [...on.slice(0, M.MAX_EVENTS[c.tier] - 1), ev];
     asked = ev;
@@ -208,13 +225,13 @@ function hub(app, c, flash, nav) {
   const more2 = !meet && !fall && c.sched.slice(c.wi + 1).some((e) => e.type === 'meet');
   let label = more2 ? 'Train' : 'Train this week';
   if (meet) label = 'Go to the meet'; else if (fall) label = 'Train four weeks';
-  page(app, c, `${flash ? digestHtml(flash) : ''}<div class="hub"><div style="display:grid;gap:18px;align-content:start">${weekCard(c)}${wide() ? ratings(c) : ''}</div><div style="display:grid;gap:18px;align-content:start">${wide() ? '' : ratings(c)}${side(c)}</div></div>`,
-    footBar(fall ? 'Fall' : `Week ${K.current(c)?.week}`, meet ? esc(w.meet.name) : '', `<button class="btn dark" data-go="${meet ? 'meet' : 'train'}" ${BIG}>${label}</button>${more2 ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`));
-  const again = () => { const y = $('#scr-page').scrollTop; hub(app, c, flash, nav); $('#scr-page').scrollTop = y; };
+  const again = () => { const y = $('#scr-page').scrollTop; hub(app, c, null, nav); $('#scr-page').scrollTop = y; };
+  if (flash) { secNow = 'week'; setTab('career-tf', 'week'); }
+  page(app, c, `${flash ? digestHtml(flash) : ''}${weekCard(c)}`, `<button class="btn go" data-go="${meet ? 'meet' : 'train'}">${label}</button>${more2 ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`, nav, again);
   wireSeasons((s) => careerSeason(c, s));
   onPage({
     click: (b) => {
-      const d = b.dataset, own = common(app, c, b, nav);
+      const d = b.dataset, own = common(app, c, b, nav, again);
       if (own) { if (own === 'again') again(); return; }
       const p = planClick(c.tf.plan, b, () => T.coachPlan(c));
       if (p) { c.tf.plan = p; K.saveCareer(c); again(); }
@@ -259,11 +276,11 @@ function block(app, c, nav) {
 // ---------------------------------------------------------------- the fall
 /** @param {App} app @param {TCareer} c @param {Flash | null | undefined} flash @param {Nav} nav */
 function fallPage(app, c, flash, nav, pick = fallsFor(c.grp, c.sex)[0]) {
-  page(app, c, `${flash ? digestHtml(flash) : ''}<div class="hub"><div style="display:grid;gap:18px;align-content:start"><div class="week-card"><h3>This fall</h3><div class="plan-grid">${fallsFor(c.grp, c.sex).map((k) => `<button class="plan ${k === pick ? 'on' : ''}" data-fall="${k}" aria-pressed="${k === pick}"><b>${esc(FALLS[k].label)}</b><span>${esc(FALLS[k].sub)}</span></button>`).join('')}</div></div>${ratings(c)}</div>
-    <div style="display:grid;gap:18px;align-content:start">${side(c)}</div></div>`, footBar('Fall', '12 weeks', `<button class="btn dark" data-go="fall" ${BIG}>Play the fall</button>`));
+  if (flash) { secNow = 'week'; setTab('career-tf', 'week'); }
+  page(app, c, `${flash ? digestHtml(flash) : ''}<div class="week-card"><h3>This fall</h3><div class="plan-grid">${fallsFor(c.grp, c.sex).map((k) => `<button class="plan ${k === pick ? 'on' : ''}" data-fall="${k}" aria-pressed="${k === pick}"><b>${esc(FALLS[k].label)}</b><span>${esc(FALLS[k].sub)}</span></button>`).join('')}</div></div>`, '<button class="btn go" data-go="fall">Play the fall</button>', nav, () => fallPage(app, c, null, nav, pick));
   wireSeasons((s) => careerSeason(c, s));
   onPage({ click: (b) => {
-    const own = common(app, c, b, nav), y = $('#scr-page').scrollTop;
+    const own = common(app, c, b, nav, () => fallPage(app, c, null, nav, pick)), y = $('#scr-page').scrollTop;
     if (own) { if (own === 'again') { fallPage(app, c, flash, nav, pick); $('#scr-page').scrollTop = y; } return; }
     if (b.dataset.fall) { fallPage(app, c, flash, nav, b.dataset.fall); $('#scr-page').scrollTop = y; }
     if (b.dataset.go === 'fall') { const lines = T.playFall(c, pick); fallOver(app, c, { title: 'Fall', lines }, nav); }
@@ -292,8 +309,8 @@ function nextEvent(app, c, lines, nav) {
   };
   if (!player?.can(ev)) return go(null);
   const P = player, meet = K.meetNow(c);
-  bandPage(app, { crumbs: `<span class="tag">${esc(meet.name)}</span>`, title: esc(eventName(ev)), screen: 'career-tf-event', style: 'display:grid;gap:18px',
-    body: `${lines.length ? panel('So far', logHtml(lines)) : ''}<div class="btn-row"><button class="btn go" data-x="play" ${BIG}>${isField(ev) || isMulti(ev) ? 'Compete' : 'Race it'}</button><button class="btn" data-x="sim">Simulate it</button></div>` });
+  bookBand(app, { crumbs: `<span class="tag">${esc(meet.name)}</span>`, title: esc(eventName(ev)), screen: 'career-tf-event',
+    body: lines.length ? panel('So far', logHtml(lines)) : '', foot: `<button class="btn go" data-x="play">${isField(ev) || isMulti(ev) ? 'Compete' : 'Race it'}</button><button class="btn" data-x="sim">Simulate it</button>` });
   onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'sim') go(null); else void P.play(app, T.eventSetup(c, ev)).then(go); } });
 }
 /** @param {App} app @param {TCareer} c @param {import('./screenTypes.js').Line[]} lines @param {Nav} nav */
@@ -311,12 +328,12 @@ function resultPage(app, c, res, next) {
   const { ev, rows, who } = res, meet = K.meetNow(c), me = rows.find((r) => who[r.i]?.id === 'me'), v = markOf(ev, me ?? null), nx = T.nextEvent(c);
   const foes = new Set(c.tf.foes.map((f) => f.id)), wind = me?.wind ?? rows[0]?.wind ?? null;
   const at = rows.findIndex((r) => who[r.i]?.id === 'me'), show = rows.filter((_, i) => i < 8 || Math.abs(i - at) <= 1);
-  bandPage(app, {
-    crumbs: `<span class="tag">${esc(meet.name)}</span>`, title: esc(eventName(ev)), screen: 'career-tf-result', style: 'display:grid;gap:18px',
+  bookBand(app, {
+    crumbs: `<span class="tag">${esc(meet.name)}</span>`, title: esc(eventName(ev)), screen: 'career-tf-result',
     head: `<p class="lead">${me?.place ? `${ordinal(me.place)} of ${rows.length}, ${esc(mk(c, ev, v))}${c.tf.cur?.done[ev]?.pr ? '. PR' : ''}` : noMark(ev)}.${wind == null || isField(ev) ? '' : ` Wind ${wind < 0 ? '−' : '+'}${Math.abs(wind).toFixed(1)}.`}</p>`,
     body: `${tableHtml(['#', 'Name', [column(ev), 'class="r"']], show.map((r) => { const p = who[r.i];
       return `<tr class="${p.id === 'me' ? 'me' : ''}"><td class="pl">${r.place ?? '–'}</td><td>${esc(`${p.first} ${p.last}`)}${foes.has(p.id) ? ' <span class="tag">Rival</span>' : ''}<br><small class="muted">${esc(p.team?.name ?? '')}</small></td><td class="r num">${esc(mk(c, ev, markOf(ev, r)))}</td></tr>`; }).join(''), 'res')}`,
-    foot: footBar(nx == null ? esc(meet.name) : esc(`Next: ${eventIn(nx)}`), '', `<button class="btn dark" data-x="next" ${BIG}>${nx == null ? 'Back to training' : 'Next event'}</button>`),
+    foot: `<button class="btn go" data-x="next">${nx == null ? 'Back to training' : `Next: the ${esc(eventIn(nx))}`}</button>`,
   });
   onPage({ sel: '[data-x]', click: once(next) });
 }
@@ -325,12 +342,12 @@ function resultPage(app, c, res, next) {
 /** @param {App} app @param {TCareer} c @param {Flash | null | undefined} flash @param {Nav} nav */
 function partEnd(app, c, flash, nav) {
   const next = T.nextPart(c), indoor = c.tf.part === 'indoor', rows = /** @type {HistoryEntry[]} */ (c.history.filter((h) => h.s === c.season && !!h.indoor === indoor));
-  const tro = c.trophies.filter((t) => t.s === c.season && rows.some((h) => h.meet === t.title && !!h.indoor === indoor));
-  bandPage(app, {
-    crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}</span>`, title: indoor ? 'Indoor season' : `Season ${c.season}`,
-    head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px', screen: 'career-tf-end',
-    body: `${flash ? digestHtml(flash) : ''}${rows.length ? trackTable(rows) : '<p>No meets.</p>'}${tro.length ? `<div class="chips">${tro.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}</span>`).join('')}</div>` : ''}${teamPanel(c) ? panel(esc(c.tf.team?.meet ?? ''), teamPanel(c)) : ''}
-      <div class="btn-row"><button class="btn go" data-x="next" ${BIG}>${next === 'outdoor' ? 'Outdoor season' : nextLabel(c)}</button></div>`,
+  const top = `${flash ? digestHtml(flash) : ''}${teamPanel(c) ? panel(esc(c.tf.team?.meet ?? ''), teamPanel(c)) : ''}`;
+  if (flash) setTab('career-tf-end', 'prog');
+  const P = seasonPages(c, indoor ? 'indoor' : 'outdoor', rows, { top, line: '' });
+  bookPage(app, {
+    ...P, title: 'Season over', crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', lines: `${esc(fullName(c.ath))}<br>${esc(K.classLabel(c).replace(' (college)', ''))}${c.tier === 'pro' ? ', ' : ' at '}${esc(c.team.name)}<br>${indoor ? 'Indoor' : 'Outdoor'} track, season ${c.season}`, screen: 'career-tf-end',
+    foot: `<button class="btn go" data-x="next">${next === 'outdoor' ? 'Outdoor season' : nextLabel(c)}</button>`,
   });
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') return app.home();
@@ -353,11 +370,10 @@ function nextLabel(c) {
 /** @param {App} app @param {TCareer} c @param {Nav} nav */
 function proPage(app, c, nav) {
   const pay = T.payFor(c), club = K.proOffer(c).club.name, ev = c.tf.events[0];
-  bandPage(app, {
-    crumbs: `<span class="tag">${esc(c.team.name)}</span>`, title: 'After college', screen: 'career-tf-pro', style: 'display:grid;gap:18px',
+  bookBand(app, {
+    crumbs: `<span class="tag">${esc(c.team.name)}</span>`, title: 'After college', screen: 'career-tf-pro',
     head: `<p class="lead">${esc(eventName(ev))} ${esc(mk(c, ev, markOf(ev, c.tf.prs[ev] ?? null)))}.</p>`,
-    body: `<div class="choice2"><div class="choice"><span class="label">Turn pro</span><h3>${esc(club)}</h3><p>${pay ? `$${pay.toLocaleString('en-US')} a year, looked at again each fall. You can win prize money on top.` : 'No contract. You keep competing and pay your own way, and a good year can get you one.'}</p><button class="btn go" data-x="pro">${pay ? 'Sign' : 'Keep going'}</button></div>
-      <div class="choice"><span class="label">Stop</span><h3>Retire</h3><button class="btn" data-x="stop">Retire</button></div></div>`,
+    body: sec(esc(club), `<p>${pay ? `$${pay.toLocaleString('en-US')} a year, looked at again each fall. You can win prize money on top.` : 'No contract. You keep competing and pay your own way, and a good year can get you one.'}</p>`), foot: `<button class="btn go" data-x="pro">${pay ? 'Sign and turn pro' : 'Keep going'}</button><button class="btn" data-x="stop">Retire</button>`,
   });
   onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); K.saveCareer(c); tfScreen(app, c, null, nav); } else nav.askRetire(app, c, () => nav.summary(app, c)); } });
 }
@@ -372,8 +388,8 @@ function secondRow(c, rows) {
 /** What you'd do in every other group today; from a distance career too. @param {App} app @param {Career} c @param {Nav['open']} open */
 export function movePage(app, c, open) {
   const rows = T.moves(c), from = c.grp ?? 'dist';
-  bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-x="back">← Back</button>', title: 'Change event group', screen: 'career-tf-move', style: 'display:grid;gap:18px',
+  bookBand(app, {
+    crumbs: '<button class="btn ghost small" data-x="back">← Back</button>', title: 'Change event group', screen: 'career-tf-move',
     head: `<p class="lead">${esc(GROUPS[from].label)} now. What you'd do today:</p>`,
     body: `<div class="plan-grid">${rows.map((m) => { const ok = T.wanted(c, m);
       return `<button class="plan" data-g="${m.g}" ${ok ? '' : 'disabled'}><b>${esc(GROUPS[m.g].label)}</b><span>${m.mark == null ? 'Your running is as you left it' : `${esc(eventName(m.ev))}, about ${esc(mk(c, m.ev, m.mark))}`}${ok ? '' : `<br>${c.tier === 'pro' ? 'Not good enough yet' : 'The coach says no'}`}</span></button>`; }).join('')}</div>${secondRow(c, rows)}`,

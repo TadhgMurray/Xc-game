@@ -1,7 +1,8 @@
 // The season's goal: the page that asks for one (with a goodbye to the seniors who left), its panel on the hub, and how
 // it went at the top of the season's last page. The rules are in game/goal.js.
 import { esc } from '../util.js';
-import { bandPage, onPage, panel, logHtml } from './pageKit.js';
+import { onPage, panel, logHtml } from './pageKit.js';
+import { bookBand } from './logbook.js';
 import * as K from '../game/career.js';
 import * as G from '../game/goal.js';
 
@@ -24,10 +25,10 @@ export function goalPage(app, c, onDone) {
   const S = G.goalsOf(c);
   if (!S || !G.canPick(c)) { onDone(); return; }
   const card = (/** @type {string} */ k, /** @type {{ t: string, sub: string }} */ x) => `<button class="plan ${S.pick === k ? 'on' : ''}" data-goal="${k}"><b>${esc(x.t)}</b><span>${esc(x.sub)}</span></button>`;
-  bandPage(app, {
+  bookBand(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'What do you want this year?',
-    head: '<p class="lead">You can change it until the first championship.</p>', style: 'display:grid;gap:22px;max-width:900px', screen: 'career-goal',
-    body: `<div class="goals">${S.opts.map((o) => card(o.k, G.goalText(c, o))).join('')}${card('none', { t: 'No goal', sub: 'Just run.' })}</div>${byeHtml(c)}`,
+    head: '<p class="lead">You can change it until the first championship.</p>', screen: 'career-goal',
+    body: `<div class="goals">${S.opts.map((o) => card(o.k, G.goalText(c, o))).join('')}${card('none', { t: 'No goal', sub: 'Just run.' })}</div>`, right: byeHtml(c),
   });
   onPage({ click: (b) => {
     if (!b.dataset.goal || !G.pickGoal(c, b.dataset.goal)) return;

@@ -18,7 +18,8 @@ import { localHooks } from './multi.js';
 import { gamepads, onPad } from './screenFit.js';
 import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
-import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, bandPage, footBar, tableHtml } from './pageKit.js';
+import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, tableHtml } from './pageKit.js';
+import { bookBand } from './logbook.js';
 import { results } from './results.js';
 import { runOut } from './runOut.js';
 
@@ -88,19 +89,19 @@ export function sharedNew(app) {
       <div class="seg small" data-k="talent" data-i="${i}">${segButtons(Object.entries(K.TALENT).map(([k, t]) => [k, t.label]), r.talent)}</div>
       <div class="chips small" data-k="archetype" data-i="${i}">${Object.entries(K.ARCHETYPES).map(([k, t]) => `<button class="chip ${r.archetype === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div>
       ${st.mode === 'rivals' ? schoolSel(r.school, `data-f="school" data-i="${i}" aria-label="Player ${i + 1} school"`) : ''}</div>`;
-    bandPage(app, {
-    look: { k: 'plain' },
+    bookBand(app, {
       crumbs: '<button class="btn ghost small" data-o="back">← Back</button>', title: 'Shared career',
       head: '<p class="lead">A runner each, taking turns on this device.</p>',
-      pageCls: 'mpc-new', screen: 'mpc-new',
-      body: `<div class="g2"><div class="pl mpc-opts">
+      cls: 'mpc-new', screen: 'mpc-new',
+      body: `<div class="mpc-opts">
           <div><span class="label">Players</span><div class="seg" data-k="n">${segButtons([[2, '2'], [3, '3'], [4, '4']], st.n)}</div></div>
           <div><span class="label">Teams</span><div class="seg" data-k="mode">${segButtons([['team', 'Same team'], ['rivals', 'Rival schools']], st.mode)}</div></div>
           <div><span class="label">Region</span><div class="seg" data-k="region">${segButtons(Object.keys(REGIONS).map((r) => [r, r]), st.region)}</div></div>
           ${st.mode === 'team' ? `<div><label class="label" for="mpc-school">School</label>${schoolSel(st.rows[0].school, 'id="mpc-school" data-f="school" data-i="0"')}</div>` : ''}</div>
-        <div class="pl mpc-rows">${st.rows.slice(0, st.n).map(row).join('')}</div>
-        </div>`,
-      foot: footBar(`<span id="mpc-err">${st.mode === 'team' ? 'Girls and boys race in their own races' : 'A school each, all in one region'}</span>`, 'Track meets are run one player at a time', '<button class="btn go" id="mpc-go">Start freshman year</button>'),
+        <div class="mpc-rows">${st.rows.slice(0, st.n).map(row).join('')}</div>
+        <p class="muted mpc-small">${st.mode === 'team' ? 'Girls and boys race in their own races.' : 'A school each, all in one region.'} Track meets are run one player at a time.</p>
+        <span class="muted" id="mpc-err"></span>`,
+      foot: '<button class="btn go" id="mpc-go">Start freshman year</button>',
     });
   };
   render();
@@ -141,12 +142,12 @@ export function handover(app, g, report = null) {
   setSharedRoute(route);
   if (S.allOver(g)) return finished(app, g);
   const x = S.turnPlayer(g);
-  bandPage(app, {
-    look: { k: 'plain' },
+  bookBand(app, {
     crumbs: `<button class="btn ghost small" data-o="menu">← Menu</button><span class="tag">Shared career, round ${g.round}</span>`,
     title: `${esc(whoName(x))}'s turn`, head: `<p class="lead">Pass the ${touch() ? 'phone' : 'keyboard'} to ${esc(whoName(x))}.</p>`,
-    pageCls: 'mpc-hand', screen: 'mpc-hand',
-    body: `${report ? report.map((r) => flashHtml(r).replace('<h3>', `<h3>${kitDot(r.x.kit)} `)).join('') : ''}<div class="btn-row"><button class="btn go" data-o="go" ${BIG}>Start ${esc(whoName(x))}'s turn</button></div><div class="pl"><h3 class="pl-h">Everyone</h3>${standings(g)}</div><div class="r-end"><button class="lk-a" data-o="del">Delete this shared career</button></div>`,
+    cls: 'mpc-hand', screen: 'mpc-hand',
+    body: `${report ? report.map((r) => flashHtml(r).replace('<h3>', `<h3>${kitDot(r.x.kit)} `)).join('') : ''}${standings(g)}<div class="btn-row"><button class="btn small ghost" data-o="del">Delete this shared career</button></div>`,
+    foot: `<button class="btn go" data-o="go">Start ${esc(whoName(x))}'s turn</button>`,
   });
   onPage({ sel: '[data-o]', click: (b) => {
     const o = b.dataset.o;
@@ -161,7 +162,7 @@ function askClear(app, yes, then) {
 }
 /** @param {App} app @param {Shared} g */
 function finished(app, g) {
-  bandPage(app, { look: { k: 'plain' }, crumbs: '<button class="btn ghost small" data-o="menu">← Menu</button>', title: 'Every career is over', pageCls: 'mpc-hand', body: `<div class="pl">${standings(g)}</div><div class="btn-row"><button class="btn go" data-o="del">Clear it and start again</button></div>` });
+  bookBand(app, { crumbs: '<button class="btn ghost small" data-o="menu">← Menu</button>', title: 'Every career is over', cls: 'mpc-hand', body: standings(g), foot: '<button class="btn go" data-o="del">Clear it and start again</button>' });
   onPage({ sel: '[data-o]', click: (b) => { if (b.dataset.o === 'menu') app.home(); if (b.dataset.o === 'del') askClear(app, 'Clear it', () => sharedNew(app)); } });
 }
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] */
@@ -220,10 +221,10 @@ function raceDay(app, g, grp) {
   setBookCareer(grp[0].c);
   const run = grp.filter((y) => K.squadFor(y.c, meet, { injured: !!K.outThisWeek(y.c), why: K.outThisWeek(y.c) ?? 'injured' }).runs);
   const tch = touch(), keys = tch ? Math.min(2, run.length) : 2 + Math.min(2, gamepads().length);
-  bandPage(app, {
-    look: { k: 'plain' },
-    crumbs: '<span class="tag">Race day</span>', title: esc(meet.name), head: `<p class="lead">${dayLead(run)}</p>`, pageCls: 'mpc-hand', screen: 'mpc-day',
-    body: `${run.length > 1 ? `<div class="pl pad">${keysHtml(run, keys, tch)}</div>` : ''}<div class="btn-row">${run.length ? `<button class="btn go" data-o="race" ${BIG}>Race it</button>` : ''}<button class="btn" data-o="sim">${run.length ? 'Simulate it' : 'Watch the team race'}</button></div>`,
+  bookBand(app, {
+    crumbs: '<span class="tag">Race day</span>', title: esc(meet.name), head: `<p class="lead">${dayLead(run)}</p>`, cls: 'mpc-hand', screen: 'mpc-day',
+    body: `${run.length > 1 ? keysHtml(run, keys, tch) : ''}`,
+    foot: `${run.length ? '<button class="btn go" data-o="race">Race it</button>' : ''}<button class="btn" data-o="sim">${run.length ? 'Simulate it' : 'Watch the team race'}</button>`,
   });
   onPage({ sel: '[data-k="screen"] [data-v], [data-o]', click: (b) => {
     const v = b.dataset.v;

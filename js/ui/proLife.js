@@ -1,9 +1,10 @@
 // A pro's winter: its two pages (the invitations, then the contract and the money), its panel on the hub, and how it went
 // on the season's last page. The rules are in game/proLife.js.
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
-import { bandPage, footBar, onPage, panel, BIG } from './pageKit.js';
+import { onPage, panel } from './pageKit.js';
+import { bookBand } from './logbook.js';
 import { clubPlace } from '../game/clubs.js';
 import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
@@ -14,7 +15,6 @@ import { reasons } from '../game/early.js';
 import { chasing } from '../game/stillToDo.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
-const STYLE = 'display:grid;gap:22px;max-width:900px';
 /** @param {string} attrs @param {boolean} on @param {string} t @param {string} sub */
 const card = (attrs, on, t, sub, dis = false) => `<button class="plan ${on ? 'on' : ''}" ${attrs} aria-pressed="${on}"${dis ? ' disabled' : ''}><b>${esc(t)}</b><span>${esc(sub)}</span></button>`;
 
@@ -36,16 +36,18 @@ function raceCard(c, k, e, week = 0, on = false, shut = false) {
   return card(at, on, m.name, `${where}. ${say}${mine}${going(c, m)}`);
 }
 
+/** The first on the left page, the rest on the right. @param {string[]} l */
+const halves = ([a = '', ...rest]) => ({ body: a, right: rest.join('') });
 /** The two pages, then the season. @param {App} app @param {Career} c @param {() => void} onDone */
 export function winterPages(app, c, onDone) {
   if (!P.pending(c)) { onDone(); return; }
   const w = /** @type {P.Winter} */ (P.winter(c)), all = P.choices(c), weeks = Object.keys(w.picks);
   const names = weeks.map((k) => { const e = all[k][w.picks[k]]; return e.type === 'meet' ? e.meet.name : 'a week at home'; });
-  bandPage(app, {
-    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Winter invitations', style: STYLE, screen: 'pro-races', keep: 'pro-races',
+  bookBand(app, {
+    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Winter invitations', screen: 'pro-races', keep: 'pro-races',
     head: '<p class="lead">Two weekends, one choice for each.</p>',
-    body: weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {P.Pick[]} */ (['strong', 'weak', 'home']).map((p) => raceCard(c, p, all[k][p], Number(k), w.picks[k] === p, p === 'strong' && w.job === 'full')).join('')}</div>`)).join(''),
-    foot: footBar('Winter invitations', esc(`${names[0]}, then ${names[1]}`), '<button class="btn go" id="pro-next">Accept both</button>'),
+    ...halves(weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {P.Pick[]} */ (['strong', 'weak', 'home']).map((p) => raceCard(c, p, all[k][p], Number(k), w.picks[k] === p, p === 'strong' && w.job === 'full')).join('')}</div>`))),
+    foot: '<button class="btn go" id="pro-next">Accept both</button>', note: esc(`${names[0]}, then ${names[1]}`),
   });
   onPage({ click: (b) => {
     if (b.id === 'pro-next') { K.saveCareer(c); moneyPage(app, c, onDone); return; }
@@ -71,14 +73,13 @@ function moneyPage(app, c, onDone) {
   const money = pay ? `${P.usd(P.LIVING)} of the contract goes on living.${w.saved ? ` With ${P.usd(w.saved)} saved, you have` : ' You have'} <b>${P.usd(have)}</b> to spend.`
     : `${w.job ? '' : 'A part-time job pays for your living, and leaves you a little more tired every week. '}You have <b>${P.usd(have)}</b> to spend${w.job === 'full' ? ', this winter\'s savings from work included' : ''}.`;
   const jobs = !w.lvl && w.job ? panel('How you live this winter', `<div class="goals">${jobCards(c, w.job, (k) => P.canJob(c, k), w.show)}</div>`) : '';
-  bandPage(app, {
-    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: pay ? 'Your contract' : w.job === 'full' ? 'An amateur\'s winter' : 'A winter without a contract', style: STYLE, screen: 'pro-money', keep: 'pro-money',
+  bookBand(app, {
+    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: pay ? 'Your contract' : w.job === 'full' ? 'An amateur\'s winter' : 'A winter without a contract', screen: 'pro-money', keep: 'pro-money',
     head: `<p class="lead">${pay ? `${esc(c.team.name)}, ${P.usd(pay)} this winter.` : `You run for ${esc(c.team.name)}, unpaid.`}</p>`,
-    body: jobs + panel(pay ? 'What they want by spring' : 'How to earn a contract', `${w.kind && w.kind !== 'money' ? `<p><b>${esc(O.KINDS[w.kind].t)}.</b> ${esc(w.kind === 'care' && !free.length ? 'That was for the first winter.' : O.KINDS[w.kind].sub)}</p>` : ''}${deal(c)}`)
-      + panel('Your money', `<p>${money} What's left carries over.</p>${have < cheapest && !free.length ? '<p class="muted">Not enough for a camp, therapy or early flights yet.</p>'
+    body: jobs + panel(pay ? 'What they want by spring' : 'How to earn a contract', `${w.kind && w.kind !== 'money' ? `<p><b>${esc(O.KINDS[w.kind].t)}.</b> ${esc(w.kind === 'care' && !free.length ? 'That was for the first winter.' : O.KINDS[w.kind].sub)}</p>` : ''}${deal(c)}`),
+    right: panel('Your money', `<p>${money} What's left carries over.</p>${have < cheapest && !free.length ? '<p class="muted">Not enough for a camp, therapy or early flights yet.</p>'
         : `<div class="goals">${buys.map((k) => card(`data-buy="${k}"`, w.buy.includes(k), `${P.BUYS[k].label}, ${free.includes(k) ? 'paid by the club' : P.usd(P.BUYS[k].cost)}`, P.BUYS[k].sub, !P.canBuy(c, k))).join('')}</div>`}`),
-    foot: footBar(`${P.usd(rest)} left`, w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought',
-      '<button class="btn" id="pro-back">Races</button><button class="btn go" id="pro-start">Start the winter</button>'),
+    foot: '<button class="btn go" id="pro-start">Start the winter</button><button class="btn" id="pro-back">Back to the races</button>', note: `${P.usd(rest)} left. ${w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought'}`,
   });
   onPage({ click: (b) => {
     if (b.id === 'pro-back') { winterPages(app, c, onDone); return; }
@@ -108,7 +109,7 @@ export function mark(b) {
 /** @param {O.Deal} d @param {boolean} on @param {string} attrs its data attributes @param {boolean} [alone] the only offer */
 function dealCard(d, on, attrs, alone = false) {
   const club = O.clubOf(d), k = O.KINDS[d.kind], sub = d.kind === 'care' && d.lvl === 1 ? 'A smaller club. It covers therapy and early flights in your first winter.' : k.sub;
-  return card(attrs, on, `${club.name}, ${P.usd(d.pay)}`, `${k.t === 'Camp, therapy and flights paid' && d.lvl === 1 ? 'Therapy and flights paid' : alone && d.kind === 'money' ? 'Money only' : k.t}. ${alone && d.kind === 'money' ? 'You pay for camps, therapy and flights yourself.' : sub} ${clubPlace(club.id)}.`);
+  return card(attrs, on, `${club.name}, ${P.usd(d.pay)}`, `${k.t === 'Camp, therapy and flights paid' && d.lvl === 1 ? 'Therapy and flights paid' : alone && d.kind === 'money' ? 'Money only' : k.t}. ${alone && d.kind === 'money' ? 'You pay for camps, therapy and flights yourself.' : sub} ${stop(clubPlace(club.id))}`);
 }
 /** The offers there are to choose from, and the marked one's terms. @param {O.Deal[]} l */
 function dealsHtml(l) {
@@ -120,11 +121,11 @@ function earlyPage(c) {
   const l = O.offers(c), o = l[0];
   const why = reasons(c).map((r) => `<li><span class="wk">S${r.s}</span><span class="t">${esc(r.meet)}<small>${esc(r.ev ? eventName(r.ev) : 'Cross country')}</small></span><span class="rs">${r.time ? fmtTime(r.time, 2) : '1st'}</span></li>`).join('');
   return {
-    crumbs: '<span class="tag">Signing day</span>', title: l.length > 1 ? `${COUNT[l.length]} clubs want you` : esc(O.clubOf(o).name), style: STYLE, screen: 'pro-offer', keep: 'pro-offer',
-    head: `<p class="lead">${l.length > 1 ? 'They want you to turn pro now.' : `${esc(clubPlace(o.club))}. They want you to turn pro now.`}</p>`,
-    body: panel(l.length > 1 ? 'The offers' : 'The offer', `${dealsHtml(l)}<p><b>No college team.</b> You race grown professionals every time. You can still go to college after any of your first three seasons.</p>`)
-      + panel('Why they want you', `<ul class="sched">${why}</ul>`)
-      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>Sign and turn pro</button><button class="btn" data-x="college">Back to the colleges</button></div>`,
+    crumbs: '<span class="tag">Signing day</span>', title: l.length > 1 ? `${COUNT[l.length]} clubs want you` : esc(O.clubOf(o).name), screen: 'pro-offer', keep: 'pro-offer',
+    head: `<p class="lead">${l.length > 1 ? 'They want you to turn pro now.' : `${esc(stop(clubPlace(o.club)))} They want you to turn pro now.`}</p>`,
+    body: panel(l.length > 1 ? 'The offers' : 'The offer', `${dealsHtml(l)}<p><b>No college team.</b> You race grown professionals every time. You can still go to college after any of your first three seasons.</p>`),
+    right: panel('Why they want you', `<ul class="sched">${why}</ul>`),
+    foot: '<button class="btn go" data-x="pro">Sign and turn pro</button><button class="btn" data-x="college">Back to the colleges</button>',
   };
 }
 /** After college: the club, what it pays and wants, and why it wants you. @param {Career} c */
@@ -135,11 +136,11 @@ export function proPage(c) {
   const offer = o.sponsored ? '<p>A professional contract.</p>' : '<p>They have a place for you, but no contract.</p>';
   const why = rows.length ? `<ul class="sched">${rows.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ` : ''}of ${h.of}, in ${fmtTime(Number(h.time), h.track ? 2 : 0)}</small></span><span class="rs">${ordinal(Number(h.place))}</span></li>`).join('')}</ul>` : '';
   return {
-    crumbs: '<span class="tag">Graduation</span>', title: club, style: STYLE, screen: 'pro-offer',
-    head: `<p class="lead">${esc(clubPlace(o.club.id))}. ${o.sponsored ? 'They want you to turn pro.' : 'You can run for them unsponsored.'}</p>`,
-    body: panel(o.sponsored ? 'The offer' : 'No contract yet', offer) + (why ? panel(o.sponsored ? 'Why they want you' : 'Your best in college', why) : '')
-      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${o.sponsored ? 'Sign and turn pro' : 'Keep running'}</button></div>`
-      + `<div class="btn-row pro-stop"><button class="btn" data-x="retire">Retire</button><span class="muted">Your career ends after college.</span></div>`,
+    crumbs: '<button class="btn ghost small" data-x="over">← College</button>', title: club, screen: 'pro-offer',
+    head: `<p class="lead">${esc(stop(clubPlace(o.club.id)))} ${o.sponsored ? 'They want you to turn pro.' : 'You can run for them unsponsored.'}</p>`,
+    body: panel(o.sponsored ? 'The offer' : 'No contract yet', offer),
+    right: why ? panel(o.sponsored ? 'Why they want you' : 'Your best in college', why) : '',
+    foot: `<button class="btn go" data-x="pro">${o.sponsored ? 'Sign and turn pro' : 'Keep running'}</button><button class="btn" data-x="retire">Retire</button>`,
   };
 }
 
@@ -149,14 +150,13 @@ function ownPage(c) {
   const l = O.offers(c), semi = O.canSemi(c), rows = P.bestCollege(c), fans = O.fansLine(c), few = l.length === 1, job = living && (living !== 'part' || semi) && living !== 'none' ? living : semi ? 'part' : 'full';
   if (!l.length) living = job;
   const why = rows.length ? `<ul class="sched">${rows.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ` : ''}of ${h.of}, in ${fmtTime(Number(h.time), h.track ? 2 : 0)}</small></span><span class="rs">${ordinal(Number(h.place))}</span></li>`).join('')}</ul>` : '';
-  const lead = l.length ? `${few ? `${esc(clubPlace(l[0].club))}. They want` : 'They want'} you to turn pro.` : 'No club has called, but you can keep running and earn a contract.';
+  const lead = l.length ? `${few ? `${esc(stop(clubPlace(l[0].club)))} They want` : 'They want'} you to turn pro.` : 'No club has called, but you can keep running and earn a contract.';
   return {
-    crumbs: '<span class="tag">Graduation</span>', title: l.length ? few ? esc(O.clubOf(l[0]).name) : `${COUNT[l.length]} clubs want you` : 'No contract yet', style: STYLE, screen: 'pro-offer', keep: 'pro-offer',
+    crumbs: '<button class="btn ghost small" data-x="over">← College</button>', title: l.length ? few ? esc(O.clubOf(l[0]).name) : `${COUNT[l.length]} clubs want you` : 'No contract yet', screen: 'pro-offer', keep: 'pro-offer',
     head: `<p class="lead">${lead}</p>`,
-    body: panel(l.length ? few ? 'The offer' : 'The offers' : 'How you\'d go on', l.length ? dealsHtml(l) : `<div class="goals">${jobCards(c, job, (k) => k === 'full' || (k === 'part' && semi))}</div><p style="margin-top:14px"><b>To earn a contract:</b> ${esc(P.CONTRACTS[0].wants[0].toLowerCase() + P.CONTRACTS[0].wants.slice(1))}</p>`)
-      + (why || fans ? panel(l.length ? 'Why they want you' : 'Why nobody called', `${l.length ? '' : `<p>${esc(O.whyNone(c))}</p>`}${why}${fans ? `<p class="muted" style="margin-top:10px">${esc(fans)}</p>` : ''}`) : '')
-      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${l.length ? 'Sign and turn pro' : job === 'part' ? 'Go on as a semi-pro' : 'Go on as an amateur'}</button></div>`
-      + '<div class="btn-row pro-stop"><button class="btn" data-x="retire">Retire</button><span class="muted">Your career ends after college. You\'re asked once more.</span></div>',
+    body: panel(l.length ? few ? 'The offer' : 'The offers' : 'How you\'d go on', l.length ? dealsHtml(l) : `<div class="goals">${jobCards(c, job, (k) => k === 'full' || (k === 'part' && semi))}</div><p style="margin-top:14px"><b>To earn a contract:</b> ${esc(P.CONTRACTS[0].wants[0].toLowerCase() + P.CONTRACTS[0].wants.slice(1))}</p>`),
+    right: why || fans ? panel(l.length ? 'Why they want you' : 'Why nobody called', `${l.length ? '' : `<p>${esc(O.whyNone(c))}</p>`}${why}${fans ? `<p class="muted" style="margin-top:10px">${esc(fans)}</p>` : ''}`) : '',
+    foot: `<button class="btn go" data-x="pro">${l.length ? 'Sign and turn pro' : job === 'part' ? 'Go on as a semi-pro' : 'Go on as an amateur'}</button><button class="btn" data-x="retire">Retire</button>`,
   };
 }
 

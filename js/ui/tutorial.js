@@ -167,7 +167,7 @@ export const STEP_COUNT = { career: CAREER.length, manager: MANAGER.length };
 // --- the hooks ---------------------------------------------------------------------------------
 // The "How training works" link, for the week card.
 /** @param {Kind} kind */
-export const link = (kind) => `<button type="button" class="tut-link" data-tut="${kind}">How training works</button>`;
+export const link = (kind, t = 'How training works') => `<button type="button" class="tut-link" data-tut="${kind}">${t}</button>`;
 
 /**
  * Call at the end of every hub render.

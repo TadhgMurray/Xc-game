@@ -36,6 +36,7 @@ import { squadFor } from './careerMeet.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
 import * as TF from './tfCareer.js';
 import { slotsFor } from './slots.js';
+import { markStart } from './howFar.js';
 
 export { recruitScore } from './recruiting.js';
 export * from './careerWeek.js';
@@ -267,6 +268,8 @@ export * from './careerMeet.js';
  * @property {Record<string, boolean>} [skip] meets a coach skips
  * @property {number} [fragile]
  * @property {TrackState} [track]
+ * @property {'hs' | 'college'} [ended] the page at the end of it has been read (ui/careerEnds.js)
+ * @property {Record<string, Attrs>} [began] the ratings each part of a season began with, by `season:part` (howFar.js)
  * @property {boolean} [over]
  * @property {{ s: number, k: import('./yearWork.js').Work }} [work] what a pro works on this year (yearWork.js)
  * @property {import('./stillToDo.js').Chase} [chase] what a pro is chasing (stillToDo.js)
@@ -427,6 +430,7 @@ export function newCareer(o) {
   c.mates = makeMates(rng, c, 9);
   W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
   RV.fillCast(c, rng); // rivals who grow up alongside you
+  markStart(c);
   note(c, `First practice at ${school.name}.`, 'good');
   if (!c.coached && !c.mp) markTour(c); // only a brand new career of your own gets the training tour
   saveCareer(c);
@@ -892,6 +896,7 @@ function startSeason(c) {
   // the summer builds you up to the season's starting mileage (so it doesn't count as a jump)
   c.ath.miHist = [c.plan.miles, c.plan.miles, c.plan.miles];
   c.weekOut = null;
+  markStart(c);
   note(c, `Season ${c.season} begins. ${classLabel(c)} at ${stop(c.team.name)}`, 'good');
   saveCareer(c);
 }

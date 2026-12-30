@@ -40,6 +40,7 @@ import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
 import { easyFor } from './easyMeets.js';
 import { isTempo } from '../sim/easyRace.js';
+import { markStart } from './howFar.js';
 
 export { estimate, hurdling };
 
@@ -393,6 +394,7 @@ export function startTrack(c, events) {
   K.syncBody(c);
   if (a.body) K.calmBody(a, fromIndoor ? 0.8 : 0.4, 'track');
   c.sched = trackSchedule(c);
+  markStart(c);
   if (c.tier === 'pro') { t.dl = c.season; setSummer(c, 0); }
   K.note(c, `Track season, the ${t.events.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);

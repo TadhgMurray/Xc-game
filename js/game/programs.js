@@ -627,6 +627,8 @@ export function coachPlan(p, sex, e, nextChamp) {
 }
 
 /** @typedef {import('./career.js').Schol} Schol */
+/** How a school pays a runner, in words: its division's way, but for the Ivy League's need-based aid. @param {Program} p */
+export const aidOf = (p) => (p.conf === 'ivy' ? 'No athletic scholarships: need-based aid' : DIVISIONS[divOf(p)].aid);
 /** @type {Record<string, string | undefined>} */
 const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 'No scholarship',
   need: 'Need-based aid' };

@@ -4,7 +4,7 @@
 import { RNG, clamp, hashStr, fmtTime, ordinal, stop } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
-import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
+import { programsFor, aidOf, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
   scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, coachOf, DIVISIONS, divOf, climateOf,
   facilitiesLabel, gradeLabel, adjusted, isFirst, isJuco, hasTeam } from './programs.js';
@@ -568,7 +568,7 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
  */
 export function schoolAttrs(p) {
   return { academics: `${gradeLabel(p.acad)} (${p.acad})`, life: `${gradeLabel(p.life)} (${p.life})`,
-    facilities: facilitiesLabel(p.facilities), climate: climateOf(p), aid: DIVISIONS[divOf(p)].aid };
+    facilities: facilitiesLabel(p.facilities), climate: climateOf(p), aid: aidOf(p) };
 }
 
 // --- the transfer portal -------------------------------------------------------------

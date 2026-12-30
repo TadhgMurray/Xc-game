@@ -3,7 +3,8 @@
 import { esc } from '../util.js';
 import * as F from '../game/followers.js';
 import * as K from '../game/career.js';
-import { bandPage, onPage, panel, plural } from './pageKit.js';
+import { onPage, panel, plural } from './pageKit.js';
+import { bookPage, part } from './logbook.js';
 import { stateName } from '../game/homeState.js';
 
 /** @typedef {import('../game/career.js').Career} Career */
@@ -12,15 +13,7 @@ import { stateName } from '../game/homeState.js';
 const num = (/** @type {number} */ n) => Math.round(n).toLocaleString('en-US');
 const usd = (/** @type {number} */ n) => `$${num(n)}`;
 const sign = (/** @type {number} */ n) => `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`;
-const deals = (/** @type {number} */ n) => plural(n, 'offer');
 
-/** The hub's row: how many, and what waits. @param {Career} c */
-export function famePeek(c) {
-  const f = F.fame(c);
-  if (!f) return '';
-  const open = f.offers.filter((o) => !o.wait).length;
-  return [`${num(f.n)}`, open && deals(open), F.postDue(c) && 'a post is due'].filter(Boolean).join(', ');
-}
 /** @param {F.Change[]} L */
 const changes = (L) => `<ul class="fm-ch">${L.map((x) => `<li><span>${esc(x.t)}</span><b class="${x.d < 0 ? 'down' : ''}">${sign(x.d)}</b></li>`).join('')}</ul>`;
 /** @param {string} attr @param {boolean} on @param {string} label @param {string} sub @param {boolean} [off] */
@@ -66,17 +59,19 @@ function moneyHtml(c, f) {
   }).join('')}</div><p class="muted">Up to ${usd(F.TUNE.saved)} of it goes with you if you turn pro.</p>`);
 }
 
-/** The page. @param {App} app @param {Career} c @param {() => void} back */
-export function fansPage(app, c, back) {
+/** The page. @param {App} app @param {Career} c @param {() => void} back @param {() => import('./career.js').Shell | undefined} [shell] */
+export function fansPage(app, c, back, shell) {
   const f = F.fame(c);
   if (!f) { back(); return; }
-  const again = () => { K.saveCareer(c); fansPage(app, c, back); };
-  bandPage(app, {
-    crumbs: `<button class="btn ghost small" data-back="1">← ${esc(c.team.name)}</button>`, title: 'Followers', screen: 'career-fans', keep: 'career-fans',
-    body: `<div class="grid2 fm-pg"><div class="fm-col">${countHtml(f)}${weekHtml(c, f)}</div><div class="fm-col">${dealsHtml(c, f)}${moneyHtml(c, f)}</div></div>`,
+  const again = () => { K.saveCareer(c); fansPage(app, c, back, shell); }, S = shell?.(), paid = c.tier !== 'pro';
+  bookPage(app, {
+    ...(S ?? { title: 'Followers', crumbs: `<button class="btn ghost small" data-back="1">← ${esc(c.team.name)}</button>`, foot: '<button class="btn go" data-back="1">Back</button>' }), screen: 'career-fans',
+    left: part('count', countHtml(f)) + part('week', weekHtml(c, f)), right: paid ? part('deals', dealsHtml(c, f)) + part('money', moneyHtml(c, f)) : undefined,
+    tabs: [['count', 'Followers'], ['week', 'This week'], paid && ['deals', f.offers.length ? `Deals ${f.offers.length}` : 'Deals'], paid && ['money', 'Money']],
   });
   onPage({ click: (b) => {
     const d = b.dataset;
+    if (S?.click(b)) return;
     if (d.back) { K.saveCareer(c); back(); return; }
     if (d.post !== undefined) F.setPost(c, d.post);
     else if (d.help !== undefined) F.setHelp(c, d.help);

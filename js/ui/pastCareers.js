@@ -11,12 +11,12 @@ import { trackMeets, xcMeets } from './managerTrack.js';
 import { seasonRows, wireSeasons } from './seasons.js';
 import { divName, seasonHtml } from './teamSeasons.js';
 import { pastPanels, wirePast } from './pastRunners.js';
-import { ask, bandPage, onPage, panel, plural, tableHtml } from './pageKit.js';
+import { ask, onPage, panel, plural, tableHtml } from './pageKit.js';
+import { bookBand } from './logbook.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('../game/pastRunners.js').Past} Past @typedef {import('../game/pastCareers.js').PastOther} PastOther */
 /** @typedef {import('../game/pastCareers.js').PastCoach} PastCoach @typedef {import('../game/pastCareers.js').PastTeam} PastTeam @typedef {import('../game/pastCareers.js').PastLeague} PastLeague */
 /** @typedef {{ html: string, season?: (s: number) => string }} Body */
-const STYLE = 'display:grid;gap:24px';
 const PARTS = /** @type {const} */ (['xc', 'indoor', 'outdoor']);
 
 /** @param {string[]} l */
@@ -72,11 +72,9 @@ const day = (at) => { try { return new Date(at).toLocaleDateString(undefined, { 
 export function pastPage(app) {
   const l = everyone();
   if (!l.length) { app.home(); return; }
-  bandPage(app, {
+  bookBand(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Past careers', screen: 'past',
-    body: `<div class="slot-grid">${l.map((p) => { const a = about(p); return `<article class="pcard slot-card"><span class="cl" style="background:${esc(p.color ?? 'var(--quiet)')}"></span><div class="slot-body"><div class="pc-h"><h4>${esc(a.name)}</h4><span class="tag">${a.tag}</span></div>
-      ${a.where ? `<p class="slot-line">${esc(a.where)}</p>` : ''}<p class="slot-more">${esc(a.line)}</p><p class="slot-when muted">${a.back} ${esc(day(p.at))}</p>
-      <div class="btn-row slot-act"><button class="btn go" data-past="${esc(p.id)}">Open</button></div></div></article>`; }).join('')}</div>`,
+    body: l.map((p) => { const a = about(p); return `<button type="button" class="r go-r" data-past="${esc(p.id)}"><u class="cl" style="background:${esc(p.color ?? '#8a7d60')}"></u><span><b>${esc(a.name)}</b><small>${a.tag}${a.where ? `, ${esc(a.where)}` : ''}</small><small>${esc(a.line)} ${a.back} ${esc(day(p.at))}</small></span></button>`; }).join(''),
   });
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') { app.home(); return; }
@@ -88,10 +86,11 @@ function onePage(app, id) {
   const p = everyone().find((x) => x.id === id);
   if (!p) { pastPage(app); return; }
   const a = about(p), body = bodyOf(p);
-  bandPage(app, {
-    crumbs: `<button class="btn ghost small" data-x="back">← Past careers</button><span class="tag">${a.tag}</span>`, title: esc(a.name), screen: 'past-one', style: STYLE,
+  bookBand(app, {
+    crumbs: `<button class="btn ghost small" data-x="back">← Past careers</button><span class="tag">${a.tag}</span>`, title: esc(a.name), screen: 'past-one',
     head: `<p class="lead">${esc([a.where, a.line].filter(Boolean).join('. '))}</p>`,
-    body: `${p.cut ? '<p class="muted">The browser ran out of room, so only the summary is left.</p>' : ''}${body.html}<div class="btn-row"><button class="btn go" data-x="back">Back</button><button class="btn small ghost" data-x="drop">Delete this page</button></div>`,
+    body: `${p.cut ? '<p class="muted">The browser ran out of room, so only the summary is left.</p>' : ''}${body.html}`,
+    foot: '<button class="btn go" data-x="back">Back</button><button class="btn" data-x="drop">Delete this page</button>',
   });
   if (body.season) wireSeasons(body.season); else if (!('kind' in p)) wirePast(p);
   onPage({ sel: '[data-x]', click: (b) => {
