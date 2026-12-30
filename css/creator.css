@@ -63,3 +63,4 @@ body:has(.cr-walk) { overflow: hidden; }
   .cr-tools { grid-template-columns: repeat(6, auto); margin-bottom: 18px; } .cr-tools button { font-size: 14px; min-height: 44px; }
   .cr-prof { height: 66px; } .lk-trail:has(.cr-page) > .band h2 { font-size: 27px; } .lk-trail:has(.cr-page) > .band .band-in { gap: 12px; }
 }
+.cr-g > select { display: block; width: calc(100% - 18px); margin: 4px 9px 2px; min-height: 44px; padding: 6px 10px; font: 500 16px/1.2 var(--text); color: var(--ink); background: #fff; border: 2px solid var(--ink); }

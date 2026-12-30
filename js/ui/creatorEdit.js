@@ -5,6 +5,7 @@
 import { RNG, clamp, esc } from '../util.js';
 import { xcDist } from '../data/courses.js';
 import { AREAS, BUILDINGS, GOING, HIGH, JUMPS, LIMITS, ROLLS, SURFACES, WIDTHS, alongOf, cleanDoc, cleanName, cutsOf, fromHouse, fromShore, lineOf, nearestOn, placeAt, raceOf } from '../game/ownCourse.js';
+import { PLACES, STATES_N } from '../data/places.js';
 import { LOOKS, SEASONS } from '../game/ownLooks.js';
 import { canRace, madeLong, troubles, without } from '../game/ownCheck.js';
 import { saveOwn } from '../game/ownStore.js';
@@ -423,13 +424,15 @@ export function edit(app, start, key = null, dice = false) {
   const chips = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string, string?][]} */ opts, /** @type {string | number} */ v) => `<div class="cr-g">${label ? `<span class="label">${label}</span>` : ''}<div class="seg" data-k="${k}">${opts.map(([o, t, col]) => `<button class="${o === v ? 'on' : ''}" data-v="${o}">${col ? `<i style="background:${col}"></i>` : ''}${t}</button>`).join('')}</div></div>`;
   const line = (/** @type {string} */ a, /** @type {string} */ t) => `<button class="pl-row" data-a="${a}"><b>${t}</b></button>`, title = (/** @type {string} */ t) => `<div class="cr-g cr-what">${esc(t)}</div>`, DEL = line('del', 'Delete it') + line('done', 'Done');
   const idx = (/** @type {{ label: string }[]} */ l) => /** @type {[number, string][]} */ (l.map((x, i) => [i, x.label])), ground = (/** @type {{ label: string, col: string }[]} */ l) => /** @type {[number, string, string][]} */ (l.map((q, i) => [i, q.label, q.col]));
+  const places = (/** @type {number} */ a, /** @type {number} */ b = PLACES.length) => PLACES.slice(a, b).map(([k, n]) => `<option value="${k}"${doc.loc === k ? ' selected' : ''}>${n}</option>`).join('');
   function panel() {
     const el = $opt('#cr-panel'); if (!el) return;
     for (const b of $$('.cr-tools button')) { const is = b.dataset.tool === tool; b.classList.toggle('on', is); b.setAttribute('aria-selected', String(is)); }
     const o = sel && sel.k !== 'fin' ? /** @type {number[]} */ (doc[sel.k][sel.i]) : null;
     el.innerHTML = (tool === 'route' ? routePanel(o) : tool === 'hills' ? hillsPanel(o) : tool === 'ground' ? groundPanel() : tool === 'woods' ? [seg('wipe', '', [[0, 'Plant'], [1, 'Clear']], Number(pick.wipe)), slider('brush', 'Brush', pick.brush, [20, 120, 5]), doc.woods.length ? line('bare', 'Clear all woods') : ''] : tool === 'things' ? thingsPanel(o)
       : [`<div class="cr-g"><label class="label" for="cr-name">Name</label><input type="text" id="cr-name" maxlength="24" autocomplete="off" value="${esc(doc.name)}"></div>`,
-        chips('look', 'Where', Object.entries(LOOKS).map(([k, l]) => [k, l.label]), doc.look), seg('season', 'Season', Object.entries(SEASONS).map(([k, l]) => [k, l.label]), doc.season), seg('mud', 'Going', idx(GOING), doc.mud), line('share', 'Share it')]).join('');
+        `<div class="cr-g"><label class="label" for="cr-loc">Where</label><select id="cr-loc"><option value="">Anywhere it looks like</option><optgroup label="States">${places(0, STATES_N)}</optgroup><optgroup label="Countries">${places(STATES_N)}</optgroup></select></div>`,
+        chips('look', 'Look', Object.entries(LOOKS).map(([k, l]) => [k, l.label]), doc.look), seg('season', 'Season', Object.entries(SEASONS).map(([k, l]) => [k, l.label]), doc.season), seg('mud', 'Going', idx(GOING), doc.mud), line('share', 'Share it')]).join('');
   }
   /** @param {number[] | null} o @returns {string[]} */
   function routePanel(o) {
@@ -556,6 +559,7 @@ export function edit(app, start, key = null, dice = false) {
   change: (t) => {
     if (t.dataset.s) { map.fine = true; settle(); }
     if (t.id === 'cr-name') { const n = nameOf(t, app); if (n && n !== doc.name) set({ name: cleanName(n) }); else t.value = doc.name; }
+    if (t.id === 'cr-loc') { const to = String(/** @type {{ value?: string }} */ (/** @type {unknown} */ (t)).value ?? ''); if ((doc.loc ?? '') !== to) set({ loc: to || undefined }); }
     if (t.id === 'cr-spot' && sel?.k === 'names') { const was2 = doc.names[sel.i], n = nameOf(t, app); if (n && n !== was2[2]) set({ names: put(doc.names, sel.i, [was2[0], was2[1], n]) }); else t.value = was2[2]; }
   },
   key: (e, t) => {

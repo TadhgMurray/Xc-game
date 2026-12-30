@@ -8,6 +8,7 @@ import { CLIMATE_AT } from '../data/climate.js';
 import { ROUTES } from '../data/routes.js';
 import { VENUE_WIND } from '../data/courses.js';
 import { SEASON } from '../sim/weather.js';
+import { placeNo } from '../data/places.js';
 import { LOOKS, SEASONS, climateOf, themeOf } from './ownLooks.js';
 import { okName, shownName } from './okName.js';
 
@@ -24,9 +25,10 @@ import { okName, shownName } from './okName.js';
  * cuts: other ways around a lap: the ground (SURFACES), the width (WIDTHS), then x, y of each of its points, the first and last on the line where it is nearest to them
  * order: which way each lap goes, first to last: 0 the whole line, 1 the first of the cuts, and so on; none: laps of the whole line
  * names: x, y, what the maker calls the line there
+ * loc: the state or country it is in (data/places.js), where its maker said. It is in no way the course itself: its id and its times go by all the rest
  * @typedef {{ v: 1, name: string, look: string, season: string, mud: number, seed: number, roll: number, loop: boolean, laps: number, dist: number, fin: number,
  *   pts: number[][], hills: number[][], woods: number[][], trees: number[][], ponds: number[][], blds: number[][], fences: number[][],
- *   jumps: number[][], props: number[][], areas: number[][], cuts: number[][], order: number[], names: [number, number, string][] }} OwnDoc
+ *   jumps: number[][], props: number[][], areas: number[][], cuts: number[][], order: number[], names: [number, number, string][], loc?: string }} OwnDoc
  */
 
 export const LAND = 1600;
@@ -96,6 +98,7 @@ export function cleanDoc(o) {
     cuts, order: loop && cuts.length && Array.isArray(o.order) ? tidyOrder(o.order.slice(0, LIMITS.laps).map((/** @type {unknown} */ k) => int(k, 0, cuts.length))) : [],
     names: rows(o.names, LIMITS.names).map((n) => /** @type {[number, number, string]} */ ([int(n[0], 0, LAND), int(n[1], 0, LAND), cleanName(String(n[2] ?? '').slice(0, 20), '')])).filter((n) => n[2]),
     fences: rows(o.fences, LIMITS.fences).map((f) => [int(f[0], 0, LAND), int(f[1], 0, LAND), int(f[2], 0, LAND), int(f[3], 0, LAND), int(f[4], 0, FENCES.length - 1)]),
+    ...(placeNo(o.loc) >= 0 ? { loc: String(o.loc) } : {}),
   };
 }
 /** laps all of the whole line are no order at all @param {number[]} l */
@@ -390,7 +393,7 @@ function sectionsOf(doc, l, lap, z) {
 
 /** what a course is known by: its race (times are kept under that), then all of what it looks like. As long as nothing that is run changes, times stay
  * @param {Partial<Course>} c @param {OwnDoc} doc @param {unknown} way */
-const idOf = (c, doc, way) => `own_${hashStr(JSON.stringify([c.lap, c.dist, c.elev, c.s?.map((x) => [x[0], x[1], x[3], x[4]]), c.map, c.mud, ...(c.features?.length ? [c.features] : []), ...(way ? [way] : [])])).toString(36)}_${hashStr(JSON.stringify(doc)).toString(36)}`;
+const idOf = (c, doc, way) => `own_${hashStr(JSON.stringify([c.lap, c.dist, c.elev, c.s?.map((x) => [x[0], x[1], x[3], x[4]]), c.map, c.mud, ...(c.features?.length ? [c.features] : []), ...(way ? [way] : [])])).toString(36)}_${hashStr(JSON.stringify(doc, (k, v) => (k === 'loc' ? undefined : v))).toString(36)}`;
 
 /** what is jumped on the lap, as the real courses have it @param {OwnDoc} doc @param {Line} l @param {number} lap @returns {Course['features']} */
 const jumpsOn = (doc, l, lap) => doc.jumps.flatMap((j) => {

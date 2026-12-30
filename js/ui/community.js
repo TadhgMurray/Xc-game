@@ -1,5 +1,6 @@
 // Everyone's courses: the list, a course's own page with its fastest times, and the page one of yours is shared from (net/courses.js has the calls).
 
+import { whereIs } from '../game/ownLooks.js';
 import { esc, fmtTime } from '../util.js';
 import { xcDist } from '../data/courses.js';
 import { lend, freeName, saveOwn } from '../game/ownStore.js';
@@ -70,7 +71,7 @@ export function everyones(app, back) {
     $('#cx-show').innerHTML = `<span>Show</span>${words([['popular', 'Popular'], ['new', 'New'], ['liked', 'Liked'], .../** @type {[string, string][]} */ (own.length ? [['yours', 'Yours']] : [])], asked.sort, 'sort')}`;
     $('#cx-len').innerHTML = `<span>Length</span>${words([['', 'Any'], .../** @type {[string, string][]} */ (LENGTHS.map((l) => [l.k, l.t]))], asked.len, 'len')}`;
   };
-  const card = (/** @type {Up} */ x) => `<button class="pl card" data-id="${x.id}">${picture(x.id)}<span class="tx"><b>${esc(x.name)}</b><small>${far(x)}<br>By ${esc(x.by)}${x.hidden ? '. Hidden' : x.plays ? `. ${times(x.plays)}` : ''}${whatOn(x.doc) ? `<br>${whatOn(x.doc)}` : ''}</small></span></button>`;
+  const card = (/** @type {Up} */ x) => `<button class="pl card" data-id="${x.id}">${picture(x.id)}<span class="tx"><b>${esc(x.name)}</b><small>${esc(whereIs(x.doc))}, ${far(x)}<br>By ${esc(x.by)}${x.hidden ? '. Hidden' : x.plays ? `. ${times(x.plays)}` : ''}${whatOn(x.doc) ? `<br>${whatOn(x.doc)}` : ''}</small></span></button>`;
   const say = (/** @type {string} */ t) => { $('#cx-say').hidden = !t; $('#cx-say').innerHTML = `<div class="pl-row"><b>${t}</b></div>`; };
   const show = async (more = false) => {
     const n = ++turn;
@@ -83,7 +84,7 @@ export function everyones(app, back) {
     $('#cx-more').hidden = mineOnly || !r.rows.length || $$('#cx-grid .card').length >= r.of;
     if (r.week && $('#cx-wk').hidden) {
       const w = r.week;
-      $('#cx-wk').innerHTML = `${picture(w.id)}<div class="tx"><span class="wkt">Course of the week</span><h3>${esc(w.name)}</h3><span class="sm">${far(w)}. By ${esc(w.by)}${whatOn(w.doc) ? `<br>${whatOn(w.doc)}` : ''}${w.plays ? `<br>${times(w.plays)}` : ''}${w.best ? `. Fastest ${fmtTime(w.best)}` : ''}</span><div class="acts"><button class="btn go" data-race="${w.id}">Race it</button><button class="lk-a" data-id="${w.id}">See it</button></div></div>`;
+      $('#cx-wk').innerHTML = `${picture(w.id)}<div class="tx"><span class="wkt">Course of the week</span><h3>${esc(w.name)}</h3><span class="sm">${esc(whereIs(w.doc))}, ${far(w)}. By ${esc(w.by)}${whatOn(w.doc) ? `<br>${whatOn(w.doc)}` : ''}${w.plays ? `<br>${times(w.plays)}` : ''}${w.best ? `. Fastest ${fmtTime(w.best)}` : ''}</span><div class="acts"><button class="btn go" data-race="${w.id}">Race it</button><button class="lk-a" data-id="${w.id}">See it</button></div></div>`;
       $('#cx-wk').hidden = false;
     }
     paint(docs);
@@ -125,7 +126,7 @@ export async function coursePage(app, id, { x: had } = {}) {
     if (!x || !$opt('#cx-about')) return;
     const links = [x.mine ? '' : `<button class="lk-a" data-do="like">${x.liked ? 'Liked. Take it back' : 'Like it'}</button>`, x.copy || x.mine ? '<button class="lk-a" data-do="copy">Keep a copy</button>' : '', '<button class="lk-a" data-do="friends">Race friends on it</button>',
       '<button class="lk-a" data-do="link">Copy the link</button>', x.mine ? '<button class="lk-a" data-do="down">Take it down</button>' : '<button class="lk-a" data-do="report">Report it</button>'];
-    $('#cx-about').innerHTML = `<p class="cx-far">${far(x, true)}</p><p>By ${esc(x.by)}${x.plays ? `. ${times(x.plays)}` : ''}${x.likes ? `. Liked by ${many(x.likes)}` : ''}.</p>${whatOn(x.doc) ? `<p>${whatOn(x.doc)}.</p>` : ''}${x.hidden ? '<p class="no">Players reported it, so nobody else sees it until it has been looked at.</p>' : ''}<div class="acts"><button class="btn go" data-do="race">Race it</button>${links.join('')}</div>`;
+    $('#cx-about').innerHTML = `<p class="cx-far">${esc(whereIs(x.doc))}, ${far(x, true)}</p><p>By ${esc(x.by)}${x.plays ? `. ${times(x.plays)}` : ''}${x.likes ? `. Liked by ${many(x.likes)}` : ''}.</p>${whatOn(x.doc) ? `<p>${whatOn(x.doc)}.</p>` : ''}${x.hidden ? '<p class="no">Players reported it, so nobody else sees it until it has been looked at.</p>' : ''}<div class="acts"><button class="btn go" data-do="race">Race it</button>${links.join('')}</div>`;
   };
   let who = 'hsB', turn = 0;
   const fastest = async () => {

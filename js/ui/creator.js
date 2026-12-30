@@ -3,7 +3,7 @@
 import { esc, fmtTime } from '../util.js';
 import { xcDist } from '../data/courses.js';
 import { GOING, LAND, blankDoc, lineOf, raceOf } from '../game/ownCourse.js';
-import { LOOKS, SEASONS } from '../game/ownLooks.js';
+import { LOOKS, SEASONS, whereIs } from '../game/ownLooks.js';
 import { canRace, troubles } from '../game/ownCheck.js';
 import { READY, makeOne } from '../game/ownMake.js';
 import { decodeCourse, encodeCourse } from '../game/ownCode.js';
@@ -42,7 +42,7 @@ export function creatorHome(app) {
   const list = ownList();
   const card = (/** @type {import('../game/ownStore.js').Kept} */ { key, doc }) => {
     const bad = troubles(doc).find((t) => t.stop), best = bad ? null : ownBest(lend(doc).id);
-    return `<div class="cr-own" data-key="${key}"><button class="thumb" data-do="edit" aria-label="Edit ${esc(doc.name)}"><canvas data-own="${key}"></canvas></button><div><b>${esc(doc.name)}</b><small>${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}<br>${bad ? `<b class="cr-no">Not ready yet.</b> ${esc(bad.t)}` : `${lineAbout(doc)}${best ? `<br>Your best ${fmtTime(best.t)}` : ''}`}</small>
+    return `<div class="cr-own" data-key="${key}"><button class="thumb" data-do="edit" aria-label="Edit ${esc(doc.name)}"><canvas data-own="${key}"></canvas></button><div><b>${esc(doc.name)}</b><small>${esc(whereIs(doc))}, ${SEASONS[doc.season].label.toLowerCase()}<br>${bad ? `<b class="cr-no">Not ready yet.</b> ${esc(bad.t)}` : `${lineAbout(doc)}${best ? `<br>Your best ${fmtTime(best.t)}` : ''}`}</small>
       <div class="cr-links"><button class="lk-a" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="lk-a" data-do="edit">Edit</button>'}<button class="lk-a" data-do="more">More</button></div></div></div>`;
   };
   bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
@@ -151,7 +151,7 @@ function sent(app, doc) {
   styled();
   const ok = canRace(doc), had = ownList().find((k) => JSON.stringify(k.doc) === JSON.stringify(doc)), keep = () => { const k = had?.key ?? saveOwn(doc); if (!k) full(app); return k; };
   bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: esc(doc.name), screen: 'creator-sent', head: '<p class="lead">A course made by another player</p>',
-    body: `<div class="cr-sent"><div class="pl"><div class="cr-pic"><canvas id="cr-pic"></canvas></div></div><div class="pl cr-sent-t"><p class="cr-big">${esc(lineAbout(doc))}</p><p>${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}. ${esc(GOING[doc.mud].label)} ground.</p>${ok ? '' : `<p class="cr-no">It can't be raced as it is. ${esc(troubles(doc)[0].t)}</p>`}
+    body: `<div class="cr-sent"><div class="pl"><div class="cr-pic"><canvas id="cr-pic"></canvas></div></div><div class="pl cr-sent-t"><p class="cr-big">${esc(lineAbout(doc))}</p><p>${esc(whereIs(doc))}, ${SEASONS[doc.season].label.toLowerCase()}. ${esc(GOING[doc.mud].label)} ground.</p>${ok ? '' : `<p class="cr-no">It can't be raced as it is. ${esc(troubles(doc)[0].t)}</p>`}
       <div class="btn-row">${ok ? '<button class="btn go" data-s="race">Keep it and race</button>' : ''}<button class="lk-a" data-s="edit">Keep it and change it</button><button class="lk-a" data-s="no">No thanks</button></div></div></div>` });
   requestAnimationFrame(() => { const c = $opt('#cr-pic'); if (c) miniMap(/** @type {HTMLCanvasElement} */ (c), doc); });
   onPage({ click: (b) => {
