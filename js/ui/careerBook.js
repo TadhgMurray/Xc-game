@@ -14,7 +14,7 @@ import * as TL from '../game/trial.js';
 import * as RV from '../game/rivals.js';
 import * as G from '../game/goal.js';
 import { minutes, nextMinute } from '../game/varsity.js';
-import { conferenceOf } from '../game/programs.js';
+import { conferenceOf, programById } from '../game/programs.js';
 import { fame, postDue } from '../game/followers.js';
 import { seasonFar } from '../game/howFar.js';
 import { OWN_CAREERS } from '../game/tfGroups.js';
@@ -31,7 +31,7 @@ import { careerSeasons } from './seasons.js';
 import { act, moreHtml, part, row, sec } from './logbook.js';
 import { panel } from './pageKit.js';
 import { eventsPanel, trackSchedPanel, trackRecordsPanel } from './careerTrack.js';
-import { bodyHist, bodyPanel, bodySeasonPanel, formChart, formLine, healthMeter, nextMeetLine, pct, pollPanel, programPanel, riskLine, roundA } from './careerPanels.js';
+import { bodyHist, bodyPanel, bodySeasonPanel, formChart, formLine, healthMeter, nextMeetLine, pct, pollList, pollPanel, programPanel, riskLine, roundA } from './careerPanels.js';
 
 /** @typedef {import('./screenTypes.js').Career} Career @typedef {import('./logbook.js').Place} Place */
 /** @typedef {ReturnType<typeof import('./career.js').hubParts.weekOf>} Week */
@@ -141,7 +141,7 @@ const PAGES = {
   body: (c) => ({ left: part('now', bodyPanel(c)), right: part('was', bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'This season')), tabs: [['now', 'Now'], ['was', 'This season']] }),
   program: (c, W) => {
     const p = W.prog, div = DIVS[/** @type {import('./screenTypes.js').DivKey} */ (K.divFor(c.tier, c.sex))].label;
-    return p ? { left: part('team', programPanel(c, p)), right: part('poll', panel(esc(conferenceOf(p).name), `<p>${esc(div)}</p>`) + (W.trk ? '' : pollPanel(c))), tabs: [['team', 'Your team'], ['poll', 'Conference']] } : { left: '' };
+    return p ? { left: part('team', programPanel(c, p)), right: part('poll', panel(esc(conferenceOf(p).name), `<p>${esc(div)}</p>${W.trk ? '' : pollList(K.collegePoll(c).filter((x) => { const q = programById(x.id); return q && conferenceOf(q).name === conferenceOf(p).name; }))}`) + (W.trk ? '' : pollPanel(c))), tabs: [['team', 'Your team'], ['poll', 'Conference']] } : { left: '' };
   },
   ratings: (c, _W, m) => {
     const f = seasonFar(c);

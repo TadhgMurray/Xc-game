@@ -218,7 +218,11 @@ export function pollPanel(c) {
   const poll = /** @type {{ me?: boolean, rank: number, name: string, colors: string[] }[]} */ (/** @type {unknown} */ (K.collegePoll(c)));
   const top = poll.slice(0, 10), me = poll.find((x) => x.me);
   if (me && !top.includes(me)) top.push(me);
-  return panel('National poll', `<ol class="depth poll">${top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="dn">${x.rank}</span><span class="nm"><span class="swatch" style="background:${x.colors[0]}"></span>${esc(x.name)}</span><span></span><b></b></li>`).join('')}</ol>`);
+  return panel('National poll', pollList(top));
+}
+/** Teams and where they rank in the country. @param {{ me?: boolean, rank: number, name: string, colors: string[] }[]} l */
+export function pollList(l) {
+  return `<ol class="depth poll">${l.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="dn">${x.rank}</span><span class="nm"><span class="swatch" style="background:${x.colors[0]}"></span>${esc(x.name)}</span><span></span><b></b></li>`).join('')}</ol>`;
 }
 
 // --- the week ------------------------------------------------------------------------------
