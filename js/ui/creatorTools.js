@@ -50,7 +50,7 @@ export function strokeToPoints(path, most = 30) {
   const P = steady(path, 8), a = P[0], b = P[P.length - 1], loop = len > 250 && Math.hypot(a[0] - b[0], a[1] - b[1]) < Math.max(45, len * 0.05);
   if (loop) { P.pop(); P.push([a[0], a[1]]); }
   let mid = 0; if (loop) P.forEach((p, i) => { if (Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(P[mid][0] - a[0], P[mid][1] - a[1])) mid = i; });
-  for (let tol = 5; ; tol *= 1.25) {
+  for (let tol = 8; ; tol *= 1.25) {
     let L = loop ? [...fewer(P.slice(0, mid + 1), tol), ...fewer(P.slice(mid), tol).slice(1, -1)] : fewer(P, tol);
     L = L.filter((p, i) => !i || Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) > 16);
     if (L.length > most) continue;
@@ -64,7 +64,8 @@ export function strokeToPoints(path, most = 30) {
  */
 export function redrawn(doc, path, near = 30) {
   const l = lineOf(doc), n = doc.pts.length, a = path[0], b = path[path.length - 1];
-  if (l && path.length > 1) {
+  const whole = path.length > 1 && strokeToPoints(path)?.loop && longOf(path) > Math.max(400, (l?.len ?? 0) * 0.4); // (all the way around again: a new line)
+  if (l && path.length > 1 && !whole) {
     const A = nearestOn(l, a[0], a[1]), B = nearestOn(l, b[0], b[1]), wide = Math.max(...path.map((p) => nearestOn(l, p[0], p[1]).off));
     if (!doc.loop && A.off < near && l.d[A.i] > l.len - near && B.off >= near) return joined(doc, path, near);
     if (A.off < near && B.off < near && wide > near * 0.7 && Math.abs(l.d[A.i] - l.d[B.i]) > 20 && longOf(path) > 60) {
