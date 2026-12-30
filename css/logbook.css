@@ -29,8 +29,10 @@
 .bk-tabs button { appearance: none; border: 0; background: none; flex: 1 1 auto; min-height: 44px; padding: 8px 5px; font: 700 14.5px/1.1 var(--text); color: inherit; cursor: pointer; }
 .bk-tabs button[aria-selected="true"] { background: #22293a; color: #fff; }
 
-@media (max-width: 899px) { .bk .nm em:has(> .pc) { display: none; } .bk .hd h3:has(+ .so) { white-space: nowrap; } .bk .sched li { grid-template-columns: 2.3em minmax(0, 1fr) auto; } .bk .sched li .rs { max-width: 5.6em; text-align: right; } .bk-r > :first-child:not(.bk-p, .det) { margin-top: 20px; } .bk-p:not(.on) { display: none; } .bk.low .bk-h .crumbs, .bk .pc { display: none !important; } }
+@media (max-width: 899px) { .bk :is(.o, .th):not(.o5) { grid-template-columns: 7px minmax(0, 1fr) 60px 44px; gap: 8px; } .bk .o > span b { white-space: normal; line-height: 1.15; } .bk .nm em:has(> .pc) { display: none; } .bk .hd h3:has(+ .so) { white-space: nowrap; } .bk .sched li { grid-template-columns: 2.3em minmax(0, 1fr) auto; } .bk .sched li .rs { max-width: 5.6em; text-align: right; white-space: normal; } .bk-r > :first-child:not(.bk-p, .det) { margin-top: 20px; } .bk-p:not(.on) { display: none; } .bk.low .bk-h .crumbs, .bk .pc { display: none !important; } }
 @media (min-width: 900px) { .bk .ph, .bk.pick .bk-r > .bk-p:not(.on) { display: none !important; } }
+.bk { --hi: #f3e3b4; --hi2: #f3e3b4; } @media (max-width: 380px) { .bk .hd:has(.so) { flex-wrap: wrap; gap: 0 12px; } }
+.bk .ph.acts { display: flex; gap: 22px; }
 
 /* headings, rows and small actions */
 .bk-s, .bk .panel { margin: 0; }
@@ -46,7 +48,7 @@
 .bk .kv { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .bk .kv > b { color: var(--mute); font-size: 14.5px; }
 .bk .nm { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
-.bk .nm u { width: 14px; height: 44px; flex: none; box-shadow: 0 0 0 2px #22293a; }
+.bk .depth .nm { display: block; margin: 0; } .bk .nm u { width: 14px; height: 44px; flex: none; box-shadow: 0 0 0 2px #22293a; }
 .bk .nm h3 { font-size: 34px; }
 .bk .nm em { margin-left: auto; font: 700 15px/1.1 var(--text); background: #26692b; color: #fff; padding: 7px 10px 8px; }
 .bk .nm em.no { background: #596072; } .bk .nm em:empty { display: none; }
@@ -70,7 +72,7 @@
 .bk .plan { display: block; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--line); box-shadow: none; background: none; padding: 8px 6px; color: inherit; font: inherit; text-align: left; }
 .bk .plan:first-child { border-top: 0; }
 .bk .plan:hover:not(:disabled) { background: #f1ecd6; }
-.bk .plan b { font: 700 16.5px/1.25 var(--text); } .bk .plan span { font-size: 14px; color: var(--mute); }
+.bk .plan b small { display: inline; } .bk .plan b { font: 700 16.5px/1.25 var(--text); } .bk .plan span { font-size: 14px; color: var(--mute); }
 .bk .plan.on { background: #f3e3b4; color: inherit; padding: 8px 6px; } .bk .plan.on b::after { content: " ✓"; color: #26692b; } .bk .plan.on :is(span, small) { color: #4b5061; }
 .bk .plan.on .cpick { color: #26692b; } .bk .plan.on span b::after { content: none; }
 .bk .plan:disabled { opacity: .6; cursor: default; }
@@ -144,7 +146,7 @@
 
 /* lists of schools and rivals, one of them read at a time */
 .bk :is(.o, .th) { display: grid; grid-template-columns: 7px minmax(0, 1fr) 78px 48px; gap: 9px; align-items: center; width: 100%; padding: 0 6px 0 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
-.bk .o { min-height: 46px; cursor: pointer; } .bk .o u { height: 32px; } .bk .o b { font-size: 16.5px; } .bk .o b, .bk .o small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk .o { min-height: 46px; cursor: pointer; } .bk .o > span { min-width: 0; } .bk .o b { display: block; } .bk .o u { height: 32px; } .bk .o b { font-size: 16.5px; } .bk .o b, .bk .o small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk .o small { font-size: 13px; } .bk .o .e, .bk .th :nth-child(n + 4) { text-align: right; font-weight: 700; white-space: nowrap; }
 .bk .th { padding: 4px 6px 4px 0; border: 0; font-size: 13.5px; font-weight: 700; color: var(--mute); }
 .bk .o5 { grid-template-columns: 7px minmax(0, 1fr) 44px 46px 60px; gap: 7px; } .bk .o .w { color: #26692b; }
@@ -177,7 +179,7 @@
   .bk-side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100dvh; padding: 26px 0 22px; overflow: visible; }
   .bk-top { display: block; padding: 0 14px 14px 20px; color: #fbf8ea; }
   .bk-top h2 { font-size: 36px; } .bk-top h2.long { font-size: 32px; } .bk-top p { color: #fbf8eae0; }
-  .bk-side .crumbs { margin: 0 0 4px; } .bk-side .crumbs .btn, .bk-side .crumbs { color: #fbf8ea; } .bk-side .crumbs .btn:hover { color: #ffd84a; } .bk-side .crumbs .tag { background: none; padding: 0; color: inherit; font-size: 14.5px; font-weight: 600; }
+  .bk-side .crumbs { margin: 0 0 4px; } .bk-side .crumbs :is(.btn, .lk), .bk-side .crumbs { color: #fbf8ea; } .bk-side .crumbs :is(.btn, .lk):hover { color: #ffd84a; } .bk-side .crumbs .tag { background: none; padding: 0; color: inherit; font-size: 14.5px; font-weight: 600; }
   .bk-nav { display: flex; flex-direction: column; gap: 6px; padding-left: 20px; min-height: 0; }
   .bk-nav button { appearance: none; border: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: 0 1 40px; min-height: 30px; padding: 0 12px; background: #e9dfbd; color: #22293a; font: 700 16px/1.1 var(--text); text-align: left; box-shadow: 0 0 0 3px #22293a; cursor: pointer; white-space: nowrap; }
   .bk-nav button:hover { background: #f5eed2; }
@@ -214,7 +216,7 @@
   .bk .rc { grid-template-columns: 44px minmax(0, 1fr) auto; padding: 7px 10px; } .bk .rc .p { font-size: 26px; } .bk .rc small { font-size: 13.5px; }
 }
 @media (min-width: 900px) and (max-width: 1150px) { .bk-l { padding: 0 26px 0 22px; } .bk-r { padding: 0 20px 0 30px; } .bk-book { margin-right: 24px; } }
-@media (min-width: 900px) and (max-height: 740px) { .bk-side { padding: 14px 0; } .bk-top { padding-bottom: 8px; } .bk .foot-bar { padding-top: 10px; } }
+@media (min-width: 900px) and (max-height: 740px) { .bk-side { padding: 14px 0; } .bk-nav { gap: 3px; } .bk-top { padding-bottom: 8px; } .bk .foot-bar { padding-top: 10px; } }
 /* a tablet: the phone's page, wider */
 @media (min-width: 600px) and (max-width: 899px) { .bk-h, .bk-pages { padding-left: 40px; padding-right: 30px; } .bk-tabs { margin-left: 40px; margin-right: 30px; } }
 /* a phone on its side: the buttons beside each other */

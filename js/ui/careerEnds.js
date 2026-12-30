@@ -123,7 +123,7 @@ export function overPage(app, c, tier, o, s = {}) {
   const races = years.reduce((t, y) => t + y.races, 0), wins = years.reduce((t, y) => t + y.wins, 0), sum = `${plural(races, 'race')}, ${plural(wins, 'win')}`, moved = !hs && (c.transfers ?? 0) > 0;
   const near = [...RV.active(c)].sort((a, b) => { const g = (/** @type {typeof a} */ r) => { const h = c.h2h[r.ath.id]; return h ? h.w + h.l : 0; }; return g(b) - g(a); });
   const two = near.length ? sec('Rivals', near.slice(0, 2).map((rv) => row(`${esc(fullName(rv.ath))}, ${esc(rv.team.name)}`, esc(leads(c, rv)))).join(''), act('data-x="rivals"', hs ? 'Where they signed' : 'All your rivals')) : '';
-  const L = rivalsList(c, s.open, { signed: hs }), rest = `<div class="ph">${act('data-x="book"', 'Record book')} ${act('data-x="seasons"', 'Seasons')}</div>`;
+  const L = rivalsList(c, s.open, { signed: hs }), rest = `<div class="ph acts">${act('data-x="book"', 'Record book')} ${act('data-x="seasons"', 'Seasons')}</div>`;
   const rivals = at === 'rivals' ? { left: part('rivals', `<div class="lst">${L.list}</div>`), right: part('rivals', `<div class="det on">${act('class="lk back-lst" data-x="list"', '← All rivals')}${L.page}</div>`), tabs: undefined } : null;
   const pages = rivals ?? (at === 'four' ? {
     left: part('four', farHtml(c, tier, years, names) + yearsHtml(c, tier, years, names)) + part('rivals', two),
@@ -133,7 +133,7 @@ export function overPage(app, c, tier, o, s = {}) {
   bookPage(app, {
     ...pages, title: hs ? 'High school is over' : 'College is over', phone: { title: hs ? 'High school is over' : 'College is over', lines: `${moved ? `${cap(n)} in college` : `${cap(n)} at ${esc(c.team.name)}`}<br>${sum}` },
     lines: `${esc(fullName(c.ath))}<br>${moved ? `College, ${n}` : `${esc(c.team.name)}, ${n}`}<br>${sum}`, screen: `over-${tier}:${at}`, open: !!s.open, crumbs: at === 'four' ? '' : `<span class="ph">${act('data-x="four"', '← Back')}</span>`,
-    nav: [{ k: 'four', t: years.length === 4 ? 'Four years' : 'Your years' }, { k: 'book', t: 'Record book' }, { k: 'seasons', t: 'Seasons' }, { k: 'rivals', t: 'Rivals' }], at, onNav: (k) => again({ at: k, open: undefined }),
+    nav: [{ k: 'four', t: years.length === 4 ? 'Four years' : 'Your years' }, { k: 'book', t: 'Record book' }, { k: 'seasons', t: 'Seasons' }, ...(near.length ? [{ k: 'rivals', t: 'Rivals' }] : [])], at, onNav: (k) => again({ at: k, open: undefined }),
     foot: `<button class="btn go" data-x="go">${hs ? 'Go to signing day' : 'See your offers'}</button>${o.retire ? '<button class="btn" data-x="retire">Retire</button>' : ''}`,
   });
   o.after?.();

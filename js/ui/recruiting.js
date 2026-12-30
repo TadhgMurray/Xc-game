@@ -243,8 +243,8 @@ export function offseasonScreen(app, c, o) {
   const p = myProg(c), portal = c.phase === 'portal' ? c.portal : null, again = (/** @type {Partial<typeof o>} */ n) => offseasonScreen(app, c, { ...o, ...n });
   if (portal) portalPage(app, c, o, again); else stayPage(app, c, p, o, again);
 }
-/** the sections beside it @param {string} t */
-const offNav = (t) => [{ k: 'go', t }, { k: 'rivals', t: 'Rivals' }, { k: 'book', t: 'Record book' }, { k: 'seasons', t: 'Seasons' }];
+/** the sections beside it @param {Career} c @param {string} t */
+const offNav = (c, t) => [{ k: 'go', t }, ...(TF.isTf(c) ? [] : [{ k: 'rivals', t: 'Rivals' }]), { k: 'book', t: 'Record book' }, { k: 'seasons', t: 'Seasons' }];
 /** The rivals, the record book or the seasons, from the off-season's pages. @param {Career} c @param {Parameters<typeof offseasonScreen>[2]} o */
 function offSection(c, o) {
   if (o.at === 'rivals') { const L = rivalsList(c, o.open); return { left: `<div class="lst">${L.list}</div>`, right: `<div class="det on">${act('class="lk back-lst" data-x="list"', '← All rivals')}${L.page}</div>`, tabs: undefined }; }
@@ -264,7 +264,7 @@ function stayPage(app, c, p, o, again) {
       : `${named ? schoolList(c, l, { sel: undefined, title, season: c.season, find: false }) : sec(title, l.length ? '<p>They\'re named in the portal.</p>' : '<p>Programs make offers on your college results and ratings.</p>')}${note}<div class="bt">${enter}</div>`),
   } : offSection(c, o);
   bookPage(app, {
-    ...pages, title: 'Stay or go?', lines: `<span class="pc">${who}<br></span>${esc(lead)}`, screen: home ? 'career-offseason' : `career-offseason:${o.at}`, open: !home && !!o.open, nav: offNav('Stay or go'), at: o.at ?? 'go', onNav: (k) => again({ at: k, open: undefined }), onTab: () => again({}),
+    ...pages, title: 'Stay or go?', lines: `<span class="pc">${who}<br></span>${esc(lead)}`, screen: home ? 'career-offseason' : `career-offseason:${o.at}`, open: !home && !!o.open, nav: offNav(c, 'Stay or go'), at: o.at ?? 'go', onNav: (k) => again({ at: k, open: undefined }), onTab: () => again({}),
     crumbs: home ? '' : `<span class="ph">${act('data-x="home"', '← Stay or go')}</span>`,
     phoneFoot: tab === 'go' && home ? enter.replace('btn dark', 'btn pale') : `<button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button>`,
   });
@@ -282,7 +282,7 @@ function portalPage(app, c, o, again) {
   bookPage(app, {
     ...(home ? { left: `<div class="lst">${schoolList(c, l, { sel: x?.pid, title: l.length ? `${plural(l.length, 'school')} want${l.length === 1 ? 's' : ''} you` : 'No school has called', season: c.season, find: false })}${news}</div>`,
       right: x ? `<div class="det on">${act('class="lk back-lst" data-x="list"', '← All schools')}${schoolPage(c, x.pid, { schol: x.schol, walkOn: x.walkOn, season: c.season, spotOf: spotAt(c, x.pid) })}<div class="bt">${move}</div></div>` : '<p class="muted">Programs make offers on your college results and ratings.</p>' } : offSection(c, o)),
-    title: out ? 'Where next?' : 'In the transfer portal', lines: `<span class="pc">${esc(fullName(c.ath))}, ${esc(p.name)}<br></span>${esc(lead)}`, screen: home ? 'career-portal' : `career-portal:${o.at}`, open: !!o.open, nav: offNav('The portal'), at: o.at ?? 'go', onNav: (k) => again({ at: k, open: undefined }),
+    title: out ? 'Where next?' : 'In the transfer portal', lines: `<span class="pc">${esc(fullName(c.ath))}, ${esc(p.name)}<br></span>${esc(lead)}`, screen: home ? 'career-portal' : `career-portal:${o.at}`, open: !!o.open, nav: offNav(c, 'The portal'), at: o.at ?? 'go', onNav: (k) => again({ at: k, open: undefined }),
     crumbs: home ? '' : `<span class="ph">${act('data-x="home"', '← The portal')}</span>`, foot: back || '<p>Press a school to read about it</p>', footOpen: home && o.open ? move : undefined,
   });
   o.after?.(); offClick(c, o, again);

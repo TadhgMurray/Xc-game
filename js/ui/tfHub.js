@@ -95,8 +95,8 @@ function sectionOf(c, k) {
 }
 /** the sections along the bottom of a phone */
 const MAIN = ['week', 'sched', 'events', 'recruit'];
-/** The week's page, or the section that's open. @param {App} app @param {TCareer} c @param {string} html @param {string} foot @param {Nav} nav @param {() => void} again */
-function page(app, c, html, foot, nav, again) {
+/** The week's page, or the section that's open. @param {App} app @param {TCareer} c @param {{ html: string, foot: string }} o @param {Nav} nav @param {() => void} again */
+function page(app, c, { html, foot }, nav, again) {
   const at = secNow === 'week' || secNow === 'more' || places(c).some((p) => p.k === secNow) ? secNow : 'week', log = c.log.length ? sec('Diary', logHtml(c.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : '';
   secNow = at;
   bookPage(app, {
@@ -227,7 +227,7 @@ function hub(app, c, flash, nav) {
   if (meet) label = 'Go to the meet'; else if (fall) label = 'Train four weeks';
   const again = () => { const y = $('#scr-page').scrollTop; hub(app, c, null, nav); $('#scr-page').scrollTop = y; };
   if (flash) { secNow = 'week'; setTab('career-tf', 'week'); }
-  page(app, c, `${flash ? digestHtml(flash) : ''}${weekCard(c)}`, `<button class="btn go" data-go="${meet ? 'meet' : 'train'}">${label}</button>${more2 ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`, nav, again);
+  page(app, c, { html: `${flash ? digestHtml(flash) : ''}${weekCard(c)}`, foot: `<button class="btn go" data-go="${meet ? 'meet' : 'train'}">${label}</button>${more2 ? '<button class="btn" data-go="skip">To the meet</button>' : ''}` }, nav, again);
   wireSeasons((s) => careerSeason(c, s));
   onPage({
     click: (b) => {
@@ -277,7 +277,7 @@ function block(app, c, nav) {
 /** @param {App} app @param {TCareer} c @param {Flash | null | undefined} flash @param {Nav} nav */
 function fallPage(app, c, flash, nav, pick = fallsFor(c.grp, c.sex)[0]) {
   if (flash) { secNow = 'week'; setTab('career-tf', 'week'); }
-  page(app, c, `${flash ? digestHtml(flash) : ''}<div class="week-card"><h3>This fall</h3><div class="plan-grid">${fallsFor(c.grp, c.sex).map((k) => `<button class="plan ${k === pick ? 'on' : ''}" data-fall="${k}" aria-pressed="${k === pick}"><b>${esc(FALLS[k].label)}</b><span>${esc(FALLS[k].sub)}</span></button>`).join('')}</div></div>`, '<button class="btn go" data-go="fall">Play the fall</button>', nav, () => fallPage(app, c, null, nav, pick));
+  page(app, c, { html: `${flash ? digestHtml(flash) : ''}<div class="week-card"><h3>This fall</h3><div class="plan-grid">${fallsFor(c.grp, c.sex).map((k) => `<button class="plan ${k === pick ? 'on' : ''}" data-fall="${k}" aria-pressed="${k === pick}"><b>${esc(FALLS[k].label)}</b><span>${esc(FALLS[k].sub)}</span></button>`).join('')}</div></div>`, foot: '<button class="btn go" data-go="fall">Play the fall</button>' }, nav, () => fallPage(app, c, null, nav, pick));
   wireSeasons((s) => careerSeason(c, s));
   onPage({ click: (b) => {
     const own = common(app, c, b, nav, () => fallPage(app, c, null, nav, pick)), y = $('#scr-page').scrollTop;

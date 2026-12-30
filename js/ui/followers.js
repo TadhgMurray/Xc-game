@@ -67,7 +67,7 @@ export function fansPage(app, c, back, shell) {
   bookPage(app, {
     ...(S ?? { title: 'Followers', crumbs: `<button class="btn ghost small" data-back="1">← ${esc(c.team.name)}</button>`, foot: '<button class="btn go" data-back="1">Back</button>' }), screen: 'career-fans',
     left: part('count', countHtml(f)) + part('week', weekHtml(c, f)), right: paid ? part('deals', dealsHtml(c, f)) + part('money', moneyHtml(c, f)) : undefined,
-    tabs: [['count', 'Followers'], ['week', 'This week'], paid && ['deals', f.offers.length ? `Deals ${f.offers.length}` : 'Deals'], paid && ['money', 'Money']],
+    tabs: [['count', 'Followers'], ['week', 'Post'], paid && ['deals', f.offers.length ? `Deals ${f.offers.length}` : 'Deals'], paid && ['money', 'Money']],
   });
   onPage({ click: (b) => {
     const d = b.dataset;

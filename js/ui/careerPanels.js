@@ -204,7 +204,7 @@ export function programPanel(c, p) {
   /** @param {DepthRow} x */
   const li = (x) => {
     const i = rows.indexOf(x);
-    return `<li class="${x.me ? 'me' : ''} ${i === 6 ? 'cut' : ''}"><span class="dn">${x.out ?? i + 1}</span><span class="nm">${esc(fullName(x.ath))}${x.me ? ' (you)' : ` <small class="muted">${['', 'Fr', 'So', 'Jr', 'Sr'][Math.min(4, x.ath.yr ?? 1)]}</small>`}</span><span class="fd ${formLabel(freshness(x.ath)).tone}" title="Form ${sgn(freshness(x.ath))}"></span><b>${ovr(x.ath.a)}</b></li>`;
+    return `<li class="${x.me ? 'me' : ''} ${i === 6 ? 'cut' : ''}"><span class="dn">${x.out ?? i + 1}</span><span class="nm">${esc(fullName(x.ath))}${x.me ? ' (you)' : ` <small class="muted">${['', 'Fr', 'So', 'Jr', 'Sr'][Math.min(4, x.ath.yr ?? 1)]}</small>`}</span><span class="fd ${formLabel(freshness(x.ath)).tone}" title="Form ${sgn(freshness(x.ath))}"></span><b>${ovr(roundA(x.ath))}</b></li>`;
   };
   return panel('', `<div class="fc-h"><h3>${esc(p.name)}</h3><span class="tag">${K.standing(c)}</span></div>
     <p class="pmeta">Coach ${esc(coachOf(c, p))}, <b>${esc(ph.label)}</b>, ${esc(cu.label)} team, ${esc(scholLabel(c.schol))}${c.transfers ? ', transfer' : ''}</p>
