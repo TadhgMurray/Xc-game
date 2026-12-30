@@ -1,7 +1,7 @@
 // Is a player's own course (ownCourse.js) one that can be raced? What is wrong with it, in plain words, where, and what would put it right.
 
 import { clamp } from '../util.js';
-import { BUILDINGS, LAND, LIMITS, fromHouse, fromShore, heightOf, lineOf, raceOf, roomAt } from './ownCourse.js';
+import { BUILDINGS, JUMPS, LAND, LIMITS, cutsOf, fromHouse, fromShore, heightOf, lineOf, onLap, raceOf, roomAt } from './ownCourse.js';
 
 /** @typedef {import('./ownCourse.js').OwnDoc} OwnDoc */
 /** @typedef {import('./ownCourse.js').Line} Line */
@@ -26,11 +26,32 @@ export function troubles(doc) {
   }
   if (lap > LIMITS.lap[1]) say({ k: 'long', t: `One lap is ${km(lap)}. ${km(LIMITS.lap[1])} is the most.`, stop: true });
   else if (D > LIMITS.race[1]) { const n = Math.floor(LIMITS.race[1] / lap); say({ k: 'long', t: `Too long: ${km(D)}. ${km(LIMITS.race[1])} is the most.`, stop: true, fix: { t: n > 1 ? `Run ${n} laps` : 'Run one lap', to: (d) => ({ ...d, laps: n, dist: 0 }) } }); }
-  sharp(doc, l, say); near(l, say); onIt(doc, l, race, say); steep(doc, l, say);
+  others(doc, l, lap, say); sharp(doc, l, say); near(l, say); onIt(doc, l, race, say); steep(doc, l, say);
   return out.sort((a, b) => Number(b.stop) - Number(a.stop));
 }
 /** @param {OwnDoc} doc */
 export const canRace = (doc) => !troubles(doc).some((t) => t.stop);
+
+/** its short ways and what is jumped @param {OwnDoc} doc @param {Line} l @param {number} lap @param {(t: Trouble) => void} say */
+function others(doc, l, lap, say) {
+  const used = new Set(doc.order);
+  cutsOf(doc).forEach((c, i) => {
+    const [x, y] = doc.cuts[i].slice(2, 4);
+    if (!c) { say({ k: 'cut', t: 'A short way has to leave the line, come back to it further on, and stay clear of the finish.', stop: used.has(i + 1), at: [x, y], fix: { t: 'Take it away', to: (d) => without(d, i) } }); return; }
+    for (let j = 0; j < c.X.length; j++) {
+      const wet = doc.ponds.some((p) => fromShore(p, c.X[j], c.Y[j]) < c.w / 2 + 1), bld = doc.blds.some((b) => fromHouse(b, c.X[j], c.Y[j]) < c.w / 2 + 2);
+      if (wet || bld) { say({ k: 'cut', t: wet ? 'A short way goes into the water here.' : 'A short way runs into a building here.', stop: used.has(i + 1), at: [c.X[j], c.Y[j]], fix: { t: 'Take it away', to: (d) => without(d, i) } }); return; }
+    }
+  });
+  const J = doc.jumps.map((j) => onLap(doc, l, lap, j)), off = (/** @type {number} */ i) => ({ t: 'Take it away', to: (/** @type {OwnDoc} */ d) => ({ ...d, jumps: d.jumps.filter((_, k) => k !== i) }) });
+  J.forEach((p, i) => {
+    const [x, y, k] = doc.jumps[i], what = JUMPS[k].label;
+    if (p === Infinity || p < 15 || p > lap - 30) say({ k: 'jump', t: `${what}: ${p === Infinity ? 'not on the line' : 'too near the start or finish'}, so it isn't used.`, stop: false, at: [x, y], fix: off(i) });
+    else if (J.some((q, n) => n < i && Math.abs(q - p) < 8)) say({ k: 'jump', t: 'Two jumps are on top of each other here.', stop: false, at: [x, y], fix: off(i) });
+  });
+}
+/** one of its short ways gone, and the laps that went that way back on the whole line @param {OwnDoc} d @param {number} i @returns {OwnDoc} */
+export const without = (d, i) => { const order = d.order.map((k) => (k === i + 1 ? 0 : k > i + 1 ? k - 1 : k)); return { ...d, cuts: d.cuts.filter((_, k) => k !== i), order: order.some((k) => k) ? order : [], laps: order.length || d.laps }; };
 
 /** corners the line couldn't be rounded off at @param {OwnDoc} doc @param {Line} l @param {(t: Trouble) => void} say */
 function sharp(doc, l, say) {
@@ -102,6 +123,7 @@ function steep(doc, l, say) {
 export function madeLong(doc, D) {
   const l = lineOf(doc);
   if (!l) return null;
+  if (doc.order.length) { const R = raceOf(doc); return R && D > 0.55 * R.D && D < 1.6 * R.D ? { ...doc, dist: D } : null; }
   const laps = doc.loop ? Math.max(1, Math.round(D / l.len)) : 1, f = D / (laps * l.len), all = { ...doc, laps: clamp(laps, 1, LIMITS.laps), dist: doc.loop ? D : 0 };
   if (doc.loop && (Math.abs(f - 1) > 0.13 || laps > LIMITS.laps)) return D / l.len <= LIMITS.laps ? all : null;
   if (Math.abs(f - 1) < 1e-9) return all;
@@ -129,5 +151,7 @@ function sized(doc, k) {
   const on = (/** @type {number[]} */ o) => o[0] >= 0 && o[1] >= 0 && o[0] <= LAND && o[1] <= LAND;
   return { ...doc, pts: doc.pts.map((p) => [q(x(p[0])), q(y(p[1])), p[2], p[3]]), hills: doc.hills.map((h) => [r(x(h[0])), r(y(h[1])), r(clamp(h[2] * k, 40, 450)), h[3]]).filter(on), woods: doc.woods.map((w) => [r(x(w[0])), r(y(w[1])), r(clamp(w[2] * k, 15, 160))]).filter(on),
     trees: doc.trees.map((t) => [r(x(t[0])), r(y(t[1]))]).filter(on), ponds: doc.ponds.map((p) => [r(x(p[0])), r(y(p[1])), ...p.slice(2)]).filter(on), blds: doc.blds.map((b) => [r(x(b[0])), r(y(b[1])), ...b.slice(2)]).filter(on),
+    jumps: doc.jumps.map((b) => [r(x(b[0])), r(y(b[1])), b[2]]).filter(on), props: doc.props.map((b) => [r(x(b[0])), r(y(b[1])), ...b.slice(2)]).filter(on), areas: doc.areas.map((b) => [r(x(b[0])), r(y(b[1])), r(clamp(b[2] * k, 8, 160)), b[3]]).filter(on),
+    cuts: doc.cuts.map(([g, w, ...P]) => [g, w, ...P.map((v, i) => q(clamp(i % 2 ? y(v) : x(v), 40, LAND - 40)))]), names: doc.names.map((n) => /** @type {[number, number, string]} */ ([r(x(n[0])), r(y(n[1])), n[2]])).filter((n) => n[0] >= 0 && n[1] >= 0 && n[0] <= LAND && n[1] <= LAND),
     fences: doc.fences.map((f) => [r(x(f[0])), r(y(f[1])), r(x(f[2])), r(y(f[3])), f[4]]).filter((f) => on(f) && on(f.slice(2))) };
 }

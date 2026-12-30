@@ -32,6 +32,7 @@ import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
 import { leafStep, treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
+import { hopsOf } from './steeple.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
 import { dryBehind, hallIn, inBarn } from './barn.js';
@@ -301,7 +302,7 @@ export class Scene {
     // (never in a dry country); deeper on a wet day. Seeded by the race, so it holds all race.
     this.lying = lyingOf(race);
     /** how wet its course is at the gun, as its mesh is made */ this.wetAt0 = race.track.wet;
-    this.hays = this.track.features.filter((f) => f.type === 'hay');
+    this.hays = hopsOf(this.track.features);
     this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player ?? race.runners[0]).s;
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
@@ -324,7 +325,7 @@ export class Scene {
   /** another race that looks the same (looksLike) in the place of this one @param {SceneRace} race */
   swapRace(race) {
     this.race = race; this.track = race.track;
-    this.hays = this.track.features.filter((f) => f.type === 'hay');
+    this.hays = hopsOf(this.track.features);
     this.camS = (race.player ?? race.runners[0]).s;
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.chase?.forRunners();

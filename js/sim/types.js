@@ -15,7 +15,7 @@
 
 /**
  * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge'|'barn', at: number,
- *   len?: number, hall?: boolean }} Feature something on the course, at lap meters; a barn: a building the race runs through (hall: the castle's, La Mandria)
+ *   len?: number, hall?: boolean, log?: boolean, leap?: boolean }} Feature something on the course, at lap meters; a barn: a building the race runs through (hall: the castle's, La Mandria); log: a log to jump, not bales; leap: water small enough to jump
  */
 
 /**

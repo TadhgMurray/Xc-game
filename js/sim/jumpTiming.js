@@ -29,7 +29,7 @@ const lists = new WeakMap();
 export function jumpsOf(race) {
   let l = lists.get(race);
   if (!l) {
-    l = race.track.features.filter((f) => f.type === 'hay' && f.at > 20 && f.at < race.D - 5).map((f) => ({ at: f.at, kind: /** @type {JumpKind} */ ('hay') }));
+    l = race.track.features.filter((f) => (f.type === 'hay' || f.leap) && f.at > 20 && f.at < race.D - 5).map((f) => ({ at: f.at, kind: /** @type {JumpKind} */ (f.leap ? 'water' : 'hay') }));
     for (const J of race.steeple?.jumps ?? []) l.push({ at: J.at, kind: J.water ? 'water' : 'barrier' });
     l.sort((a, b) => a.at - b.at); lists.set(race, l);
   }

@@ -5,6 +5,7 @@
 
 import { clamp, hashStr } from '../util.js';
 import { CLIMATE_AT } from '../data/climate.js';
+import { ROUTES } from '../data/routes.js';
 import { VENUE_WIND } from '../data/courses.js';
 import { SEASON } from '../sim/weather.js';
 import { LOOKS, SEASONS, climateOf, themeOf } from './ownLooks.js';
@@ -19,8 +20,13 @@ import { okName, shownName } from './okName.js';
  * hills: x, y, how far out it goes, how high (below 0: a hollow); roll: how much the land rolls by itself (0 to 3), its own way by seed
  * woods: x, y, how far out; trees: x, y; ponds: x, y, how far out, how long for its width (1 to 3), which way (degrees)
  * blds: x, y, which (BUILDINGS), which way (degrees); fences: x, y, x, y, which (FENCES); mud: how soft the ground is (GOING)
+ * jumps: x, y, which (JUMPS), across the line where it's nearest; props: x, y, which (PROPS), which way (degrees); areas: x, y, how far out, the ground there (AREAS)
+ * cuts: other ways around a lap: the ground (SURFACES), the width (WIDTHS), then x, y of each of its points, the first and last on the line where it is nearest to them
+ * order: which way each lap goes, first to last: 0 the whole line, 1 the first of the cuts, and so on; none: laps of the whole line
+ * names: x, y, what the maker calls the line there
  * @typedef {{ v: 1, name: string, look: string, season: string, mud: number, seed: number, roll: number, loop: boolean, laps: number, dist: number, fin: number,
- *   pts: number[][], hills: number[][], woods: number[][], trees: number[][], ponds: number[][], blds: number[][], fences: number[][] }} OwnDoc
+ *   pts: number[][], hills: number[][], woods: number[][], trees: number[][], ponds: number[][], blds: number[][], fences: number[][],
+ *   jumps: number[][], props: number[][], areas: number[][], cuts: number[][], order: number[], names: [number, number, string][] }} OwnDoc
  */
 
 export const LAND = 1600;
@@ -39,10 +45,21 @@ export const BUILDINGS = [
 ];
 /** as js/render/fences.js has them */
 export const FENCES = [{ label: 'Rail fence', k: 'r', h: 1.3 }, { label: 'Hedge', k: 'h', h: 1.5 }, { label: 'Stone wall', k: 'w', h: 1.1 }, { label: 'Chain-link', k: 'c', h: 1.8 }];
+/** what is jumped or run through. w: how long it is along the line (m) @type {{ label: string, k: 'hay' | 'log' | 'pond' | 'creek' | 'pit', w: number }[]} */
+export const JUMPS = [{ label: 'Hay bales', k: 'hay', w: 1 }, { label: 'Log', k: 'log', w: 1 }, { label: 'Little pond', k: 'pond', w: 3 }, { label: 'Creek', k: 'creek', w: 12 }, { label: 'Mud pit', k: 'pit', w: 12 }];
+/** What stands about. k: how it is drawn (render/ownProps.js), or a letter of what maps have (render/yard.js); r: how far from its middle it reaches (m); set: which row of the list it's in
+ * @type {{ label: string, k: string, r: number, set: 'race' | 'farm' | 'park' }[]} */
+export const PROPS = [{ label: 'Fans', k: 'fans', r: 3, set: 'race' }, { label: 'Team tent', k: 'tent', r: 2.6, set: 'race' }, { label: 'Flag', k: 'flag', r: 0.5, set: 'race' }, { label: 'Banner', k: 'banner', r: 2.6, set: 'race' }, { label: 'Stand', k: 'stand', r: 7, set: 'race' },
+  { label: 'Toilets', k: 'loos', r: 3, set: 'race' }, { label: 'Bus', k: 'bus', r: 6, set: 'race' }, { label: 'Car', k: 'C', r: 2.6, set: 'race' }, { label: 'Hay stack', k: 'stack', r: 2.4, set: 'farm' }, { label: 'Tractor', k: 'tractor', r: 2.6, set: 'farm' },
+  { label: 'Windmill', k: 'windmill', r: 5, set: 'farm' }, { label: 'Silo', k: 'silo', r: 3, set: 'farm' }, { label: 'Scarecrow', k: 'scarecrow', r: 0.8, set: 'farm' }, { label: 'Pumpkins', k: 'pumpkins', r: 2, set: 'farm' }, { label: 'Log pile', k: 'logs', r: 2.4, set: 'farm' },
+  { label: 'Boulder', k: 'rock', r: 1.8, set: 'park' }, { label: 'Picnic table', k: 'table', r: 1.2, set: 'park' }, { label: 'Lamp', k: 'l', r: 0.5, set: 'park' }, { label: 'Playground', k: 'Y', r: 7, set: 'park' }, { label: 'Soccer goal', k: 'K', r: 4, set: 'park' }, { label: 'Fountain', k: 'fountain', r: 3, set: 'park' }];
+/** what the land itself can be off the line. lay: how it is laid (render/mapped.js), col: its color
+ * @type {{ label: string, lay: number, col: string }[]} */
+export const AREAS = [{ label: 'Mowed', lay: 2, col: '#79a848' }, { label: 'Long grass', lay: 2, col: '#a59a55' }, { label: 'Dirt', lay: 1, col: '#96714a' }, { label: 'Sand', lay: 1, col: '#dcc48c' }, { label: 'Gravel', lay: 1, col: '#a9a294' }, { label: 'Paved', lay: 0, col: '#6d6f73' }, { label: 'Plowed', lay: 1, col: '#6b4c33' }, { label: 'Flowers', lay: 2, col: '#b98fae' }];
 export const GOING = [{ label: 'Firm', mud: 0.05 }, { label: 'Normal', mud: 0.25 }, { label: 'Soft', mud: 0.5 }, { label: 'Heavy', mud: 0.85 }];
 export const ROLLS = ['Flat', 'Gentle', 'Rolling', 'Hilly'];
 /** the most of each; race and lap in meters */
-export const LIMITS = { pts: 90, hills: 40, woods: 160, trees: 200, ponds: 12, blds: 16, fences: 24, laps: 20, race: [1000, 16000], lap: [250, 12000] };
+export const LIMITS = { pts: 90, hills: 120, woods: 250, trees: 400, ponds: 15, blds: 30, fences: 60, jumps: 20, props: 250, areas: 60, cuts: 3, via: 14, names: 12, laps: 20, race: [1000, 16000], lap: [250, 12000] };
 /** how high a hill may be for how far out it goes: about one in four at its steepest */
 export const HIGH = 0.17;
 
@@ -61,6 +78,7 @@ export function cleanDoc(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.pts)) return null;
   const pts = rows(o.pts, LIMITS.pts).map((p) => [at(p[0], EDGE), at(p[1], EDGE), int(p[2], 0, SURFACES.length - 1), int(p[3], 0, WIDTHS.length - 1, 1)])
     .filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1);
+  const cuts = o.loop === false ? [] : rows(o.cuts, LIMITS.cuts).filter((c) => c.length >= 6).map((c) => [int(c[0], 0, SURFACES.length - 1), int(c[1], 0, WIDTHS.length - 1, 1), ...c.slice(2, 2 + 2 * LIMITS.via).slice(0, (c.length - 2) & ~1).map((v) => at(v, EDGE))]);
   const loop = o.loop !== false, ends = pts.length - (loop ? 0 : 1);
   return {
     v: 1, name: cleanName(o.name), look: Object.hasOwn(LOOKS, String(o.look)) ? String(o.look) : 'midwest', season: Object.hasOwn(SEASONS, String(o.season)) ? String(o.season) : 'fall',
@@ -72,9 +90,16 @@ export function cleanDoc(o) {
     trees: rows(o.trees, LIMITS.trees).map((t) => [int(t[0], 0, LAND), int(t[1], 0, LAND)]),
     ponds: rows(o.ponds, LIMITS.ponds).map((p) => [int(p[0], 0, LAND), int(p[1], 0, LAND), int(p[2], 12, 160, 40), Math.round(num(p[3], 1, 3, 1.3) * 10) / 10, int(p[4], 0, 179)]),
     blds: rows(o.blds, LIMITS.blds).map((b) => [int(b[0], 0, LAND), int(b[1], 0, LAND), int(b[2], 0, BUILDINGS.length - 1), int(b[3], 0, 179)]),
+    jumps: rows(o.jumps, LIMITS.jumps).map((j) => [int(j[0], 0, LAND), int(j[1], 0, LAND), int(j[2], 0, JUMPS.length - 1)]),
+    props: rows(o.props, LIMITS.props).map((p) => [int(p[0], 0, LAND), int(p[1], 0, LAND), int(p[2], 0, PROPS.length - 1), int(p[3], 0, 359)]),
+    areas: rows(o.areas, LIMITS.areas).map((a) => [int(a[0], 0, LAND), int(a[1], 0, LAND), int(a[2], 8, 160, 30), int(a[3], 0, AREAS.length - 1)]),
+    cuts, order: loop && cuts.length && Array.isArray(o.order) ? tidyOrder(o.order.slice(0, LIMITS.laps).map((/** @type {unknown} */ k) => int(k, 0, cuts.length))) : [],
+    names: rows(o.names, LIMITS.names).map((n) => /** @type {[number, number, string]} */ ([int(n[0], 0, LAND), int(n[1], 0, LAND), cleanName(String(n[2] ?? '').slice(0, 20), '')])).filter((n) => n[2]),
     fences: rows(o.fences, LIMITS.fences).map((f) => [int(f[0], 0, LAND), int(f[1], 0, LAND), int(f[2], 0, LAND), int(f[3], 0, LAND), int(f[4], 0, FENCES.length - 1)]),
   };
 }
+/** laps all of the whole line are no order at all @param {number[]} l */
+const tidyOrder = (l) => (l.some((k) => k) ? l : []);
 /** an empty piece of land @returns {OwnDoc} */
 export const blankDoc = () => /** @type {OwnDoc} */ (cleanDoc({ pts: [], loop: false, roll: 1, seed: 1 }));
 
@@ -115,7 +140,7 @@ function radii(X, Y, loop, r) {
     if (ax * bx + ay * by < 0) r[i] = Math.min(r[i], 1); // (turned right back)
   }
 }
-/** @param {OwnDoc} doc @returns {Line | null} */
+/** @param {{ pts: number[][], loop: boolean }} doc @returns {Line | null} */
 function makeLine({ pts, loop }) {
   const m = pts.length;
   if (m < (loop ? 3 : 2)) return null;
@@ -186,15 +211,64 @@ export function nearestOn(l, x, y) {
   return { i, off: Math.sqrt(best) };
 }
 
-/** How the race goes: lap, D meters, how many laps that is (3.4), and where on the line it starts and ends (m along it).
- * @param {OwnDoc} doc @returns {{ lap: number, D: number, laps: number, start: number, finish: number } | null} */
+/** Another way around: where it leaves the line and comes back to it (a, b: meters of the lap, from its finish), and its own points there, a couple of meters apart (len m of them)
+ * @typedef {{ a: number, b: number, X: number[], Y: number[], len: number, terr: number, w: number }} Cut */
+/** @type {WeakMap<object, (Cut | null)[]>} */ const cutsMade = new WeakMap();
+/** the doc's cuts as they are run; null: one that comes to nothing there (both ends at one place, or over the finish) @param {OwnDoc} doc @returns {(Cut | null)[]} */
+export function cutsOf(doc) {
+  let out = cutsMade.get(doc);
+  if (out) return out;
+  const l = lineOf(doc), from = l && doc.loop ? alongOf(l, doc.fin) : 0;
+  out = !l || !doc.loop ? [] : doc.cuts.map((c) => {
+    const P = Array.from({ length: (c.length - 2) >> 1 }, (_, i) => [c[2 + 2 * i], c[3 + 2 * i]]), lap = Math.round(l.len);
+    const on = (/** @type {number[]} */ p) => { const { i } = nearestOn(l, p[0], p[1]); return { p: [l.X[i], l.Y[i]], d: ((((l.d[i] - from) % l.len) + l.len) % l.len) * (lap / l.len) }; };
+    let A = on(P[0]), B = on(P[P.length - 1]);
+    if (A.d > B.d) { [A, B] = [B, A]; P.reverse(); }
+    if (B.d - A.d < 30 || A.d < 15 || B.d > lap - 40) return null;
+    P[0] = A.p; P[P.length - 1] = B.p;
+    const m = makeLine({ pts: P.map((p) => [p[0], p[1], c[0], c[1]]), loop: false });
+    return m && { a: Math.round(A.d), b: Math.round(B.d), X: [...m.X], Y: [...m.Y], len: m.len, terr: c[0], w: WIDTHS[c[1]].w };
+  });
+  cutsMade.set(doc, out);
+  return out;
+}
+/** how long a lap that way is (m) @param {number} lap @param {Cut | null | undefined} c */
+export const lapWith = (lap, c) => (c ? Math.round(lap - (c.b - c.a) + c.len) : lap);
+/** the laps of the race, first to last, as they are run: what order says, or the whole line as often as it takes @param {OwnDoc} doc */
+const lapsOrdered = (doc) => (doc.loop && doc.order.some((k) => k && cutsOf(doc)[k - 1]) ? doc.order : null);
+
+/** How the race goes: lap, D meters, how many laps that is (3.4), and where on the line it starts and ends (m along it). way: its laps where they aren't all the same,
+ * as stretches of the lap in meters from the finish, or which of the cuts (-1: the first)
+ * @param {OwnDoc} doc @returns {{ lap: number, D: number, laps: number, start: number, finish: number, way?: ([number, number] | number)[] } | null} */
 export function raceOf(doc) {
   const l = lineOf(doc);
   if (!l) return null;
   const lap = Math.round(l.len);
   if (!doc.loop) return { lap, D: lap, laps: 1, start: 0, finish: l.len };
-  const D = doc.dist || doc.laps * lap, finish = alongOf(l, doc.fin);
+  const finish = alongOf(l, doc.fin), order = lapsOrdered(doc);
+  if (order) return mixed(doc, l, lap, finish, order);
+  const D = doc.dist || doc.laps * lap;
   return { lap, D, laps: D / lap, start: (((finish - D) % l.len) + l.len) % l.len, finish };
+}
+/** a race whose laps aren't all the same @param {OwnDoc} doc @param {Line} l @param {number} lap @param {number} finish @param {number[]} order */
+function mixed(doc, l, lap, finish, order) {
+  const cuts = cutsOf(doc), all = order.reduce((s, k) => s + lapWith(lap, cuts[k - 1]), 0), D = doc.dist || all;
+  /** @type {([number, number] | number)[]} from the last lap back, till it's long enough */ const way = [];
+  let left = D, n = 0;
+  for (let i = order.length - 1; left > 0 && n < 60; i--, n++) {
+    const k = i >= 0 ? order[i] : 0, c = cuts[k - 1];
+    if (!c) { const t = Math.min(left, lap); way.unshift([lap - t, lap]); left -= t; continue; }
+    const tail = Math.min(left, lap - c.b); way.unshift([lap - tail, lap]); left -= tail;
+    if (left <= 0) break;
+    // (it never starts on a cut itself, nor just past one: from where the cut begins, then, a little over or under)
+    way.unshift(-k); left -= Math.round(c.len);
+    if (left < 60) break;
+    const head = Math.min(left, c.a); way.unshift([c.a - head, c.a]); left -= head;
+  }
+  // (a whole lap of the line from the finish and on: one stretch)
+  for (let i = way.length - 1; i > 0; i--) { const a = way[i - 1], b = way[i]; if (typeof a !== 'number' && typeof b !== 'number' && a[1] === b[0]) { a[1] = b[1]; way.splice(i, 1); } }
+  const run = Math.round(way.reduce((/** @type {number} */ s, r) => s + (typeof r === 'number' ? Number(cuts[-1 - r]?.len) : r[1] - r[0]), 0)), first = way[0], from = typeof first === 'number' ? Number(cuts[-1 - first]?.a) : first[0];
+  return { lap, D: doc.dist && Math.abs(run - doc.dist) < 12 ? doc.dist : run, laps: order.length && !doc.dist ? order.length : D / lap, start: (finish + (from / lap) * l.len) % l.len, finish, way };
 }
 
 // ---------------------------------------------------------------- the land
@@ -265,6 +339,20 @@ function lapLine(doc, l, lap) {
   const from = doc.loop ? alongOf(l, doc.fin) : 0;
   return (/** @type {number} */ p) => placeAt(l, from + (p / lap) * l.len);
 }
+/** where the doc's jumps and names are on the lap (m from its finish; Infinity: too far from the line to be on it) @param {OwnDoc} doc @param {Line} l @param {number} lap @param {number[] | [number, number, string]} o @param {number} [near] */
+export function onLap(doc, l, lap, o, near = 25) {
+  const { i, off } = nearestOn(l, Number(o[0]), Number(o[1])), from = doc.loop ? alongOf(l, doc.fin) : 0;
+  return off > near ? Infinity : (((l.d[i] - from) % l.len + l.len) % l.len) * (lap / l.len);
+}
+/** the maker's own names laid over the game's: each from 90 m before its place to 90 m past it, or halfway to the next @param {import('../sim/types.js').Section[]} S @param {{ p: number, name: string }[]} N @param {number} lap */
+function named(S, N, lap) {
+  if (!N.length) return S;
+  const L = N.filter((n) => n.p < lap).sort((a, b) => a.p - b.p), spans = L.map((n, i) => ({ name: n.name, a: Math.round(Math.max(0, n.p - 90, i ? (L[i - 1].p + n.p) / 2 : 0)), b: Math.round(Math.min(lap, n.p + 90, i + 1 < L.length ? (L[i + 1].p + n.p) / 2 : lap)) }));
+  return S.flatMap((s) => {
+    const cuts = [...new Set([s[0], ...spans.flatMap((q) => [q.a, q.b]).filter((v) => v > s[0] && v < s[1]), s[1]])].sort((a, b) => a - b);
+    return cuts.slice(0, -1).map((a, i) => { const b = cuts[i + 1], q = spans.find((v) => a >= v.a && b <= v.b); return /** @type {import('../sim/types.js').Section} */ ([a, b, q?.name ?? s[2], s[3], s[4]]); });
+  });
+}
 /** its stretches: [from, to, name, ground, width] @param {OwnDoc} doc @param {Line} l @param {number} lap @param {(p: number) => number} z @returns {import('../sim/types.js').Section[]} */
 function sectionsOf(doc, l, lap, z) {
   const N = Math.max(8, Math.round(lap / 5)), from = doc.loop ? alongOf(l, doc.fin) : 0, STEPM = lap / N;
@@ -273,6 +361,7 @@ function sectionsOf(doc, l, lap, z) {
     const x = l.X[k], y = l.Y[k], g = SURFACES[l.terr[k]].k, wood = inWoods(doc, x, y);
     return { x, y, wood, g: /** @type {Terrain} */ (g === 'dirt' && wood ? 'woods' : g), w: l.w[k] };
   });
+  for (const j of doc.jumps) if (JUMPS[j[2]].k === 'pit') { const p = onLap(doc, l, lap, j), i = Math.floor(p / STEPM); for (const q of [i - 1, i, i + 1]) if (at[q]) at[q].g = 'mud'; }
   /** @type {{ a: number, b: number, g: Terrain, w: number }[]} */ const runs = [];
   at.forEach((p, i) => { const r = runs.at(-1); if (r && r.g === p.g && r.w === p.w) r.b = i + 1; else runs.push({ a: i, b: i + 1, g: p.g, w: p.w }); });
   // (a few strides of wood by a trail that goes on: the trail)
@@ -280,7 +369,7 @@ function sectionsOf(doc, l, lap, z) {
   const parts = runs.flatMap((r) => { const k = Math.max(1, Math.round(((r.b - r.a) * STEPM) / 480)), n = r.b - r.a; return Array.from({ length: k }, (_, i) => ({ ...r, a: r.a + Math.round((i * n) / k), b: r.a + Math.round(((i + 1) * n) / k) })); });
   /** @type {Set<string>} */ const used = new Set();
   const once = (/** @type {string[]} */ ...names) => { const n = names.find((q) => !used.has(q)) ?? names[names.length - 1]; used.add(n); return n; };
-  return parts.map((r, i) => {
+  return named(parts.map((r, i) => {
     const a = Math.round(r.a * STEPM), b = i === parts.length - 1 ? lap : Math.round(r.b * STEPM), mid = at[(r.a + r.b) >> 1], mine = at.slice(r.a, r.b);
     let name = '';
     if (i === parts.length - 1) name = once('The Finish');
@@ -296,12 +385,19 @@ function sectionsOf(doc, l, lap, z) {
         paved: ['The Road', 'Back on the Road'], mud: ['The Mud', 'More Mud'], track: [''] }[r.g]);
     }
     return /** @type {import('../sim/types.js').Section} */ ([a, b, name, r.g, r.w]);
-  });
+  }), doc.names.map((n) => ({ p: onLap(doc, l, lap, n, 60), name: n[2] })), lap);
 }
 
 /** what a course is known by: its race (times are kept under that), then all of what it looks like. As long as nothing that is run changes, times stay
- * @param {Partial<Course>} c @param {OwnDoc} doc */
-const idOf = (c, doc) => `own_${hashStr(JSON.stringify([c.lap, c.dist, c.elev, c.s?.map((x) => [x[0], x[1], x[3], x[4]]), c.map, c.mud])).toString(36)}_${hashStr(JSON.stringify(doc)).toString(36)}`;
+ * @param {Partial<Course>} c @param {OwnDoc} doc @param {unknown} way */
+const idOf = (c, doc, way) => `own_${hashStr(JSON.stringify([c.lap, c.dist, c.elev, c.s?.map((x) => [x[0], x[1], x[3], x[4]]), c.map, c.mud, ...(c.features?.length ? [c.features] : []), ...(way ? [way] : [])])).toString(36)}_${hashStr(JSON.stringify(doc)).toString(36)}`;
+
+/** what is jumped on the lap, as the real courses have it @param {OwnDoc} doc @param {Line} l @param {number} lap @returns {Course['features']} */
+const jumpsOn = (doc, l, lap) => doc.jumps.flatMap((j) => {
+  const { k, w } = JUMPS[j[2]], at = Math.round(onLap(doc, l, lap, j)) - (w > 1 ? w / 2 : 0);
+  if (!(at > 5 && at < lap - 25) || k === 'pit') return [];
+  return [/** @type {Course['features'][number]} */ (k === 'hay' ? { at, type: 'hay' } : k === 'log' ? { at, type: 'hay', log: true } : { at, type: 'water', len: w, ...(k === 'pond' ? { leap: true } : {}) })];
+}).sort((a, b) => a.at - b.at);
 
 /** @type {WeakMap<object, Course>} */ const made = new WeakMap();
 /** The course the game races. Asked only of a doc whose race is all right (ownCheck.js). @param {OwnDoc} doc @returns {Course} */
@@ -320,9 +416,9 @@ export function courseOf(doc) {
   const c = {
     id: '', name: doc.name, place: look.place, country: look.country, region: 'Your courses', blurb: doc.loop ? `A ${(lap / 1000).toFixed(2)} km loop${race.laps > 1.02 ? `, run ${Math.abs(race.laps - Math.round(race.laps)) < 0.02 ? Math.round(race.laps) : race.laps.toFixed(1)} times` : ''}.` : 'From one place to another.', meets: '', exact: true, lap,
     dist: { hs: D, colM: D, colW: D, proM: D, proW: D }, rough: 1.02, mud: GOING[doc.mud].mud, temp: Math.round(climateOf(doc).temp), weather: 'clear', funnel: funnelOf(lap),
-    elev, s: sectionsOf(doc, l, lap, z), features: [], landmarks: [], map, theme: themeOf(look, kind), own: doc,
+    elev, s: sectionsOf(doc, l, lap, z), features: jumpsOn(doc, l, lap), landmarks: [], map, theme: themeOf(look, kind), own: doc,
   };
-  c.id = idOf(c, doc);
+  c.id = idOf(c, doc, race.way && [race.way, doc.cuts]);
   made.set(doc, c);
   known(c);
   return c;
@@ -332,5 +428,15 @@ export function courseOf(doc) {
 export function known(c) {
   if (!c.own || Object.hasOwn(CLIMATE_AT, c.id)) return;
   const k = climateOf(c.own);
+  const r = raceOf(c.own), cuts = cutsOf(c.own);
+  if (r?.way) {
+    const z = heightOf(c.own), base = LOOKS[c.own.look].alt, u = (/** @type {number} */ v) => (v * 100) / LAND;
+    // (a cut that comes to nothing keeps its number: nothing goes there)
+    ROUTES[c.id] = { pieces: cuts.map((q, i) => {
+      if (!q) return ['', 'grass', 10, [0, 0, 1, 1], [[0, 0], [1, 0]]];
+      const g = SURFACES[q.terr].k, mid = q.X.length >> 1, every = q.X.map((_, j) => j).filter((j) => j % 4 === 0 || j === q.X.length - 1);
+      return [cuts.length > 1 ? `Short Way ${i + 1}` : 'The Short Way', g === 'dirt' && inWoods(/** @type {OwnDoc} */ (c.own), q.X[mid], q.Y[mid]) ? 'woods' : g, q.w, every.flatMap((j) => [u(q.X[j]), u(q.Y[j])]), every.map((j) => [(j / (q.X.length - 1)) * q.len, base + z(q.X[j], q.Y[j])])];
+    }), races: { [r.D]: { run: r.way, by: '' } } };
+  }
   CLIMATE_AT[c.id] = k.at; SEASON[c.id] = [k.swing, k.month]; VENUE_WIND[c.id] = k.wind;
 }

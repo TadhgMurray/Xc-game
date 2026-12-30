@@ -115,6 +115,8 @@ export function hurdleAmount(jp) {
   if (!jp.water) return Math.sin(clamp(jp.u, 0, 1) * Math.PI);
   return jp.on ? 0.4 : Math.sin(clamp((jp.u - 0.4) / 0.4, 0, 1) * Math.PI);
 }
+/** what is hopped: bales, logs, and water small enough (over its middle) @template {{ type: string, at: number, len?: number, leap?: boolean }} T @param {T[]} F @returns {T[]} */
+export const hopsOf = (F) => F.filter((f) => f.type === 'hay' || f.leap).map((f) => (f.leap ? { ...f, at: f.at + (f.len ?? 3) / 2 } : f));
 /** Hop height over a hay bale at position s. @param {{ at: number }[]} hays @param {number} s */
 export function hayHop(hays, s) {
   let hop = 0;
