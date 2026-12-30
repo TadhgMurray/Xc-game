@@ -41,7 +41,7 @@ export function sprintResults(app, meet, o) {
   const rounds = [...f.rounds].reverse().map((R) => R.groups.map((g, k) => ({ n: R.name === 'Final' ? 'Final' : `Heat ${k + 1}`, g, R }))).flat();
   bandPage(app, { look: { k: 'track', scene }, title: esc(meet.meetName || meet.course.name), bandStyle: sceneRoom(scene), foot: resBar('', goHtml('res-go', 'Back to setup', again)), head: `<p class="lead">${meet.meetName && !meet.meetName.includes(meet.course.name) ? `${esc(meet.course.name)}<br>` : ''}${esc(`${raceDiv(meet.division)} ${sprintName(meet.ev)}, ${meet.who.length} ${meet.relay ? 'teams' : 'runners'}`)}</p>`,
     body: `<div class="res-2"><div>${hero}
-      ${newsHtml([...news.top, ...news.rest])}</div>
+      ${newsHtml([...news.top, ...news.more])}</div>
       <div>${rounds.map(({ n, g, R }) => secHead(`${n}${g.wind == null ? '' : ` <small>${windLine(g.wind)}</small>`}`, `<div class="tbl-wrap">${rowsHtml(meet, g.rows, { through: R.through })}</div>`)).join('')}</div></div>` });
   onPage({ click: (b) => { if (b.id === 'res-go') o.onDone(); else if (b.dataset.again === 'same') o.same?.(); else if (b.dataset.again === 'fresh') o.fresh?.(); } });
 }

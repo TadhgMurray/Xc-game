@@ -34,18 +34,20 @@ export const resBar = (note, buttons) => footBar('', note ? `<span class="wide-o
 export const NEWS = 3;
 /**
  * The few lines worth reading at once, in the order they came, and all that isn't there word for word: behind the race report.
- * @param {Line[]} lines w: how much each matters @returns {{ top: string[], rest: string[] }}
+ * @param {Line[]} lines w: how much each matters @returns {{ top: string[], more: string[], rest: string[] }} more: the others in few words, for a page with no report
  */
 export function pickNews(lines) {
   const said = (/** @type {Line} */ x) => x.s ?? x.t;
   const w = (/** @type {Line} */ x) => x.w ?? (x.k === 'good' ? 2.5 : 1);
   const can = lines.filter((x) => said(x)), best = new Set([...can].sort((a, b) => w(b) - w(a)).slice(0, NEWS));
-  return { top: can.filter((x) => best.has(x)).map(said), rest: lines.filter((x) => !best.has(x) || said(x) !== x.t).map((x) => x.t) };
+  return { top: can.filter((x) => best.has(x)).map(said), more: can.filter((x) => !best.has(x)).map(said), rest: lines.filter((x) => !best.has(x) || said(x) !== x.t).map((x) => x.t) };
 }
+/** a number and its unit on one line @param {string} t */
+const whole = (t) => esc(t).replace(/(\d) (m|km|mi|s)\b/g, '$1&nbsp;$2');
 /** @param {string[]} lines @param {string} [first] lines with a button, markup */
-export const newsHtml = (lines, first = '') => (first || lines.length ? `<div class="news">${first}${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '');
+export const newsHtml = (lines, first = '') => (first || lines.length ? `<div class="news">${first}${lines.map((t) => `<p>${whole(t)}</p>`).join('')}</div>` : '');
 /** a line with a button at its end @param {string} text @param {string} id @param {string} label */
-export const newsRow = (text, id, label) => `<div class="rp-offer"><p>${esc(text)}</p><button class="btn small" id="${id}">${label}</button></div>`;
+export const newsRow = (text, id, label) => `<div class="rp-offer"><p>${whole(text)}</p><button class="btn small" id="${id}">${label}</button></div>`;
 /** a heading on the page's own ground @param {string} title @param {string} body */
 export const secHead = (title, body) => `<section class="rs"><h3>${title}</h3>${body}</section>`;
 

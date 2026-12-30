@@ -105,7 +105,7 @@ function kit() {
       if (await has(pg, '#scr-race.on .overlay [data-o=res]')) await take('results', 'open', 'press', '#scr-race.on .overlay [data-o=res]'); await pg.waitForSelector('#scr-page.on #res-go'); await pg.waitForTimeout(3000);
       await take('results', 'scrolled', 'scroll');
       for (let n = 0; n < 40; n++) {
-        const l = await pg.evaluate(() => { const e = [...document.querySelectorAll('#scr-page :is(button, summary):not([data-seen]):not([data-again]):not(#res-go):not(#res-go2):not(#res-replay):not(#res-next)')].find((x) => x.offsetParent && !x.disabled); if (!e) return ''; e.dataset.seen = '1'; document.querySelectorAll('[data-now]').forEach((x) => delete x.dataset.now); e.dataset.now = '1'; return e.textContent.trim().replace(/\s+/g, ' ').slice(0, 34) || e.id; });
+        const l = await pg.evaluate(() => { const e = [...document.querySelectorAll('#scr-page :is(button, summary):not([data-seen]):not([data-again]):not(#res-go):not(#res-replay):not(#res-next)')].find((x) => x.offsetParent && !x.disabled); if (!e) return ''; e.dataset.seen = '1'; document.querySelectorAll('[data-now]').forEach((x) => delete x.dataset.now); e.dataset.now = '1'; return e.textContent.trim().replace(/\s+/g, ' ').slice(0, 34) || e.id; });
         if (!l) break; await take('results', l, 'press', '[data-now]');
       }
       await take('results', 'all open, scrolled', 'scroll'); await take('results', 'replay', 'press', '#res-replay'); await pg.waitForTimeout(1500); await take('results', 'replay closed', 'press', '.replay [data-rp=close]'); await take('results', 'back to setup', 'press', '#res-go'); await o.cx.close();
@@ -113,7 +113,7 @@ function kit() {
     for (const [area, go, start, last] of [['career', 'career', '#c-go', 'careerLast'], ['coach', 'manager', '#m-go', 'managerLast']]) {
       if (!only.includes(area)) continue;
       const o = await open(), { pg, slow, take } = o; await slow(cpu); await take(area, 'new: page', 'press', `[data-go=${go}]`); await pg.waitForSelector(start); await take(area, 'new: scrolled', 'scroll'); await take(area, 'new: started', 'press', start); await slow(1);
-      const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [data-act=trial-coach]', '[data-act=train]', '[data-act=summer]', '[data-act=simmeet]', '[data-act=sim]', '.decide button:not(.on)', '#res-go3', '#res-go', '#s-next', '[data-goal]', '#scr-page .btn.go', '#scr-page [data-stay]'];
+      const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [data-act=trial-coach]', '[data-act=train]', '[data-act=summer]', '[data-act=simmeet]', '[data-act=sim]', '.decide button:not(.on)', '#res-go', '#res-go', '#s-next', '[data-goal]', '#scr-page .btn.go', '#scr-page [data-stay]'];
       for (let i = 0, w = 0; i < 160 && w < +opt('weeks', 6); i++) { await pg.waitForTimeout(350); for (const s of ON) if (await has(pg, s)) { if (/train\]|sim\]|summer|simmeet/.test(s)) { w++; if (w === +opt('weeks', 6)) break; } await pg.evaluate((x) => [...document.querySelectorAll(x)].find((e) => e.offsetParent && !e.disabled).click(), s); break; } }
       await pg.waitForTimeout(1500); const save = await pg.evaluate(() => ({ ...localStorage })); await o.cx.close();
       await all(area, async () => { const n = await open(save); await n.take(area, 'continued from the menu', 'press', `[data-go=${last}]`); await n.pg.waitForTimeout(800); if (await has(n.pg, '[data-tut-x=skip]')) await n.pg.evaluate(() => document.querySelector('[data-tut-x=skip]').click()); return n; }, true);

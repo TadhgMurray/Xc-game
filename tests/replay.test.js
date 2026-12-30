@@ -71,11 +71,11 @@ test('replay: the last 200 m, unless clearly more was settled in another', () =>
     sAt: (/** @type {number} */ i, /** @type {number} */ k) => { const s = ((k + 1) * D) / 300; return i && at[i] != null && s < at[i] ? s + 1 : i ? s - 1 : s; } });
   const few = /** @type {any} */ (tape([null, 500, 510, 950, null, null]));
   assert.equal(settled(few).length, 3);
-  assert.equal(decided(few).last, true); assert.equal(decidedText(few, decided(few)), '1 place won for good in the last 200 m.');
+  assert.equal(decided(few).last, true); assert.equal(decidedText(few, decided(few)), 'You gained 1 place in the last 200 m.');
   const many = /** @type {any} */ (tape([null, 500, 510, 520, 530, 540])), W = decided(many);
-  assert.deepEqual([W.last, W.won, W.lost], [false, 5, 0]); assert.equal(decidedText(many, W), '5 places won for good with 500 m to go.');
+  assert.deepEqual([W.last, W.won, W.lost], [false, 5, 0]); assert.equal(decidedText(many, W), 'You gained 5 places with 500 m to go.');
   const none = /** @type {any} */ (tape([null, null, null, null, null, null]));
-  assert.equal(decidedText(none, decided(none)), 'The last 200 m, to 1st.');
+  assert.equal(decidedText(none, decided(none)), 'You held 1st over the last 200 m.');
 });
 
 test('replay: the race it plays has the day\'s weather, for the sky to be painted from', () => {

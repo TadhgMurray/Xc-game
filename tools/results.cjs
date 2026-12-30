@@ -11,7 +11,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
 const { chromium } = require('playwright'), { opt, serve, patch } = require('./pagekit.cjs');
 
 /** the ways on, pressed last: each opens this */
-const AWAY = { '[data-again=same]': '#scr-race.on', '[data-again=fresh]': '#scr-race.on', '#res-go': '#scr-page.on, #scr-title.on', '#res-go2': '#scr-page.on, #scr-title.on', '#res-next': '#scr-page.on', '#res-go3': '#scr-page.on' };
+const AWAY = { '[data-again=same]': '#scr-race.on', '[data-again=fresh]': '#scr-race.on', '#res-go': '#scr-page.on, #scr-title.on', '#res-next': '#scr-page.on' };
 const RACES = {
   xc: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'race' } },
   track: { quick: { kind: 'track', track: 'hayward', div: 'hsB', field: 'inv', role: 'race' } },
@@ -71,12 +71,12 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
           for (; ran < 2 && await on('[data-watch]').isVisible(); ran++) {
             const watch = !ran && k % 5 === 0; await on(watch ? '[data-watch]' : '[data-sim]').click();
             if (watch) { await finish(); n.watched++; } else await pg.waitForSelector('#scr-page.on .res-hero', { timeout: 120000 });
-            await page.locator(':is(#res-go3, #res-go):visible').first().click(); await pg.locator('.mt-races').waitFor({ timeout: 60000 });
+            await page.locator('#res-go:visible').first().click(); await pg.locator('.mt-races').waitFor({ timeout: 60000 });
           }
           if (await on('[data-x=rest]').isVisible()) await on('[data-x=rest]').click();
           await on('[data-x=finish]').click({ timeout: 120000 }); await pg.waitForFunction(() => !document.querySelector('.mt-races'), null, { timeout: 60000 }); continue;
         }
-        if (await on('#scr-page.on .res-hero').isVisible()) { n.meets++; await page.locator(':is(#res-go3, #res-go):visible').first().click(); continue; }
+        if (await on('#scr-page.on .res-hero').isVisible()) { n.meets++; await page.locator('#res-go:visible').first().click(); continue; }
         let done = false;
         for (const s of [...ON.slice(0, 4), '#scr-page [data-stay]', '#sign', '[data-act=meet]', '[data-act=sim]', ...ON.slice(4)]) { const l = on(s); if (await l.isVisible() && await l.isEnabled()) { await l.click(); done = true; break; } }
         if (!done) await pg.waitForTimeout(1500);
@@ -134,7 +134,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
       }
       if (shots) await pg.screenshot({ path: path.join(shots, `results-${kind}.png`), fullPage: true });
       // the ways on
-      const ways = []; for (const s of Object.keys(AWAY)) if (await pg.locator(`#scr-page ${s}`).first().isVisible()) ways.push(s); // (#res-go2: on a phone)
+      const ways = []; for (const s of Object.keys(AWAY)) if (await pg.locator(`#scr-page ${s}`).first().isVisible()) ways.push(s); //
       for (const s of ways) {
         const l = await pg.waitForSelector(`#scr-page ${s}`), name = await nameOf(l); await l.click(); pressed.add(name);
         const there = await pg.waitForFunction((to) => document.querySelector(to) && !document.querySelector('#scr-page.on .res-hero'), AWAY[s], { timeout: 60000 }).then(() => true, () => false);
@@ -151,9 +151,9 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
           const open = pg.locator('#res-ask'); if (await open.isVisible()) { await open.click(); pressed.add('res-ask'); }
           if (shots) await pg.screenshot({ path: path.join(shots, `results-${kind}-question.png`) });
           await q.click(); pressed.add('a question'); await pg.waitForTimeout(400);
-          if (!await pg.locator(':is(#res-next, #res-go3, #res-go):visible').count()) fault(`${kind}: no way on after the question`);
+          if (!await pg.locator(':is(#res-next, #res-go):visible').count()) fault(`${kind}: no way on after the question`);
         }
-        await pg.locator('#scr-page :is(#res-go3, #res-go):visible').first().click(); await pg.waitForTimeout(500);
+        await pg.locator('#scr-page #res-go:visible').first().click(); await pg.waitForTimeout(500);
       }
       if (kind === 'coach') { const y = await year(); console.log(`coach: on to the next season, ${y.meets} more meets, ${y.track} on the track, ${y.watched} of their races watched`); if (!y.track || !y.watched) fault('coach: no track meet in the year'); }
       console.log(`${kind}: ${n} on the page, ${ways.length} ways on`);

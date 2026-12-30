@@ -33,7 +33,7 @@ import { openShare, toShare } from './share.js';
 import { chuteHtml, chuteClicks } from './chute.js';
 import { pressHtml, pressClicks } from './interview.js';
 import { ceremonyOf, isYours } from '../game/ceremony.js';
-import { decidedOnce, decidedLine } from '../game/replay.js';
+import { decidedOnce, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 import { easyLine } from '../sim/easyRace.js';
 
@@ -457,8 +457,7 @@ export function showResults(app, race, o = {}) {
   const isFirst = (/** @type {Line} */ x) => x.k !== 'good' && /the first one in the book\.$/.test(x.t), told = recs.filter((x) => !isFirst(x) && !/^(Best rating still|Rating) \d+\.$/.test(x.t));
   const slow = S.P && race.easy?.told ? easyLine(race) : null, news = pickNews([...(slow ? [{ w: 3.5, t: slow }] : []), ...told.map((x) => (x.t === slow ? { ...x, s: '' } : x)), ...placesTold(race, S.P)]);
   const up = o.next?.(), awards = ceremonyOf(/** @type {any} */ (race)), yoursIs = { me: S.P?.ath.id ?? null, team: S.myTeam, coach: o.mode === 'coach' };
-  const who = tape?.F ? (tape.F.isPlayer && !shared(race) ? 'You' : shortName(tape.F.ath)) : '';
-  const rows = [tape && move ? newsRow(decidedLine(tape, move, who), 'res-replay', 'Watch it') : '', awards ? newsRow(awardsLine(awards), 'res-awards', 'Watch them') : '', o.press ? pressHtml(o.press) : ''].join('');
+  const rows = [tape && move ? newsRow(decidedText(tape, move), 'res-replay', 'Watch it') : '', awards ? newsRow(awardsLine(awards), 'res-awards', 'Watch them') : '', o.press ? pressHtml(o.press) : ''].join('');
   const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
     ${newsHtml(news.top, rows)}
