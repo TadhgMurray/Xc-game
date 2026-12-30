@@ -8,8 +8,8 @@ import { fullName } from '../sim/athlete.js';
 import { $, $opt } from './screenTypes.js';
 
 /** @typedef {import('../sim/types.js').Runner} Runner */
-/** @typedef {{ title: string, line: string, name?: string, team?: string, no?: number | null, kit?: ReturnType<typeof kitFor>, track?: string | null, out?: string }} Card
- *   no: the number on the bib (none: a trail sign, nobody is racing); track: the track's id, for the scoreboard; out: the button of the page's own to press if it goes on too long */
+/** @typedef {{ title: string, line: string, name?: string, team?: string, no?: number | null, kit?: ReturnType<typeof kitFor>, track?: string | null, out?: string, page?: boolean }} Card
+ *   page: a page of the game's on its way, not a race; no: the number on the bib (none: a trail sign, nobody is racing); track: the track's id, for the scoreboard; out: the button of the page's own to press if it goes on too long */
 
 /** a load nobody has timed here yet, and what one is held to (ms) */ const USUAL = 6000, LEAST = 800, MOST = 40000;
 /** after this long there is a way out (ms) */ const LONG = 8000;
@@ -77,13 +77,13 @@ function lap(cv, f) {
  * @param {HTMLElement} el @param {Card} c @param {HTMLElement} [root] where its way out is
  */
 export function loadCard(el, c, root = document.body) {
-  const kind = c.track ? 'track' : 'xc', t0 = performance.now(), took = /** @type {Record<string, number>} */ (store.get(KEY) ?? {}), last = took[kind] ?? USUAL;
+  const kind = c.page ? 'page' : c.track ? 'track' : 'xc', t0 = performance.now(), took = /** @type {Record<string, number>} */ (store.get(KEY) ?? {}), last = took[kind] ?? (c.page ? LEAST : USUAL);
   el.classList.add('ld'); el.innerHTML = loadHtml(c);
   const bar = $opt('.ld-bar > i', el), cv = /** @type {HTMLCanvasElement | null} */ ($opt('.ld-lap', el)), out = $opt('.ld-out', el);
   if (out && c.out) out.onclick = () => { $(c.out ?? '', root).click(); };
   let since = 0, painted = false;
   const go = () => {
-    if (!el.isConnected || root.classList.contains('drawn')) { if (since) done(); return; }
+    if (!el.isConnected || (!c.page && root.classList.contains('drawn'))) { if (since) done(); return; }
     if (el.hidden) { if (since) { done(); return; } } else {
       const now = performance.now(), f = farAlong(now - t0, last);
       since ||= now;
@@ -96,4 +96,19 @@ export function loadCard(el, c, root = document.body) {
   };
   const done = () => { store.set(KEY, { ...took, [kind]: Math.round(performance.now() - t0) }); };
   setTimeout(go, 0); // (once it is on the page)
+}
+
+/** a wait shorter than this has no loading screen: one there and gone was worse than none (ms) */ const BRIEF = 150;
+/**
+ * A page asked for that isn't here yet: the loading screen over the last one, if it takes longer than a moment.
+ * @param {string} title @param {string} [line] @param {{ track?: string | null, now?: boolean }} [o] now: at once, where the page is about to be held
+ * @returns {() => void} it is here
+ */
+export function waitCard(title, line = '', { track = null, now = false } = {}) {
+  const el = document.createElement('div');
+  el.className = 'race-load wait';
+  const up = () => { document.body.append(el); loadCard(el, { title, line, track, page: true }); };
+  const t = now ? 0 : setTimeout(up, BRIEF);
+  if (now) up();
+  return () => { clearTimeout(t); el.remove(); };
 }

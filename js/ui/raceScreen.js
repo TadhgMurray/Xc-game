@@ -77,14 +77,15 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void, askSpeed?: (v: number) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
- *   between?: () => void, drawn?: () => void, oneView?: boolean, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, hand?: () => import('./viewHand.js').SplitHand | null, localDone?: () => boolean, doneHtml?: () => string | null,
+ *   between?: () => void, drawn?: () => void, oneView?: boolean, warmUp?: () => boolean, leave?: () => void, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, hand?: () => import('./viewHand.js').SplitHand | null, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
  *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
- *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
+ *   onDone?: (race: Race) => void, onQuit?: () => void, leave?: () => void, continueLabel?: string,
  *   day?: number | null, same?: string, next?: () => import('./results.js').NextUp, onEnd?: (race: Race) => void, chute?: () => import('./chute.js').Word | null, press?: () => import('./interview.js').Talk | null }} RaceOpts press: a reporter after it, the same way; chute: a word with a rival after it, if there's one to have; next: the race after it, for the results' bar; onEnd: the moment the race is over, before its results (to save it);
+ * leave: back from the start sheet, with the race not run;
  * again: the results' Run it again and New field (ui/quick.js), or the race of the day's (ui/daily.js); quitLabel: what leaving the race is called; straight: to the line with no start sheet; last: the ghost is this run
  * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
@@ -709,18 +710,28 @@ export class RaceView {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), coach: this.coachable ? coachPicker(this.race) : '', plan: this.planner?.html() ?? '', assist: player ? this.assist : null,
-      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player, look: this.canLook(), map: this.opts.day == null }));
+      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player, look: this.canLook(), map: this.opts.day == null, out: this.wayOut() }));
     const lay = () => this.drawLay(intro);
     requestAnimationFrame(lay); new ResizeObserver(lay).observe(intro);
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
       if (o === 'look') { this.lookOver(); return; }
+      if (o === 'leave') { this.leaveSheet(); return; }
       if (!this.mp?.onGo?.()) this.countdown();
     };
     // (Enter starts it; one still held from the page before doesn't)
     intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
     $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
+  }
+  /** what the start sheet's way out is called: back to where you were with nothing run, or out of a room; else the race is run without you
+   * (watching has a button for that already) @returns {string} */
+  wayOut() { return this.opts.leave ? '← Back' : this.mp?.leave ? 'Leave race' : this.mode === 'player' ? this.opts.quitLabel ?? 'Sim result' : ''; }
+  leaveSheet() {
+    if (!this.opts.leave && this.mp?.leave) { this.mp.leave(); return; }
+    this.cleanup();
+    if (!this.opts.leave) autoRest(this.race);
+    (this.opts.leave ?? this.opts.onQuit ?? (() => { this.app.home(); }))();
   }
   /** the course on the start sheet: its map and its hills @param {HTMLElement} intro */
   drawLay(intro) {
@@ -1193,7 +1204,9 @@ export class RaceView {
     this.ghost?.to(this.race.t);
     const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
     if (timed) this.speedLog.timer.begin(scene);
-    try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else if (!this.hand?.draw(state.paused ? 0 : dt)) scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
+    // (before the gun nothing is paused but the clock: the rain falls and people stir behind the start sheet and as the course is looked over)
+    const by = state.paused && this.race.t ? 0 : dt;
+    try { if (mp?.draw) mp.draw(by); else if (!this.hand?.draw(by)) scene.frame(by); } finally { if (timed) this.speedLog.timer.end(); }
     if (this.stood) { this.stood.remove(); this.stood = null; }
     // (the loading colors under it, and the word on them, put away: once the worker's third picture is drawn, not once its first is
     // asked for, or there was nothing to see for as long as that took to be up, half a second at worst: it says so before the GPU is done)

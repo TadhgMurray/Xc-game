@@ -28,7 +28,7 @@ function raceOf({ s, note, col }) {
 function start(app, race, s, rerun) {
   const c = cardOf(s), theirs = `${c.name} ran ${fmtTime(s.t)} for ${ordinal(s.place)}.`, home = () => app.home();
   const note = () => { const t = race.player?.time, d = t == null ? 0 : t - Number(s.t); if (t == null || Math.abs(d) < 0.05) return theirs; return `${theirs} You were ${gapS(Math.abs(d))} ${d < 0 ? 'faster' : 'slower'}.`; };
-  runRace(app, { race, mode: 'player', onDone: home, onQuit: home, continueLabel: 'Menu', straight: !!rerun, last: rerun?.last,
+  runRace(app, { race, mode: 'player', onDone: home, onQuit: home, leave: home, continueLabel: 'Menu', straight: !!rerun, last: rerun?.last,
     again: { same: (last) => start(app, sameRace(race), s, { last }), note } });
 }
 /** @param {App} app @param {string} id */

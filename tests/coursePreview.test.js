@@ -40,3 +40,25 @@ test('the lens over the course reaches the view on its worker, and is let go of'
   set.fly = null; pack(A, race, set, 0.016, { see: false, high: false }); unpack(A, race, got, {});
   assert.equal(got.fly, null);
 });
+
+test('the lens over the course pans around its turns steadily, and is slowed for the sharp ones', async () => {
+  const { panYaw, panRate } = await import('../js/render/flyCam.js');
+  for (const id of ['mtsac', 'woodward', 'vcp']) {
+    const tr = trackOf(id), P = [{ x: 0, y: 0, h: 0 }];
+    for (let i = 1; i < tr.D + 8; i++) { const p = P[i - 1], h = p.h + (tr.curv[Math.min(i, tr.D - 1)] ?? 0); P.push({ x: p.x + Math.cos(h), y: p.y + Math.sin(h), h }); }
+    const v = { sc: { track: tr }, at: (s) => { const p = P[Math.max(0, Math.min(P.length - 1, Math.round(s)))]; return { ...p, tx: Math.cos(p.h), ty: Math.sin(p.h) }; } };
+    let was = panYaw(v, 0);
+    for (let s = 1; s < tr.D; s++) {
+      const y = panYaw(v, s), by = Math.abs(Math.atan2(Math.sin(y - was), Math.cos(y - was)));
+      assert.ok(by < 0.16, `${id}: flung around by ${by.toFixed(2)} at ${s}`);
+      assert.ok(by < panRate(tr, s) + 0.05, `${id} at ${s}: turns ${by.toFixed(3)}, told ${panRate(tr, s).toFixed(3)}`);
+      was = y;
+    }
+  }
+});
+
+test('the start sheet has a way out where there is one', async () => {
+  const { startHtml } = await import('../js/ui/raceSheet.js'), race = raceOn('vcp'), o = { brief: '', how: '', assist: null, sim: false };
+  assert.match(startHtml(race, { ...o, out: '← Back' }), /data-o="leave">← Back</);
+  assert.doesNotMatch(startHtml(race, o), /data-o="leave"/);
+});

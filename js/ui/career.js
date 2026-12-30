@@ -413,8 +413,8 @@ const ACTS = new Map(Object.entries({
   todo: (app, c) => todoPage(app, c, () => hub(app, c), true),
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   group: (app, c) => movePage(app, c, tfOpen),
-  't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, { after: back(app, c), on: onward(app, c) }),
-  't-sim': (app, c, W) => trackMeet(app, c, meetOf(W), false, { after: back(app, c), on: onward(app, c) }),
+  't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, { after: back(app, c), on: onward(app, c), leave: unrun(app, c) }),
+  't-sim': (app, c, W) => trackMeet(app, c, meetOf(W), false, { after: back(app, c), on: onward(app, c), leave: unrun(app, c) }),
   't-rest': restMeet,
   't-events': (app, c) => eventPicker(app, c, { modal: true, onDone: () => hub(app, c) }),
   coach: (app, c) => { c.plan.auto = true; K.autoPlan(c); K.saveCareer(c); hub(app, c); },
@@ -496,13 +496,17 @@ function trialCard(c) {
   return `<div class="decide" id="trial"><span class="label">Time trial</span><p>Two places are left for ${esc(o.meet)}, and ${NUM[o.field.length] ?? o.field.length} of you want them. First two home on Wednesday are in. ${esc(names.join(', '))} will be there.</p>
     <div class="dopts three">${opt('run', 'Run it', '5K at home. It leaves you a little tired for the meet.')}${opt('sim', 'Simulate it', 'The same race, without you steering.')}${opt('coach', 'Let the coach decide', `As it stands ${as}.`)}</div></div>`;
 }
+/** Back from a race's start sheet with nothing run: the career as it was saved before the race was made, which had moved the week on. (A shared
+ * or team career is saved with the others' in it: none.) @param {App} app @param {Career} c @returns {(() => void) | undefined} */
+const unrun = (app, c) => (c.mp || c.coached ? undefined : () => { openCareer(app); });
 /** @param {App} app @param {Career} c @param {boolean} live */
 function runTrial(app, c, live) {
   const o = TL.trialNow(c);
   if (!o) { hub(app, c); return; }
+  K.saveCareer(c);
   const race = TL.buildTrial(c, o), rec = once(() => TL.recordTrial(c, o, /** @type {any} */ (race), live ? 'run' : 'sim'));
   const onDone = () => { hub(app, c, { title: 'Time trial', lines: [rec()] }); }, on = { mode: /** @type {const} */ ('player'), myTeam: c.team.id, continueLabel: 'Back to the team' };
-  if (live) { runRace(app, { race, ...on, onEnd: rec, onDone, onQuit: () => { void runOut(app, race).then(onDone); } }); return; }
+  if (live) { runRace(app, { race, ...on, onEnd: rec, onDone, leave: unrun(app, c), onQuit: () => { void runOut(app, race).then(onDone); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
   void runOut(app, race).then(() => { rec(); showResults(app, race, { ...on, onContinue: onDone }); });
 }
@@ -519,6 +523,7 @@ function nextUp(app, c, rep, st, race) {
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
   leaveMeet();
+  if (live) K.saveCareer(c);
   /** @type {ReturnType<typeof K.advanceWeek>} */ let rep;
   let race = /** @type {Race} */ (/** @type {unknown} */ (null)); // (made by make)
   const make = () => { rep = K.advanceWeek(c); race = /** @type {Race} */ (K.buildMeet(c, meet)); return c.mp ? race : oilRace(c, race, ['me']); };
@@ -540,7 +545,7 @@ function raceMeet(app, c, meet, live) {
   // (only simulated: made once the card that says so is up, not before)
   if (!live) { void runOut(app, () => sim(make())).then(shows); return; }
   const { player } = make(), wi = c.wi;
-  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
+  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next, onDone: after, continueLabel: 'Back to the team', leave: unrun(app, c), onQuit: () => { void runOut(app, race).then(after); } }); return; }
   void runOut(app, sim(race)).then(shows);
 }
 

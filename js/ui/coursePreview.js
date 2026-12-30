@@ -7,6 +7,7 @@ import { clamp, esc } from '../util.js';
 import { drawProfile } from '../render/overview.js';
 import { courseNotes } from '../sim/courseNotes.js';
 import { $, $canvas } from './screenTypes.js';
+import { panRate } from '../render/flyCam.js';
 import { Scene } from '../render/scene.js';
 import { showView } from '../render/viewOpts.js';
 import { dropRested } from './aheadView.js';
@@ -17,6 +18,8 @@ import { Pacer } from './pacer.js';
 
 /** meters a second over it, slower into what is worth a look, and the least and most a whole course takes (s) */
 const PACE = 42, SLOW = 0.6, LEAST = 50, MOST = 130;
+/** the most it turns (radians a second, at 1x): slower around a sharp turn, not whipped around it */ const TURN = 0.75;
+/** and it slows and picks up over about this long (s) */ const SOFT = 0.5;
 /** how fast it can go by, and how fast it does: as last picked */ const SPEEDS = [0.5, 1, 2, 4]; let speed = 1;
 /** a note is up from this far before it starts (m) */ const AHEAD = 45;
 /** a caption stays up this long at the least (s) */ const STAY = 1.6;
@@ -29,7 +32,7 @@ export class Preview {
   /** @param {{ race: Race, root: HTMLElement, back: string, fly: (s: number | null) => void, closed: () => void }} o where it goes, what its way out is called, the lens put somewhere,
    * and what's left to do after */
   constructor({ race, root, back, fly, closed }) {
-    this.race = race; this.fly = fly; this.closed = closed; this.s = FROM; this.on = true; this.held = 0; this.over = false;
+    this.race = race; this.fly = fly; this.closed = closed; this.s = FROM; this.on = true; this.held = 0; this.over = false; this.now = 0;
     const tr = (this.tr = race.track), D = tr.D;
     this.notes = courseNotes(tr);
     this.v = clamp(D / PACE, LEAST, MOST); this.v = D / this.v;
@@ -72,7 +75,7 @@ export class Preview {
   /** @param {boolean} on */
   run(on) { this.on = on; $('[data-cp=hold]', this.el).textContent = this.s >= this.tr.D ? 'Again' : on ? 'Pause' : 'Play'; }
   /** @param {number} s */
-  go(s) { this.s = clamp(s, FROM, this.tr.D); this.held = 0; this.run(this.s < this.tr.D); this.fly(this.s); this.say(); }
+  go(s) { this.s = clamp(s, FROM, this.tr.D); this.held = this.now = 0; this.run(this.s < this.tr.D); this.fly(this.s); this.say(); }
   /** the lens on by dt (s) @param {number} dt */
   step(dt) {
     if (this.over) return;
@@ -80,7 +83,10 @@ export class Preview {
     const { D } = this.tr;
     if (this.on && this.s < D) {
       const n = this.near();
-      this.s = Math.min(D, this.s + dt * speed * this.v * (n || this.s < 40 ? SLOW : 1));
+      // (told of a turn a little early, to have slowed by it)
+      const want = Math.min(this.v * (n || this.s < 40 ? SLOW : 1), TURN / Math.max(1e-6, panRate(this.tr, this.s), panRate(this.tr, this.s + 12)));
+      this.now += (want - this.now) * (1 - Math.exp((-dt * Math.max(1, speed)) / SOFT));
+      this.s = Math.min(D, this.s + dt * speed * this.now);
       this.fly(this.s);
       if (this.s >= D) this.run(false);
     }

@@ -217,7 +217,7 @@ export function meetDay(app, d, { lines0 = [], done }) {
     if (k) {
       const race = build(k);
       if (!race) return again();
-      if (b.dataset.watch) return runRace(app, { race, ...on, onEnd: () => rec(race), onDone: () => after(race), onQuit: () => { void runOut(app, race).then(() => after(race)); } });
+      if (b.dataset.watch) return runRace(app, { race, ...on, onEnd: () => rec(race), onDone: () => after(race), leave: again, onQuit: () => { void runOut(app, race).then(() => after(race)); } });
       void runOut(app, race).then(() => { rec(race); results(app, race, { ...on, onContinue: () => after(race) }); });
       return;
     }

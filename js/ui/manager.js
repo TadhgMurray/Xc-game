@@ -517,6 +517,7 @@ export function checkSeven(app, d, act, meet) {
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 function runMeet(app, d, act, meet) {
   leaveMeet();
+  if (act === 'watch') D.saveDynasty(d);
   const rep = D.advanceWeek(d), race = oilRace(d, D.buildMeet(d, meet), d.roster.map((a) => a.id));
   const rec = once(() => {
     const said = reportOf(race, d.team.id)?.finds[0], lines = [...D.recordMeet(d, race, meet), ...(said ? [{ t: `${said.t} ${said.to}`, k: said.k }] : []), ...talkLine(d, race), ...(oilOn(d) ? [{ t: 'The bus home smelled of olive oil.' }] : []), ...weekLines(rep, d)];
@@ -529,7 +530,7 @@ function runMeet(app, d, act, meet) {
   };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
-  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { void runOut(app, race).then(after); } });
+  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, leave: () => { openDynasty(app); }, onQuit: () => { void runOut(app, race).then(after); } });
   else void runOut(app, race).then(() => { rec(); results(app, race, { ...on, onContinue: after }); });
 }
 

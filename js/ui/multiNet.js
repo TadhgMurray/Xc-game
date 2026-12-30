@@ -155,7 +155,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
     },
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
-    menu: () => menu(N),
+    menu: () => menu(N), leave: () => { leave(N); },
     ...(race.cuts ? { spectate: () => chat(N) } : {}),
     cleanup() {
       sideOff(N);

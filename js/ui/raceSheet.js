@@ -216,10 +216,10 @@ function dayLine(race) {
 }
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string, look?: boolean, map?: boolean }} o map: the course drawn on it, where the screen is wide; look: the course can be looked over first (coursePreview.js); coach: the pick of your coach's place; plan: planning the race
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string, look?: boolean, map?: boolean, out?: string }} o out: what its way out is called; map: the course drawn on it, where the screen is wide; look: the course can be looked over first (coursePreview.js); coach: the pick of your coach's place; plan: planning the race
  * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false, map = false }) {
+export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false, map = false, out = '' }) {
   const note = courseNote(race);
   return `<div class="card sheetc st-${race.course.track ? 'board' : 'sign'}">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
@@ -230,7 +230,7 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
         <div class="st-run">${how}</div>
         <div class="st-set"><div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
-      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${look ? '<button class="btn" data-o="look">See the course</button>' : ''}${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
+      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${look ? '<button class="btn" data-o="look">See the course</button>' : ''}${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}${out ? `<button class="btn ghost" data-o="leave">${esc(out)}</button>` : ''}</div></div>`;
 }
 
 /** @type {Record<import('../sim/athlete.js').KickKind, string>} */

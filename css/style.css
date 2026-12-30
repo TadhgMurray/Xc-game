@@ -135,7 +135,6 @@ kbd i { font-style: normal; }
 .bib:hover { transform: translateY(-2px); --sh: 0 calc(var(--dp) + 2px) 0 0 #070a14; }
 .bib:active { transform: translateY(var(--dp)); --sh: 0 0 transparent; }
 .bib[aria-busy] { transform: translateY(var(--dp)); --sh: 0 0 transparent; cursor: progress; }
-.bib[aria-busy]::after { content: "Loading\2026"; position: absolute; right: 12px; top: 8px; font-size: 13px; color: var(--mute); }
 .bib .lbl { display: block; font: 400 30px/.9 var(--lcd); font-size-adjust: cap-height .74; letter-spacing: .01em; }
 .bib .sub { display: block; font-size: 13px; color: var(--mute); line-height: 1.25; margin-top: 3px; }
 .bib .sub:empty { display: none; }
@@ -263,6 +262,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .race-load[hidden] { display: none; }
 /* the loading screen: your bib on the jersey, or a lap on the scoreboard (loadCard.js) */
 .race-load.ld { inset: 0; transform: none; padding: 0; border: 0; box-shadow: none; background: #0d1220; z-index: 4; overflow: hidden; text-transform: none; letter-spacing: 0; font: 600 17px/1.35 var(--text); white-space: normal; }
+.race-load.wait { position: fixed; z-index: 40; } .ld-sign p:empty, .ld-text p:empty { display: none; }
 .ld-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; image-rendering: pixelated; }
 .ld h2 { margin: 0; font: 400 46px/.95 var(--lcd); color: #ffd97a; text-wrap: balance; }
 .ld-bib { position: absolute; left: 50%; top: 50%; width: min(620px, calc(100% - 44px)); transform: translate(-50%, -50%) rotate(-1.2deg); display: grid; justify-items: center; text-align: center; background: #fffdf2; color: #151b2e; border: 4px solid #151b2e; box-shadow: 8px 10px 0 rgba(0, 0, 0, .3); padding-bottom: 42px; }

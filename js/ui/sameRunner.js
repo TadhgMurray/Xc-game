@@ -24,6 +24,6 @@ export function sameRunnerRace(key, name = yourName()) {
 /** @param {App} app @param {string} key @param {() => void} back @param {{ race: Race, last: import('./raceScreen.js').LastRun | null }} [rerun] */
 export function runSame(app, key, back, rerun) {
   const race = rerun?.race ?? sameRunnerRace(key);
-  runRace(app, { race, mode: 'player', same: key, onDone: back, onQuit: back, continueLabel: 'Back', straight: !!rerun, last: rerun?.last,
+  runRace(app, { race, mode: 'player', same: key, onDone: back, onQuit: back, leave: back, continueLabel: 'Back', straight: !!rerun, last: rerun?.last,
     again: { same: (last) => runSame(app, key, back, { race: sameRace(race), last }) } });
 }

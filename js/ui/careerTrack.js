@@ -205,8 +205,8 @@ function finishK(t) { if (/through to|made the US team|scratched, so you're|^Tha
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 
-/** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live @param {{ after: (flash: Flash, over: boolean) => void, on?: (flash: Flash) => void }} o on: straight on to the next race, when nothing needs you */
-export function trackMeet(app, c, meet, live, { after, on }) {
+/** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live @param {{ after: (flash: Flash, over: boolean) => void, on?: (flash: Flash) => void, leave?: () => void }} o leave: back from a race's start sheet; on: straight on to the next race, when nothing needs you */
+export function trackMeet(app, c, meet, live, { after, on, leave }) {
   /** @type {Line[]} */
   const lines = [];
   let carry = false;
@@ -228,13 +228,14 @@ export function trackMeet(app, c, meet, live, { after, on }) {
       const o = nx?.gap ? CA.offer(nx, null, '') : null;
       return o && { ...o, line: `${(nx?.gap ?? 1) === 1 ? 'One training week' : `${nx?.gap} training weeks`} first.`, go: () => { carry = true; finish(); } };
     };
-    raceEvent(app, c, meet, { ev, live: go, lines, up, next: () => (T.nextEvent(c, meet) != null ? between(app, meet, c, lines, run) : finish()) });
+    raceEvent(app, c, meet, { ev, live: go, lines, up, leave, next: () => (T.nextEvent(c, meet) != null ? between(app, meet, c, lines, run) : finish()) });
   };
   run(live);
 }
 
-/** @param {App} app @param {Career} c @param {Meet} meet @param {{ ev: Ev, live: boolean, lines: Line[], up: () => import('./results.js').NextUp, next: () => void }} o */
-function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
+/** @param {App} app @param {Career} c @param {Meet} meet @param {{ ev: Ev, live: boolean, lines: Line[], up: () => import('./results.js').NextUp, next: () => void, leave?: () => void }} o */
+function raceEvent(app, c, meet, { ev, live, lines, up, next, leave }) {
+  if (live) K.saveCareer(c);
   const cur = T.meetInProgress(c, meet);
   if (!cur) throw new Error('the meet has not begun');
   const nx = cur.events.at(cur.events.indexOf(ev) + 1), relay = isRelayKey(ev);
@@ -252,7 +253,7 @@ function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
     K.saveCareer(c);
   });
   const done = () => { rec(); next(); };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next: up, onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next: up, onDone: done, continueLabel: label, leave, onQuit: () => { void runOut(app, race).then(done); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
   void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, next: up, onContinue: done, continueLabel: label }); });
 }

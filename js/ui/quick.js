@@ -1,5 +1,6 @@
 // Quick race setup: cross country and track.
 
+import { waitCard } from './loadCard.js';
 import { esc, RNG, store, clamp, hashStr } from '../util.js';
 import { TRACK_EVENTS, eventName, xcDist, courseStats, raceDistance } from '../data/courses.js';
 import { NameBook } from '../sim/naming.js';
@@ -345,7 +346,7 @@ export function quickRace(app, preset = {}) {
       look: trk ? trackLook(ev) : { k: 'trail', scene: 'xc-1' },
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: trk ? 'Track and field' : 'Quick race', keep: same ? '.q-card' : '',
       pageCls: 'q-page', screen: 'quick',
-      foot: footBar(esc(String(place)), esc(said), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
+      foot: footBar(esc(String(place)), esc(said), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${GO}</button>`),
       body: `${sportTabs(st.kind)}${same ? '<div class="pl q-card"></div>' : placeCard(course, trk ? trackInside(course) : courseInside(course, meters(course, st)))}
         <div class="pl q-set">${pick('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]), st.div)}${trk ? line('event', 'Event', evLong(ev), group('event', evBtns(evs, evShort) + evBtns(spr, evShort) + evBtns(rels, relayShort))) : ''}${
           Ds.length > 1 ? pick('dist', 'Distance', Ds.map((d) => [d, esc(xcDist(d))]), meters(course, st)) : ''}${pick('field', 'Field', fields.map((x) => [x.k, esc(x.label)]), st.field)}${
@@ -468,22 +469,25 @@ function soloSoon(st) {
 function toLine(app, st) {
   if (going) return;
   going = true; goSays();
-  // (the button's word drawn before the race is made, which holds the page: a press that showed nothing was made again)
-  Promise.all([raceCode(), new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); })]).then(() => { going = false; if ($opt('#q-go')?.offsetParent) start(app, st); goSays(); }, (e) => { going = false; goSays(); app.loadFailed(e); });
+  const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course), up = waitCard(c?.name ?? '', c?.place, { track: trk ? c?.id : null, now: !code });
+  const over = () => { going = false; up(); goSays(); };
+  // (the page drawn before the race is made, which holds it)
+  Promise.all([raceCode(), new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); })])
+    .then(() => { if ($opt('#q-go')?.offsetParent) return start(app, st); }).then(over, (e) => { over(); app.loadFailed(e); });
 }
 let going = false;
-const GO = '<span class="wide">To the start line</span><span class="slim">Start line</span>', WAIT = 'Loading\u2026';
-/** the button says so while the race's code is on its way: a press that showed nothing looked like one that did nothing */
+const GO = '<span class="wide">To the start line</span><span class="slim">Start line</span>';
+/** the button stays down while the race is on its way: a press that showed nothing looked like one that did nothing */
 function goSays() {
   const b = $opt('#q-go');
-  if (b) { b.innerHTML = going ? WAIT : GO; if (going) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); }
+  if (b) { if (going) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); }
 }
 
-/** @param {App} app @param {QuickState} st */
+/** @param {App} app @param {QuickState} st @returns {Promise<void> | void} */
 function start(app, st) {
   clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
-  if (trk && isSprint(ev)) { dashTo(app, st, ev); return; }
+  if (trk && isSprint(ev)) return dashTo(app, st, ev);
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
@@ -503,7 +507,7 @@ function start(app, st) {
  * @param {App} app @param {QuickState} st @param {import('../data/sprints.js').SprintEvent} ev @param {number} [seed] the same field and luck again */
 function dashTo(app, st, ev, seed = (Math.random() * 1e9) | 0) {
   const course = /** @type {Course} */ (courseOf(st.track)), { tier } = DIVS[st.div], label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
-  Promise.all([import('./sprintScreen.js'), import('../game/sprintMeet.js')]).then(([S, M]) => {
+  return Promise.all([import('./sprintScreen.js'), import('../game/sprintMeet.js')]).then(([S, M]) => {
     const F = M.SPRINT_FIELDS[tier][st.field] ?? M.SPRINT_FIELDS[tier].inv, [first, ...rest] = st.name.split(' ');
     const hour = hourOfSetup(/** @type {any} */ ({ course, distance: 400, divKey: st.div, meetName: `${course.name} ${label}`, seed, raceDay: true, hour: st.hour }));
     const meet = new M.SprintMeet({ course, ev, divKey: st.div, way: 'mash', heats: F.heats, field: F.level, seed, hour, meetName: `${course.name} ${label}`.trim(),
@@ -523,7 +527,7 @@ function run(app, st, race, how, rerun) {
   const back = () => quickRace(app, st.kind === 'track' ? { track: st.track } : { course: st.course }), mode = st.role === 'race' ? 'player' : 'watch';
   const again = mode === 'watch' ? undefined : { fresh: () => start(app, st),
     same: (/** @type {import('./raceScreen.js').LastRun | null} */ last) => run(app, st, how.same(race), how, { last }) };
-  /** @type {RaceCode} */ (code).runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
+  /** @type {RaceCode} */ (code).runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, leave: back, again, straight: !!rerun, last: rerun?.last });
 }
 
 /** how many cuts there's room for: none in a relay, a steeple or a short race on the track @param {QuickState} st */

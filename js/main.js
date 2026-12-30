@@ -171,6 +171,11 @@ const kept = (load) => {
 };
 const CODE = {
   quick: kept(() => import('./ui/quick.js')),
+  atlas: kept(() => import('./ui/atlas.js')),
+  creator: kept(() => import('./ui/creator.js')),
+  multi: kept(() => import('./ui/lobby.js')),
+  daily: kept(() => import('./ui/daily.js')),
+  records: kept(() => import('./ui/records.js')),
   career: kept(() => loadExtras().then(() => import('./ui/career.js'))),
   manager: kept(() => loadExtras().then(() => import('./ui/manager.js'))),
 };
@@ -196,26 +201,26 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
     else if (k === 'no') app.closeModal();
   });
 };
-/** @type {Record<string, (a: typeof app) => void>} */
+/** each says when its page is up @type {Record<string, (a: typeof app) => unknown>} */
 const GO = {
-  quick: (a) => { CODE.quick().then((m) => m.quickRace(a, { kind: 'xc' })).catch(loadFailed); },
-  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { kind: 'track', tf: true })).catch(loadFailed); },
-  daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
-  atlas: (a) => { import('./ui/atlas.js').then((m) => m.atlas(a)).catch(loadFailed); },
-  creator: (a) => { import('./ui/creator.js').then((m) => m.creatorHome(a)).catch(loadFailed); },
-  multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
-  career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
-  past: (a) => { import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed); },
-  careerLast: (a) => { CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
-  manager: (a) => { CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
-  managerLast: (a) => { CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
+  quick: (a) => CODE.quick().then((m) => m.quickRace(a, { kind: 'xc' })).catch(loadFailed),
+  track: (a) => CODE.quick().then((m) => m.quickRace(a, { kind: 'track', tf: true })).catch(loadFailed),
+  daily: (a) => CODE.daily().then((m) => { const r = m.dailyReady(); return new Promise((ok) => { setTimeout(ok, 0); }).then(() => { m.dailyPage(a, r); }); }).catch(loadFailed),
+  atlas: (a) => CODE.atlas().then((m) => m.atlas(a)).catch(loadFailed),
+  creator: (a) => CODE.creator().then((m) => m.creatorHome(a)).catch(loadFailed),
+  multi: (a) => CODE.multi().then((m) => m.multiEntry(a)).catch(loadFailed),
+  career: (a) => CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')),
+  past: (a) => import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed),
+  careerLast: (a) => CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')),
+  manager: (a) => CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')),
+  managerLast: (a) => CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')),
   // the old coach mode only goes on with a save; a new coach starts with a team
-  coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(saveBroke('harrier.coach', 'coaching save')); },
-  music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
-  records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
-  shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
+  coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); return loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(saveBroke('harrier.coach', 'coaching save')); },
+  music: (a) => import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed),
+  records: (a) => CODE.records().then((m) => m.recordsPage(a)).catch(loadFailed),
+  shared: (a) => loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed),
   share: () => { const b = $('#menu [data-go=share]'); void import('./ui/share.js').then((m) => m.shareGame(/** @type {HTMLElement} */ (b))).catch(loadFailed); },
-  report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
+  report: () => import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed),
 };
 // a save the browser refused (its storage for the game is full): told, at most every half minute
 let saveFailAt = 0;
@@ -248,7 +253,9 @@ window.addEventListener('popstate', () => {
   if (!on || on.id === 'scr-title') { history.back(); return; } // (the title: Back goes on off the site)
   if (on.id === 'scr-race') {
     const p = /** @type {HTMLElement | null} */ (on.querySelector('#h-pause'));
-    if (p && p.textContent?.trim() === 'Pause') p.click();
+    const out = /** @type {HTMLElement | null} */ (on.querySelector('.overlay [data-o=leave]'));
+    if (out?.offsetParent && /^←/.test(out.textContent ?? '')) out.click(); // (back from the start sheet, nothing run)
+    else if (p && p.textContent?.trim() === 'Pause') p.click();
     again(); return;
   }
   const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
@@ -265,9 +272,13 @@ el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
   const go = b?.dataset.go;
   if (!b || !go || !Object.hasOwn(GO, go) || b.getAttribute('aria-busy')) return;
-  // (it says so at once: a page can take a second to come, and a press that showed nothing was made again)
-  if (b.classList.contains('bib')) { b.setAttribute('aria-busy', 'true'); setTimeout(() => b.removeAttribute('aria-busy'), 6000); }
-  GO[go](app);
+  if (!b.classList.contains('bib')) { GO[go](app); return; }
+  // (it stays down, and where its page takes longer than a moment the loading screen is up; the race behind the menu stands meanwhile: on a
+  // slow phone it had half of the time the page was being made in)
+  b.setAttribute('aria-busy', 'true'); attract.still = true;
+  let up = false, here = () => { up = true; };
+  loadCardJs().then((m) => { if (!up) here = m.waitCard($('.lbl', b)?.textContent ?? ''); }).catch(() => {});
+  Promise.resolve(GO[go](app)).finally(() => { up = true; here(); attract.still = false; b.removeAttribute('aria-busy'); });
 });
 keepPresses();
 // music: started by the first tap or key; back from signing in to Spotify, straight to the Music page
@@ -280,9 +291,12 @@ el('#who').addEventListener('click', (e) => {
 });
 
 for (const ev of ['pointerover', 'pointerdown', 'focusin']) el('#menu').addEventListener(ev, (e) => { // (a hand on its way to it)
-  if (/** @type {Element} */ (e.target).closest('[data-go=quick]')) CODE.quick().then((m) => m.headStart()).catch(() => {});
+  const go = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'))?.dataset.go ?? '', k = { careerLast: 'career', managerLast: 'manager', track: 'quick' }[go] ?? go;
+  if (go === 'quick') CODE.quick().then((m) => m.headStart()).catch(() => {});
+  else if (Object.hasOwn(CODE, k)) CODE[/** @type {keyof typeof CODE} */ (k)]().catch(() => {});
 }, { passive: true });
 
+const loadCardJs = kept(() => import('./ui/loadCard.js'));
 /** the code of the page most likely asked for next, fetched once the title has its picture and nothing else to do (not
  * where the visitor's browser is saving data): after the tap it was over half the wait for the page on a phone */
 function nextPage() {
@@ -292,9 +306,19 @@ function nextPage() {
     if (k === 'careerLast') CODE.career().then(race).catch(() => {});
     else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); return race(); }).catch(() => {});
     else race().catch(() => {});
+    void restOfCode();
   };
   const idle = globalThis.requestIdleCallback;
   if (typeof idle === 'function') idle(get, { timeout: 1000 }); else get();
+}
+
+/** then the other pages', one at a time with a rest between: each was fetched only once it was pressed, most of a second away */
+async function restOfCode() {
+  for (const get of [loadCardJs, ...Object.values(CODE)]) {
+    await new Promise((ok) => { setTimeout(ok, 700); });
+    if (!el('#scr-title').classList.contains('on')) return; // (off to a page: it has the line to itself; again when the title is next up)
+    await get().catch(() => {});
+  }
 }
 
 // --- attract mode: a real race, simulated live behind the menu --------------
@@ -317,7 +341,7 @@ const loadAttractMods = () => (attractModsP ??= Promise.all([
 })));
 
 const attract = {
-  raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false, shown: false,
+  raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false, shown: false, still: false,
   /** @type {Scene | null} */ scene: null,
   /** @type {Race | null} */ race: null,
   /** @type {Generator<void, void> | null} the next race, made a piece at a time (nextSteps) */ pend: null,
@@ -361,6 +385,7 @@ const attract = {
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
+      if (this.still) return;
       // Use a generous slice until the first frame is on screen; then drop back to 8 ms background building.
       const buildMs = this.shown ? 8 : 20;
       for (const t0 = performance.now(); this.pend && performance.now() - t0 < buildMs;) if (this.pend.next().done) this.pend = null;
