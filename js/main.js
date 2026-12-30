@@ -111,7 +111,8 @@ function focusSelector(el, root) {
   if (!el || el === root || !root.contains(el)) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const at = [...el.attributes].find((a) => a.name.startsWith('data-'));
-  return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]` : null;
+  const grp = el.closest('[data-k]')?.getAttribute('data-k'); // (two settings can have a choice of the same name)
+  return at ? `${grp ? `[data-k="${CSS.escape(grp)}"] ` : ''}${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]` : null;
 }
 
 /** the save played last of a mode with save slots, for the Continue button's second line @param {string} key */
@@ -195,10 +196,10 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 };
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
-  quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
-  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { track: store.get('harrier.quick')?.track ?? 'hayward', tf: true })).catch(loadFailed); },
+  quick: (a) => { CODE.quick().then((m) => m.quickRace(a, { kind: 'xc' })).catch(loadFailed); },
+  track: (a) => { CODE.quick().then((m) => m.quickRace(a, { kind: 'track', tf: true })).catch(loadFailed); },
   daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
-  atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
+  atlas: (a) => { import('./ui/atlas.js').then((m) => m.atlas(a)).catch(loadFailed); },
   creator: (a) => { import('./ui/creator.js').then((m) => m.creatorHome(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },

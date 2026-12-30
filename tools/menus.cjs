@@ -27,8 +27,9 @@ const { opt, serve, patch, sums } = require('./pagekit.cjs');
     if (top) { const s = sums((await cdp.send('Profiler.stop')).profile, (x) => !/^\((idle|program)/.test(x[0])); for (const k of ['self', 'tot']) console.log(`   ${k}: ` + [...s[k]].sort((x, y) => y[1] - x[1]).slice(0, top).map(([f, v]) => `${f} ${v.toFixed(0)}`).join(', ')); }
   };
   await act('quick race page', '[data-go=quick]', '#q-go');
-  await act('a region opened', '[data-fold=west], #q-go', '[data-course=mtsac]');
-  await act('a course picked', '[data-course=mtsac]', '[data-course=mtsac].on');
+  await act('the list of courses', '[data-pick]', '[data-fold=west]');
+  await act('a region opened', '[data-fold=west]', '[data-course=mtsac]');
+  await act('a course picked', '[data-course=mtsac]', '#q-go');
   await act('to the start sheet', '#q-go', '#scr-race [data-o=go]', 4000);
   await act('simulate / skip to the end', '#scr-race [data-o=sim], #scr-race [data-o=go]', '.countdown, #scr-page.on', 3000);
   await pg.evaluate(() => { const b = document.createElement('button'); b.dataset.o2 = 'res'; b.id = 'x-res'; document.querySelector('#scr-race').append(b); });

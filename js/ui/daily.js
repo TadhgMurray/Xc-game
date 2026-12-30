@@ -14,8 +14,6 @@ import { runRace } from './raceScreen.js';
 import { soloRace } from './quick.js';
 import { FROM_DAY } from '../sim/forecast.js';
 import { localPlayers } from './quickMulti.js';
-import { factsRow } from './facts.js';
-import { courseLook } from './look.js';
 import { openShare } from './share.js';
 import { board, mine as me } from '../net/marks.js';
 import { boardTable } from './allRecords.js';
@@ -64,20 +62,18 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   if (!c || !race) { app.home(); return; }
   const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
   aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), wx: seasonDay(c, race.forecast), solo: true }); // (its ground begun while you read)
-  const fc = race.forecast;
+  const fc = race.forecast, when = hourText(race), row = (/** @type {string} */ label, /** @type {string | number} */ v, cls = '') => `<div class="pl-row${cls}"><b>${label}</b><i>${v}</i></div>`;
+  const go = mine ? `${mine[1] ? '<button class="btn go" data-o="share">Share</button>' : ''}<button class="${mine[1] ? 'lk-a' : 'btn go'}" data-o="race">Run it again</button>` : '<button class="btn go" data-o="race">To the start line</button>';
   bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),
-    head: `<p class="lead">${dayName(today)}${mine ? `. The next one is up at ${nextAt(today)}.` : ''}</p>`,
-    body: `<div class="daily">
-        <div class="daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
-        <div class="daily-race"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.place)}</div>
-          ${factsRow([['Race', `${DIVS[d.div].label}, ${xcDist(race.D)}`], ['Starters', race.runners.length], ['Weather', fc ? [hourText(race), forecastShort(fc)].filter(Boolean).join(', ') : null]])}
-          ${mine ? `<p class="daily-mine"><span>Your counted try</span><b>${tryText(mine)}</b></p>` : `<p>Your first try counts.</p>`}
-          <div class="btn-row">${mine ? `${mine[1] ? '<button class="btn go" data-o="share">Share</button>' : ''}<button class="btn${mine[1] ? '' : ' go'}" data-o="race">Run it again</button>` : '<button class="btn go" data-o="race">To the start line</button>'}</div></div>
-        ${run || best > 1 ? `<div class="daily-run"><b>${run}</b><span>${run === 1 ? 'day' : 'days'} in a row</span>${best > run ? `<small>Your best is ${best}</small>` : ''}</div>` : ''}
-      </div>
-      ${mine ? '<div id="d-board" hidden></div>' : ''}
-      ${before.length ? `<div><h3 class="daily-h">${before.length > 1 ? `Your last ${before.length} races` : 'Your last race'}</h3><ul class="daily-log">${before.map((t) => { const x = dailyOn(t[0]); return `<li><span>${dayName(t[0], true)}</span><span>${esc(courseOf(x.course)?.name ?? '')} <small>${esc(DIVS[x.div].short)}</small></span><b>${tryText(t)}</b></li>`; }).join('')}</ul></div>` : ''}`,
+    look: { k: 'trail', scene: 'xc-2' }, crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', pageCls: 'daily',
+    head: `<p class="lead">${dayName(today)}${mine ? `. The next one is up at ${nextAt(today)}.` : ''}</p>`, foot: `<div class="foot-bar at-foot">${go}</div>`,
+    body: `<div class="pl daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
+      <div><div class="pl q-card"><div class="meta"><h3>${esc(c.name)}</h3><div class="where">${esc(c.place)}</div></div>
+        ${row('Race', `${esc(DIVS[d.div].label)}, ${esc(xcDist(race.D))}`)}${row('Starters', race.runners.length)}${when ? row('Start', esc(when)) : ''}${fc ? row('Weather', esc(forecastShort(fc))) : ''}${
+        mine ? row('Your counted try', tryText(mine), ' me') : row('Your tries', 'First one counts')}${run || best > 1 ? row('In a row', `${run} ${run === 1 ? 'day' : 'days'}${best > run ? `, best ${best}` : ''}`) : ''}
+        <div class="at-go">${go}</div></div>
+      ${before.length ? `<div class="pl"><h3 class="pl-h">${before.length > 1 ? `Your last ${before.length} races` : 'Your last race'}</h3>${before.map((t) => { const x = dailyOn(t[0]); return `<div class="pl-row"><span><b>${esc(courseOf(x.course)?.name ?? '')}</b><small>${dayName(t[0], true)}, ${esc(DIVS[x.div].short)}</small></span><i>${tryText(t)}</i></div>`; }).join('')}</div>` : ''}</div>
+      ${mine ? '<div class="pl daily-board" id="d-board" hidden></div>' : ''}`,
   });
   requestAnimationFrame(() => { const m = $canvas('#d-map'); if (m?.isConnected) drawMap(m, race.course, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' }); });
   if (mine) void allToday(today);
@@ -92,7 +88,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
 async function allToday(day) {
   const b = await board(dayKey(day)), el = document.querySelector('#d-board');
   if (!b?.rows.length || !(el instanceof HTMLElement)) return;
-  el.innerHTML = `<h3 class="daily-h">All players, same runner</h3>${boardTable(b.rows, { trk: false, same: true, me: me().id, at: b.me })}`;
+  el.innerHTML = `<h3 class="pl-h">All players, same runner</h3>${boardTable(b.rows, { trk: false, same: true, me: me().id, at: b.me })}`;
   el.hidden = false;
 }
 

@@ -116,7 +116,21 @@ export function wear({ k, scene = '', ground = 'red' }) {
   const p = /** @type {HTMLElement} */ (q('#scr-page')), url = (/** @type {string} */ f) => `url("${new URL(`img/scene/${f}.webp`, document.baseURI).href}")`;
   for (const x of ['trail', 'track', 'plain']) p.classList.toggle(`lk-${x}`, x === k);
   p.dataset.ground = ground;
-  if (scene) { p.style.setProperty('--sc', url(scene)); p.style.setProperty('--scw', url(`${scene}-w`)); }
+  for (const [v, f] of [['--sc', scene], ['--scw', scene && `${scene}-w`]]) if (f) p.style.setProperty(v, url(f)); else p.style.removeProperty(v);
+}
+/** a setting on one line, what is picked at its end: a press opens its choices under it (pressRow)
+ * @param {string} k @param {string} label @param {string} value @param {string} html the choices @param {string} open the row that is open */
+export const setRow = (k, label, value, html, open) => `<button class="pl-row" data-row="${k}" aria-expanded="${k === open}"><b>${label}</b><i>${value}</i></button><div class="qs-in"${k === open ? '' : ' hidden'}>${html}</div>`;
+/** the runner's name, on a line of its own @param {string} label @param {string} name @param {string} open */
+export const nameRow = (label, name, open) => setRow('name', label, esc(name), `<input type="text" id="q-name" value="${esc(name)}" maxlength="28" autocomplete="off" aria-label="${label}">`, open);
+/** the same as it is typed @param {HTMLInputElement} t */
+export const nameTyped = (t) => { const i = t.closest('.qs-in')?.previousElementSibling?.querySelector('i'); if (i) i.textContent = t.value; };
+/** a setting's line pressed: opened, and the one that was open shut; or shut again @param {HTMLElement} b @returns {string} the row now open, or none */
+export function pressRow(b) {
+  const on = b.getAttribute('aria-expanded') !== 'true';
+  for (const x of b.parentElement?.querySelectorAll('[data-row]') ?? []) { const o = on && x === b; x.setAttribute('aria-expanded', String(o)); /** @type {HTMLElement} */ (x.nextElementSibling).hidden = !o; }
+  if (on) b.nextElementSibling?.querySelector('input')?.focus({ preventScroll: true });
+  return on ? String(b.dataset.row) : '';
 }
 /** the bar at the foot of the screen, in sight however far the page is scrolled: what the button is for, and the button (or two or three)
  * @param {string} title @param {string} line @param {string} button all of them markup */

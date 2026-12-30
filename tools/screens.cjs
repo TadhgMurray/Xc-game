@@ -65,13 +65,13 @@ function kit() {
       const o = await open(); await o.take('home', 'profile (who)', 'press', '#who button'); await o.cx.close();
     }
     if (only.includes('course')) {
-      const { cx, pg, take } = await open(); await take('quick race', 'open', 'press', '[data-go=quick]');
+      const { cx, pg, take } = await open(); await take('quick race', 'open', 'press', '[data-go=quick]'); await take('quick race', 'the list of courses', 'press', '[data-pick]');
       for (const f of await pg.evaluate(() => [...document.querySelectorAll('[data-fold]')].map((e) => e.dataset.fold))) { await take('quick race', `region ${f} opened`, 'press', `[data-fold=${f}]`); }
       await take('quick race', 'all regions open, scrolled', 'scroll'); await take('quick race', 'scrolled again', 'scroll');
       await take('quick race', 'typing "terre haute"', 'type', ['#c-find', 'terre haute']); await take('quick race', 'typing "california"', 'type', ['#c-find', 'california']);
       for (const c of ['west', 'midwest']) await take('quick race', `region ${c}`, 'press', `[data-fold=${c}]`);
-      for (const c of ['mtsac', 'lavern', 'woodward', 'vcp']) await take('quick race', `course ${c}`, 'press', `[data-course=${c}]`);
-      for (const [k, v] of [['div', 'colM'], ['div', 'hsG'], ['field', 'champ'], ['level', 'star'], ['rules', 'cuts'], ['role', 'watch'], ['role', 'race'], ['str', 'kicker'], ['players', '2'], ['players', '1'], ['kind', 'track'], ['kind', 'xc']]) await take('quick race', `${k}: ${v}`, 'press', `[data-k=${k}] [data-v="${v}"]`);
+      for (const c of ['mtsac', 'lavern', 'woodward', 'vcp']) { if (!await has(pg, `[data-course=${c}]`)) { await pg.evaluate(() => document.querySelector('[data-pick]')?.click()); await pg.waitForSelector('#c-find'); await take('quick race', `finding ${c}`, 'type', ['#c-find', c]); await pg.evaluate((x) => { const i = document.querySelector('#c-find'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, c); } await take('quick race', `course ${c}`, 'press', `[data-course=${c}]`); }
+      for (const [k, v] of [['div', 'colM'], ['div', 'hsG'], ['field', 'champ'], ['level', 'star'], ['rules', 'cuts'], ['role', 'watch'], ['role', 'race'], ['str', 'kicker'], ['players', '2'], ['players', '1'], ['kind', 'track'], ['kind', 'xc']]) { if (!await has(pg, `[data-k=${k}] [data-v="${v}"]`)) await take('quick race', `row ${k}`, 'press', `[data-row=${k}]`); await take('quick race', `${k}: ${v}`, 'press', `[data-k=${k}] [data-v="${v}"]`); }
       await cx.close();
     }
     if (only.includes('atlas')) {

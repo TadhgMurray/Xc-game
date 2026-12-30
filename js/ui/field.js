@@ -1,9 +1,8 @@
 // Field events: the page a jump, a throw or a multi is picked on, playing it, and its results. Loaded when it's asked for (ui/quick.js).
 import { esc, ordinal, store } from '../util.js';
-import { EVENTS, evShort, isMulti, kindOf } from '../data/events.js';
+import { EVENTS, evShort, isMulti, kindOf, HJ, LJ, PV, SP, TJ, WT } from '../data/events.js';
 import { markOf, windText } from '../data/marks.js';
 import { rulesOf } from '../data/eventRules.js';
-import { TRACKS } from '../data/courses.js';
 import { divOf } from '../sim/eventRatings.js';
 import { points } from '../sim/eventPoints.js';
 import { fullName } from '../sim/athlete.js';
@@ -11,10 +10,10 @@ import { partsOf } from '../sim/meetEvent.js';
 import { noteEvent, recordEvent } from '../game/eventBook.js';
 import { eventsFor, fieldN, quickMeet } from '../game/fieldMeet.js';
 import { say } from '../field/base.js';
-import { bandPage, footBar, onPage, segButtons, tableHtml, val } from './pageKit.js';
 import { eventScene, heroHtml, newsHtml, pickNews, resBar, sceneRoom, secHead } from './resultBox.js';
+import { bandPage, footBar, lineHtml, nameRow, nameTyped, onPage, pressRow, segButtons, setRow, tableHtml, val } from './pageKit.js';
 import { $opt, courseOf, DIVS } from './screenTypes.js';
-import { fieldsFor, LEVELS, paintCourseThumbs, quickRace, trackInside } from './quick.js';
+import { fieldsFor, LEVELS, paintCourseThumbs, placeCard, quickRace, sportTabs, trackInside } from './quick.js';
 import { courseLook } from './look.js';
 import { freshSeed, playEvent, playMulti, textOf } from './fieldMeet.js';
 
@@ -43,28 +42,47 @@ function about(st, { indoor, tier }) {
   return grams < 1000 ? `The ${grams} g.` : `The ${tier === 'hs' ? `${Math.round((grams / 453.59) * 10) / 10} lb` : `${(grams / 1000).toFixed(grams % 1000 ? 2 : 0).replace(/0$/, '')} kg`}.`;
 }
 
+/** the picture behind the sign and what the page lies on, by the event @param {number} ev @returns {import('./pageKit.js').Look} */
+function lookOf(ev) {
+  if (ev === LJ || ev === TJ) return { k: 'track', scene: 'longjump', ground: 'sand' };
+  if (ev === HJ || ev === PV) return { k: 'track', scene: ev === PV ? 'vault' : 'highjump', ground: 'curve' };
+  if (kindOf(ev) === 'throw') return { k: 'track', scene: ev === SP || ev === WT ? 'shot' : 'throw', ground: 'grass' };
+  return { k: 'track', scene: 'track' };
+}
 /** The setup page. @param {App} app */
 export function fieldPage(app) {
-  const st = saved(), name = () => val('#q-name').trim() || st.name;
+  const st = saved(), name = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value.trim() || st.name;
+  let row = 'ev', cardOf = '';
   const render = () => {
-    const s = settle(st), { course, evs, fields } = s, n = fieldN(s.tier, st.field), evBtns = (/** @type {number[]} */ xs) => segButtons(xs.map((e) => [e, EVENTS[e]?.name ?? '']), st.ev), row = (/** @type {string} */ k, /** @type {string} */ label, /** @type {string} */ html) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${html}</div></div>`;
+    const s = settle(st), { course, evs, fields } = s, n = fieldN(s.tier, st.field), more = about(st, s), same = cardOf === st.track && app.pageKey === 'field' && !!$opt('#scr-page.on .q-card');
+    const pick = (/** @type {string} */ k, /** @type {string} */ label, /** @type {(readonly [string | number, string])[]} */ opts, /** @type {string | number} */ on, after = '') => setRow(k, label, opts.find(([v]) => v === on)?.[1] ?? '', `<div class="seg" data-k="${k}">${segButtons(opts, on)}</div>${after}`, row);
+    cardOf = st.track;
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Track and field', pageCls: 'q-page', screen: 'field', bandStyle: courseLook(course),
+      look: lookOf(st.ev), crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Track and field', pageCls: 'q-page', screen: 'field', keep: same ? '.q-card' : '',
       foot: footBar(esc(course.name), esc(`${DIVS[st.div].label} ${EVENTS[st.ev]?.name.toLowerCase()}, ${n} in it`), '<button class="btn go" id="q-go">Start</button>'),
-      body: `<div class="q-courses"><div class="seg" data-k="kind">${segButtons([['xc', 'Cross country'], ['track', 'Track'], ['field', 'Field events']], 'field')}</div>
-          ${row('ev', 'Jumps', evBtns(evs.jumps))}${row('ev', 'Throws', evBtns(evs.throws))}${evs.multis.length ? row('ev', 'Multis', evBtns(evs.multis)) : ''}<p class="muted fld-about">${esc(about(st, s))}</p>
-          <label class="label" for="f-track">Your stadium</label><select id="f-track">${TRACKS.map((c) => `<option value="${esc(c.id)}"${c.id === st.track ? ' selected' : ''}>${esc(c.name)}${c.indoor ? ' (indoors)' : ''}</option>`).join('')}</select><div class="ccard on fld-track">${trackInside(course)}<p class="about">${esc(course.blurb)}</p></div></div></div>
-        <div class="q-set"><div class="fld-set">${row('div', 'Division', segButtons(Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]), st.div))}${row('field', 'Field', segButtons(fields.map((f) => [f.k, esc(f.label)]), st.field))}
-          <div><label class="label" for="q-name">Your name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>${row('level', 'Level', segButtons(LEVELS.map((l) => [l.k, l.label]), st.level))}</div></div>`,
-    }); paintCourseThumbs();
+      body: `${sportTabs('field')}${same ? '<div class="pl q-card"></div>' : placeCard(course, trackInside(course))}
+        <div class="pl q-set">${pick('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]), st.div)}${pick('ev', 'Event', [...evs.jumps, ...evs.throws, ...evs.multis].map((e) => [e, EVENTS[e]?.name ?? '']), st.ev, more && `<p class="q-note">${esc(more)}</p>`)}${
+          pick('field', 'Field', fields.map((f) => [f.k, esc(f.label)]), st.field)}${nameRow('Your name', st.name, row)}${pick('level', 'Level', LEVELS.map((l) => [l.k, l.label]), st.level)}</div>`,
+    });
+    if (!same) paintCourseThumbs();
   };
-  render(); onPage({
-    change: (t) => { if (t.id === 'f-track') { st.name = name(); st.track = t.value; render(); $opt('#f-track')?.focus(); } },
-    click: (b) => {
-      if (b.dataset.nav === 'home') return app.home(); st.name = name(); if (b.id === 'q-go') { store.set(KEY, st); return start(app, st); } const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v; if (!k || !v) return;
-      if (k === 'kind') { if (v === 'field') return; store.set(KEY, st); store.set('harrier.quick', { ...(store.get('harrier.quick') ?? {}), kind: v }); return quickRace(app); } Object.assign(st, { [k]: k === 'ev' ? Number(v) : v }); render();
-    },
-  });
+  const press = (/** @type {HTMLElement} */ b) => {
+    if (b.dataset.row) { row = pressRow(b); return; }
+    st.name = name();
+    if (b.dataset.nav === 'home') return app.home();
+    if (b.id === 'q-go') { store.set(KEY, st); return start(app, st); }
+    if (b.dataset.pick) {
+      void import('./pickCourse.js').then((m) => m.pickCourse(app, { trk: true, sel: st.track, div: st.div, back: 'Track and field', look: lookOf(st.ev), onPick: (id) => { if (id) { st.track = id; store.set(KEY, st); } open(); } }), (e) => app.loadFailed(e));
+      return;
+    }
+    const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
+    if (!k || !v) return;
+    if (k === 'kind') { if (v !== 'field') { store.set(KEY, st); quickRace(app, { kind: v === 'xc' ? 'xc' : 'track' }); } return; }
+    Object.assign(st, { [k]: k === 'ev' ? Number(v) : v });
+    render();
+  };
+  const open = () => { render(); onPage({ click: press, input: (t) => { if (t.id === 'q-name') nameTyped(t); } }); };
+  open();
 }
 /** @param {App} app @param {State} st @param {number} [seed] the same field again */
 function start(app, st, seed = freshSeed()) {

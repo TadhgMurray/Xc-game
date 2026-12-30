@@ -87,7 +87,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
     const race = async (/** @type {number} */ seed, run = false) => {
       if (R.save) { await meet(); await finish(); return; }
       await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
-      if (R.daily) { await pg.click('[data-go=daily]'); await pg.click('[data-o=race]'); } else { await pg.click('[data-go=quick]'); await pg.waitForSelector('#q-go'); await pg.evaluate((n) => globalThis.__reseed(n), seed); await pg.click('#q-go'); }
+      if (R.daily) { await pg.click('[data-go=daily]'); await pg.locator('[data-o=race]').filter({ visible: true }).first().click(); } else { await pg.click('[data-go=quick]'); await pg.waitForSelector('#q-go'); await pg.evaluate((n) => globalThis.__reseed(n), seed); await pg.click('#q-go'); }
       await finish(true, run);
     };
     const finish = async (card = true, run = false) => { // run: every meter of it, as a time of your own is only offered then; (run again, it goes straight to the gun)

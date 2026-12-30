@@ -18,7 +18,6 @@ import { ask, bandPage, footBar, hit, onPage, plural, segButtons } from './pageK
 import { $, $$, $opt } from './screenTypes.js';
 import { copyLine } from './copyLine.js';
 import { gameLink } from './share.js';
-import { courseLook } from './look.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('../game/ownCourse.js').OwnDoc} OwnDoc */
@@ -53,14 +52,13 @@ export function creatorHome(app) {
   const list = ownList();
   const card = (/** @type {import('../game/ownStore.js').Kept} */ { key, doc }) => {
     const bad = troubles(doc).find((t) => t.stop), best = bad ? null : ownBest(lend(doc).id);
-    return `<div class="ccard cr-card" data-key="${key}"><button class="thumb" data-do="edit" aria-label="Edit ${esc(doc.name)}"><canvas data-own="${key}"></canvas></button><div class="meta"><h4>${esc(doc.name)}</h4><div class="where">${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}</div>
-      <p class="cr-about">${bad ? `<b class="cr-no">Not ready yet.</b> ${esc(bad.t)}` : `${lineAbout(doc)}${best ? `<br>Your best ${fmtTime(best.t)}` : ''}`}</p>
-      <div class="btn-row"><button class="btn small ${bad ? '' : 'go'}" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="btn small" data-do="edit">Edit</button>'}<button class="btn small" data-do="more">More</button></div></div></div>`;
+    return `<div class="cr-own" data-key="${key}"><button class="thumb" data-do="edit" aria-label="Edit ${esc(doc.name)}"><canvas data-own="${key}"></canvas></button><div><b>${esc(doc.name)}</b><small>${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}<br>${bad ? `<b class="cr-no">Not ready yet.</b> ${esc(bad.t)}` : `${lineAbout(doc)}${best ? `<br>Your best ${fmtTime(best.t)}` : ''}`}</small>
+      <div class="cr-links"><button class="lk-a" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="lk-a" data-do="edit">Edit</button>'}<button class="lk-a" data-do="more">More</button></div></div></div>`;
   };
-  bandPage(app, { crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
-    body: `<div class="cr-start"><button class="btn go" data-new="random">Make me one</button><button class="btn" data-new="blank">Start with empty land</button><button class="btn" data-new="code">Open a friend's</button></div>
-      ${list.length ? `<span class="label">Your courses</span><div class="courses">${list.map(card).join('')}</div>` : ''}
-      <span class="label">Start from one of these</span><div class="courses">${READY.map((r) => `<button class="ccard" data-ready="${r.k}"><div class="thumb"><canvas data-ready-map="${r.k}"></canvas></div><div class="meta"><h4>${esc(r.wish.name ?? '')}</h4><div class="where">${esc(r.t)}</div></div></button>`).join('')}</div>` });
+  bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
+    body: `<div><div class="pl"><button class="pl-row" data-new="random"><span><b>Make me one</b><small>A new course, ready to change</small></span></button><button class="pl-row" data-new="blank"><b>Start with empty land</b></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button></div>
+      <div class="pl"><h3 class="pl-h">Your courses</h3>${list.map(card).join('') || '<div class="pl-row"><b>Nothing saved yet</b></div>'}</div></div>
+      <div class="cr-ready">${READY.map((r) => `<button class="pl" data-ready="${r.k}" aria-label="Start from ${esc(r.wish.name ?? '')}"><span class="thumb"><canvas data-ready-map="${r.k}"></canvas></span><span class="pl-row"><span><b>${esc(r.wish.name ?? '')}</b><small>${esc(r.t)}</small></span></span></button>`).join('')}</div>` });
   // (a card at a time: each land is drawn the first time)
   const jobs = $$('.cr-home canvas').map((cv) => () => {
     const { own, readyMap } = cv.dataset, doc = own ? ownKept(own)?.doc : readyDoc(String(readyMap));
@@ -160,9 +158,9 @@ export function openShared(app, text) {
 function sent(app, doc) {
   styled();
   const ok = canRace(doc), had = ownList().find((k) => JSON.stringify(k.doc) === JSON.stringify(doc)), keep = () => { const k = had?.key ?? saveOwn(doc); if (!k) full(app); return k; };
-  bandPage(app, { crumbs: BACK, title: esc(doc.name), screen: 'creator-sent', head: '<p class="lead">A course made by another player</p>', ...(ok ? { bandStyle: courseLook(lend(doc)) } : {}),
-    body: `<div class="cr-sent"><div class="cr-pic"><canvas id="cr-pic"></canvas></div><div><p class="cr-big">${esc(lineAbout(doc))}</p><p>${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}. ${esc(GOING[doc.mud].label)} ground.</p>${ok ? '' : `<p class="cr-no">It can't be raced as it is. ${esc(troubles(doc)[0].t)}</p>`}
-      <div class="btn-row">${ok ? '<button class="btn go" data-s="race">Keep it and race</button>' : ''}<button class="btn" data-s="edit">Keep it and change it</button><button class="btn" data-s="no">No thanks</button></div></div></div>` });
+  bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: esc(doc.name), screen: 'creator-sent', head: '<p class="lead">A course made by another player</p>',
+    body: `<div class="cr-sent"><div class="pl"><div class="cr-pic"><canvas id="cr-pic"></canvas></div></div><div class="pl cr-sent-t"><p class="cr-big">${esc(lineAbout(doc))}</p><p>${esc(LOOKS[doc.look].label)}, ${SEASONS[doc.season].label.toLowerCase()}. ${esc(GOING[doc.mud].label)} ground.</p>${ok ? '' : `<p class="cr-no">It can't be raced as it is. ${esc(troubles(doc)[0].t)}</p>`}
+      <div class="btn-row">${ok ? '<button class="btn go" data-s="race">Keep it and race</button>' : ''}<button class="lk-a" data-s="edit">Keep it and change it</button><button class="lk-a" data-s="no">No thanks</button></div></div></div>` });
   requestAnimationFrame(() => { const c = $opt('#cr-pic'); if (c) miniMap(/** @type {HTMLCanvasElement} */ (c), doc); });
   onPage({ click: (b) => {
     const { nav, s } = b.dataset;
@@ -194,11 +192,11 @@ export function edit(app, start, key = null, dice = false) {
   const pick = { surf: 1, width: 1, brush: 45, wipe: false, thing: 'tree', r: 170, h: 14 };
   const mine = () => !!$opt('#cr-map');
 
-  bandPage(app, { crumbs: '<button class="btn ghost small" data-nav="list">← Your courses</button>', title: '<span id="cr-title"></span>', screen: 'creator-edit', pageCls: 'cr-page',
+  bandPage(app, { look: { k: 'trail' }, crumbs: '<button class="btn ghost small" data-nav="list">← Your courses</button>', title: '<span id="cr-title"></span>', screen: 'creator-edit', pageCls: 'cr-page',
     body: `<div class="cr"><div class="cr-map"><canvas id="cr-map" tabindex="0" aria-label="Map of your course"></canvas>
         <div class="cr-do"><button data-a="undo" aria-label="Undo" title="Undo">↶</button><button data-a="redo" aria-label="Redo" title="Redo">↷</button></div><div class="cr-zoom"><button data-a="in" aria-label="Zoom in">+</button><button data-a="out" aria-label="Zoom out">−</button><button data-a="fit" aria-label="Show all of it">⤢</button></div><p class="cr-hint" id="cr-hint"></p></div>
-      <div class="cr-side"><div class="cr-tools" role="tablist">${TOOLS.map(([k, t]) => `<button role="tab" data-tool="${k}">${t}</button>`).join('')}</div><div class="cr-panel" id="cr-panel"></div></div>
-      <div class="cr-low"><div class="cr-prof"><canvas id="cr-prof" aria-label="Climb of the course"></canvas></div><div id="cr-bad" role="status"></div></div></div>`,
+      <div class="cr-side"><div class="cr-tools" role="tablist">${TOOLS.map(([k, t]) => `<button role="tab" data-tool="${k}">${t}</button>`).join('')}</div><div class="pl"><div class="cr-panel" id="cr-panel"></div><div id="cr-bad" role="status"></div></div></div>
+      <div class="cr-low"><div class="cr-prof"><canvas id="cr-prof" aria-label="Climb of the course"></canvas></div></div></div>`,
     foot: footBar('<span id="cr-far"></span>', '<span id="cr-line"></span>', '<button class="btn go" id="cr-go">Race it</button>') });
 
   const map = new CreatorMap(/** @type {HTMLCanvasElement} */ ($('#cr-map')), {
@@ -365,8 +363,8 @@ export function edit(app, start, key = null, dice = false) {
     $('#cr-hint').textContent = hint();
     if (!before) {
       const box = $('#cr-bad'), empty = doc.pts.length < 2;
-      box.innerHTML = empty ? '' : bad.length ? bad.slice(0, 3).map((t, i) => `<div class="cr-trouble${t.stop ? '' : ' tip'}"><p>${esc(t.t)}</p>${t.at ? `<button class="btn small" data-show="${i}">Show</button>` : ''}${t.fix ? `<button class="btn small" data-fix="${i}">${esc(t.fix.t)}</button>` : ''}</div>`).join('') : '';
-      if (!empty && !stop) box.insertAdjacentHTML('beforeend', '<div class="btn-row"><p class="cr-good">Ready to race.</p><button class="btn small" id="cr-fly">Look around</button></div>');
+      box.innerHTML = empty ? '' : bad.length ? bad.slice(0, 3).map((t, i) => `<div class="cr-trouble${t.stop ? '' : ' tip'}"><p>${esc(t.t)}</p>${t.at ? `<button class="lk-a" data-show="${i}">Show</button>` : ''}${t.fix ? `<button class="lk-a" data-fix="${i}">${esc(t.fix.t)}</button>` : ''}</div>`).join('') : '';
+      if (!empty && !stop) box.insertAdjacentHTML('beforeend', '<button class="pl-row" id="cr-fly"><b>Look around</b><i class="cr-good">Ready to race</i></button>');
     }
     profile(c.Z); map.draw();
   }
@@ -393,10 +391,10 @@ export function edit(app, start, key = null, dice = false) {
     x.fillStyle = '#b8bfd4'; const t = doc.loop ? 'one lap' : 'the race'; x.fillText(t, W - x.measureText(t).width - 8, 15);
     if (map.mark != null) { const g = (((map.mark - start) % l.len) + l.len) % l.len; x.fillStyle = '#ffd23f'; x.fillRect((g / l.len) * W - 1, top, 3, floor - top); }
   }
-  const slider = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ v, /** @type {[number, number, number?]} */ [a, b, by = 1], unit = 'm') => `<div class="cr-slide"><label class="label" for="cr-${k}">${label} <b data-val="${k}">${v}${unit && ` ${unit}`}</b></label><input type="range" id="cr-${k}" data-s="${k}" data-unit="${unit}" min="${a}" max="${b}" step="${by}" value="${v}"></div>`;
-  const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts, /** @type {string | number} */ v) => `<div>${label ? `<span class="label">${label}</span>` : ''}<div class="seg" data-k="${k}">${segButtons(opts, v)}</div></div>`;
-  const chips = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string, string?][]} */ opts, /** @type {string | number} */ v) => `<div>${label ? `<span class="label">${label}</span>` : ''}<div class="chips" data-k="${k}">${opts.map(([o, t, col]) => `<button class="chip ${o === v ? 'on' : ''}" data-v="${o}">${col ? `<i style="background:${col}"></i>` : ''}${t}</button>`).join('')}</div></div>`;
-  const DEL = '<button class="btn small" data-a="del">Delete it</button><button class="btn small" data-a="done">Done</button>';
+  const slider = (/** @type {string} */ k, /** @type {string} */ label, /** @type {number} */ v, /** @type {[number, number, number?]} */ [a, b, by = 1], unit = 'm') => `<div class="cr-g cr-slide"><label class="label" for="cr-${k}">${label} <b data-val="${k}">${v}${unit && ` ${unit}`}</b></label><input type="range" id="cr-${k}" data-s="${k}" data-unit="${unit}" min="${a}" max="${b}" step="${by}" value="${v}"></div>`;
+  const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts, /** @type {string | number} */ v) => `<div class="cr-g">${label ? `<span class="label">${label}</span>` : ''}<div class="seg" data-k="${k}">${segButtons(opts, v)}</div></div>`;
+  const chips = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string, string?][]} */ opts, /** @type {string | number} */ v) => `<div class="cr-g">${label ? `<span class="label">${label}</span>` : ''}<div class="seg" data-k="${k}">${opts.map(([o, t, col]) => `<button class="${o === v ? 'on' : ''}" data-v="${o}">${col ? `<i style="background:${col}"></i>` : ''}${t}</button>`).join('')}</div></div>`;
+  const line = (/** @type {string} */ a, /** @type {string} */ t) => `<button class="pl-row" data-a="${a}"><b>${t}</b></button>`, DEL = line('del', 'Delete it') + line('done', 'Done');
   function panel() {
     const el = $opt('#cr-panel'); if (!el) return;
     for (const b of $$('.cr-tools button')) { const is = b.dataset.tool === tool; b.classList.toggle('on', is); b.setAttribute('aria-selected', String(is)); }
@@ -404,27 +402,29 @@ export function edit(app, start, key = null, dice = false) {
     /** @type {string[]} */ const out = [];
     if (tool === 'route') {
       if (r) {
-        out.push(`<div><span class="label">Make it</span><div class="chips">${COMMON.map((D) => `<button class="chip ${r.D === D ? 'on' : ''}" data-long="${D}">${D / 1000}K</button>`).join('')}</div></div>`);
-        if (doc.loop) out.push(`<div><span class="label">Laps</span><div class="cr-step"><button class="btn small" data-a="less" aria-label="Fewer laps" ${r.laps <= 1 ? 'disabled' : ''}>−</button><b id="cr-laps">${lapsText(r.laps)}</b><button class="btn small" data-a="more" aria-label="More laps" ${r.laps >= LIMITS.laps ? 'disabled' : ''}>+</button></div></div>`);
+        out.push(`<div class="cr-g"><span class="label">Distance</span><div class="seg">${COMMON.map((D) => `<button class="${r.D === D ? 'on' : ''}" data-long="${D}">${D / 1000}K</button>`).join('')}</div></div>`);
+        if (doc.loop) out.push(`<div class="pl-row"><b>Laps</b><div class="cr-step"><button data-a="less" aria-label="Fewer laps" ${r.laps <= 1 ? 'disabled' : ''}>−</button><b id="cr-laps">${lapsText(r.laps)}</b><button data-a="more" aria-label="More laps" ${r.laps >= LIMITS.laps ? 'disabled' : ''}>+</button></div></div>`);
       }
-      out.push(`<div class="btn-row">${o ? '<button class="btn small" data-a="del">Delete the point</button>' : ''}${r ? `<button class="btn small" data-a="turn">Run it the other way</button>${doc.pts.length > 2 ? `<button class="btn small" data-a="loop">${doc.loop ? 'Open the loop' : 'Make it a loop'}</button>` : ''}` : ''}${dice ? '<button class="btn small" data-a="dice">Make me another</button>' : ''}</div>`);
-      if (doc.loop) out.push('<p class="muted">Drag the finish along the line to move it.</p>');
+      if (o) out.push(line('del', 'Delete the point'));
+      if (r) out.push(line('turn', 'Run it the other way'), doc.pts.length > 2 ? line('loop', doc.loop ? 'Open the loop' : 'Make it a loop') : '');
+      if (dice) out.push(line('dice', 'Make me another'));
+      if (doc.loop) out.push('<p class="q-note">Drag the finish along the line to move it.</p>');
     } else if (tool === 'hills') {
-      if (o) out.push(slider('hz', o[3] < 0 ? 'Depth' : 'Height', o[3], [-Math.round(o[2] * HIGH), Math.round(o[2] * HIGH)]), slider('hr', 'How far out', o[2], [40, 450, 5]), `<div class="btn-row">${DEL}</div>`);
-      else out.push(seg('roll', 'The land by itself', ROLLS.map((t, i) => [i, t]), doc.roll), `<div class="btn-row"><button class="btn small" data-a="reseed">Other bumps</button>${doc.hills.length ? '<button class="btn small" data-a="flat">Take all hills away</button>' : ''}</div>`);
+      if (o) out.push(slider('hz', o[3] < 0 ? 'Depth' : 'Height', o[3], [-Math.round(o[2] * HIGH), Math.round(o[2] * HIGH)]), slider('hr', 'How far out', o[2], [40, 450, 5]), DEL);
+      else out.push(seg('roll', 'The land by itself', ROLLS.map((t, i) => [i, t]), doc.roll), line('reseed', 'Other bumps'), doc.hills.length ? line('flat', 'Take all hills away') : '');
     } else if (tool === 'ground') {
-      out.push(chips('surf', 'Ground', SURFACES.map((q, i) => [i, q.label, q.col]), pick.surf), seg('width', 'Width', idx(WIDTHS), pick.width), '<div class="btn-row"><button class="btn small" data-a="all">All of the course</button></div>');
+      out.push(chips('surf', 'Ground', SURFACES.map((q, i) => [i, q.label, q.col]), pick.surf), seg('width', 'Width', idx(WIDTHS), pick.width), line('all', 'All of the course'));
     } else if (tool === 'woods') {
-      out.push(seg('wipe', '', [[0, 'Plant'], [1, 'Clear']], Number(pick.wipe)), slider('brush', 'Brush', pick.brush, [20, 120, 5]), `<div class="btn-row">${doc.woods.length ? '<button class="btn small" data-a="bare">Clear all woods</button>' : ''}</div>`);
+      out.push(seg('wipe', '', [[0, 'Plant'], [1, 'Clear']], Number(pick.wipe)), slider('brush', 'Brush', pick.brush, [20, 120, 5]), doc.woods.length ? line('bare', 'Clear all woods') : '');
     } else if (tool === 'things') {
-      if (o && sel?.k === 'ponds') out.push(slider('pr', 'Size', o[2], [12, 160]), slider('pl', 'How long', o[3], [1, 3, 0.1], ''), slider('pa', 'Turned', o[4], [0, 179], '°'), `<div class="btn-row">${DEL}</div>`);
-      else if (o && sel?.k === 'blds') out.push(seg('bk', '', idx(BUILDINGS), o[2]), slider('ba', 'Turned', o[3], [0, 179], '°'), `<div class="btn-row">${DEL}</div>`);
-      else if (o) out.push(`<div class="btn-row">${DEL}</div>`);
+      if (o && sel?.k === 'ponds') out.push(slider('pr', 'Size', o[2], [12, 160]), slider('pl', 'How long', o[3], [1, 3, 0.1], ''), slider('pa', 'Turned', o[4], [0, 179], '°'), DEL);
+      else if (o && sel?.k === 'blds') out.push(seg('bk', '', idx(BUILDINGS), o[2]), slider('ba', 'Turned', o[3], [0, 179], '°'), DEL);
+      else if (o) out.push(DEL);
       else out.push(chips('thing', '', /** @type {[string, string][]} */ (THINGS), pick.thing));
     } else {
-      out.push(`<div><label class="label" for="cr-name">Name</label><input type="text" id="cr-name" maxlength="24" autocomplete="off" value="${esc(doc.name)}"></div>`,
+      out.push(`<div class="cr-g"><label class="label" for="cr-name">Name</label><input type="text" id="cr-name" maxlength="24" autocomplete="off" value="${esc(doc.name)}"></div>`,
         chips('look', 'Where', Object.entries(LOOKS).map(([k, l]) => [k, l.label]), doc.look), seg('season', 'Season', Object.entries(SEASONS).map(([k, l]) => [k, l.label]), doc.season), seg('mud', 'Going', idx(GOING), doc.mud),
-        '<div class="btn-row"><button class="btn small" data-a="share">Share it</button></div>');
+        line('share', 'Share it'));
     }
     el.innerHTML = out.join('');
   }

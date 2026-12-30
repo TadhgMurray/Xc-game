@@ -57,7 +57,7 @@ const srv = http.createServer((q, s) => {
   await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)
   if (await pg.locator(`[data-course=${course}]`).count()) await pg.click(`[data-course=${course}]`);
-  else { await pg.click('[data-k=kind] [data-v=track]'); await pg.waitForTimeout(200); for (const f of await pg.$$('.fold-h')) await f.click(); await pg.click(`[data-track=${course}]`); }
+  else { await pg.click('[data-nav=back]'); await pg.click('[data-k=kind] [data-v=track]'); await pg.click('[data-pick]'); await pg.waitForSelector('.fold-h'); for (const f of await pg.$$('.fold-h[aria-expanded=false]')) await f.click(); await pg.click(`[data-track=${course}]`); }
   // (reseeded in the same task as each click: the menu's own race, running behind it, uses up a varying share between)
   const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); /** @type {HTMLElement} */ (document.querySelector(sel)).click(); }, [sel, +opt('seed', 1)]);
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(400);
