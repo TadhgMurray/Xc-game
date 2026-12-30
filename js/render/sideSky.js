@@ -175,7 +175,7 @@ export function* midTreeSteps(sc, S, w, h) {
     x.beginPath(); x.ellipse(px, h, r * 1.6, r, 0, Math.PI, TAU); x.fill();
   }
   let n = 0;
-  for (let px = 0; px < w; px += R.range(7, 15)) {
+  for (let px = 0; px < w; px += R.range(7, 15) * (kind === 'bare' ? 1.35 : 1)) { // (bare ones stand apart, for the sky to show through)
     const cv = Math.min(cov(px), cov(px + w)) * 0.5 + 0.5 * cov(px); // fade toward the seam
     if (cv < open && !R.chance(0.08)) continue;
     const ht = h * clamp(0.38 + (cv - open) * 1.6 + R.range(-0.08, 0.12), 0.3, 0.98);
@@ -223,19 +223,22 @@ function midTree(T, px, ht, k2) {
   }
 }
 /**
- * A bare tree or a poplar: branching limbs and a faint haze of twigs. @param {MidTree} T @param {number} px
+ * A bare tree or a poplar: branching limbs and twigs. @param {MidTree} T @param {number} px
  * @param {number} ht @param {boolean} pop
  */
-function bareTree({ x, h: base, air, R }, px, ht, pop) {
-  const col = air('#4d433b');
-  x.strokeStyle = col; x.lineCap = 'round';
+function bareTree({ x, h: base, air, R, sun }, px, ht, pop) {
+  // (its wood dark low down and away from the sun, light up on the sun's side: all of one color, a row of them was one brown shape)
+  const own = R.range(-0.1, 0.1), wood = ['#463c35', '#5f5248', '#7b6a5b', '#9a8671'].map((c) => air(shade(c, own)));
+  x.lineCap = 'round';
   /**
    * @param {number} bx @param {number} by @param {number} len @param {number} ang @param {[number, number]} wd line
    * width, depth
    */
   const branch = (bx, by, len, ang, [lw, d]) => {
     const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
-    x.lineWidth = lw; x.beginPath(); x.moveTo(bx, by); x.lineTo(ex, ey); x.stroke();
+    const up = (base - ey) / ht, q = d > 3 ? 0.8 : (up - 0.35) * 3.4 + ((ex - px) / ht) * sun * 3 + (d < 2 ? 0.5 : 0);
+    x.strokeStyle = wood[clamp(Math.round(q), 0, 3)];
+    x.lineWidth = Math.max(1.1, lw); x.beginPath(); x.moveTo(bx, by); x.lineTo(ex, ey); x.stroke();
     if (d > 0) {
       for (let i = 0; i < 2 + (d < 2 ? 1 : 0); i++) {
         branch(ex, ey, len * R.range(0.6, 0.78), ang + R.range(-1, 1) * (pop ? 0.25 : 0.6), [lw * 0.62, d - 1]);
@@ -243,9 +246,6 @@ function bareTree({ x, h: base, air, R }, px, ht, pop) {
     }
   };
   branch(px, base, ht * (pop ? 0.45 : 0.36), -Math.PI / 2 + R.range(-0.05, 0.05), [Math.max(1, ht * 0.03), 4]);
-  x.globalAlpha = 0.28; x.fillStyle = col;
-  x.beginPath(); x.ellipse(px, base - ht * 0.62, ht * (pop ? 0.1 : 0.3), ht * 0.34, 0, 0, TAU); x.fill();
-  x.globalAlpha = 1;
 }
 /**
  * A broadleaf: fall colors, eucalyptus gray-green, or plain green. @param {MidTree} T @param {number} px
