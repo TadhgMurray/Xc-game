@@ -18,7 +18,7 @@ function scrubCol(i, pc) {
 }
 /** a tree's own numbers, 0 to 1 @param {number} a @param {number} b */
 const H = (a, b) => (Math.imul((a * 73856093) ^ (b * 19349663), 83492791) >>> 0) / 4294967296;
-const TWIGS = ['#786657', '#807061', '#6e5e51', '#836c59'].map(rgb), OAKS = ['#6e5038', '#785a3e', '#634732'].map(rgb);
+const TWIGS = ['#75675b', '#7d7064', '#6c6056', '#7d6b5c'].map(rgb), OAKS = ['#6e5038', '#785a3e', '#634732'].map(rgb);
 /** which kinds' names are evergreen */ const EVER = new Set(Object.keys(KIND).filter(evergreen).map((k) => KIND[k]));
 /**
  * A measured tree (chase.js plantLidar) as it is drawn (lidar.js TreeIn). @param {any} course @param {any} th its colors on the day

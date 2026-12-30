@@ -253,12 +253,12 @@ function* bareTrees(each) {
     const mid = 66 + (k & 1) * 6;
     /** how light its wood is there, a crown being round: the twigs up on the sun's side in it, those low down and away from it in the shade, in tufts
      * lighter and darker as a leafy crown's are @param {number} x @param {number} y @param {number} own its own light, by its thickness */
-    const lit = (x, y, own) => { const u = x / wide, v = (y - mid) / 60; return own + (-u * 0.75 + v * 1.15) + Math.sin(x * 0.17 + k * 2 + y * 0.05) * Math.sin(y * 0.15 + k) * 0.55; };
+    const lit = (x, y, own) => { const u = x / wide, v = (y - mid) / 60; return Math.round((own + (-u * 0.75 + v * 1.15) + Math.sin(x * 0.17 + k * 2 + y * 0.05) * Math.sin(y * 0.15 + k) * 0.55) * 2.5) / 2.5; };
     /** whether that is inside its crown: a tall oval, widest a little over half way up */
     const inside = (/** @type {number} */ x, /** @type {number} */ y) => y > 4 && (x / wide) ** 2 + ((y - mid) / (y > mid ? 124 - mid : mid + 6)) ** 2 < 1;
     /** one limb, n more times to part @param {number} x @param {number} y @param {number} a which way (up: half pi) @param {number} l how long @param {number} w how thick @param {number} n */
     const limb = (x, y, a, l, w, n) => {
-      const steps = Math.ceil(l), bend = (R() - 0.5) * 0.016, side = R() < 0.5 ? 1 : -1, off = n ? (n < 2 && wide > 40 ? 1 : 2) + Math.floor(l / 13) : 0;
+      const steps = Math.ceil(l), bend = (R() - 0.5) * 0.016, side = R() < 0.5 ? 1 : -1, off = n ? (n < 2 && wide > 40 ? 1 : 2) + Math.floor(l / 17) : 0;
       for (let i = 0, next = 0.3 + R() * 0.12, m = 0; i <= steps; i++) {
         const t = i / steps, W = Math.max(1, w * (1 - t * 0.62));
         for (let d = 0; d < W; d++) dot(x + Math.sin(a) * (d - (W - 1) / 2), y - Math.cos(a) * (d - (W - 1) / 2), lit(x, y, W < 1.6 ? 2.1 : d < W * 0.4 ? 3 : d < W * 0.75 ? 1.8 : 0.8), true);
@@ -352,7 +352,7 @@ export function halfArt(A, w, h, level = 1) {
     for (const o of [(y * 2 * w + x * 2) * 4, (y * 2 * w + x * 2 + 1) * 4, ((y * 2 + 1) * w + x * 2) * 4, ((y * 2 + 1) * w + x * 2 + 1) * 4]) if (A[o + 3] > 127) { n++; t += A[o]; g += A[o + 1]; }
     const o = (y * W + x) * 4;
     // (twigs thin out as they shrink, for the sky to show between them)
-    if (g / n > 127 ? n > 2 || (n && ((x * 7 + y * 13 + level * 5) & 3) < n) : n > 1) { B[o] = g / n > 127 ? t / n : toneOf(t / n); B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
+    if (g / n > 127 ? n > 2 || (n && ((x * 7 + y * 13 + level * 5) & 3) < (level > 1 ? n - 1 : n)) : n > 1) { B[o] = g / n > 127 ? t / n : toneOf(t / n); B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
   }
   return B;
 }

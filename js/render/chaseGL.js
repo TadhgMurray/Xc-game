@@ -410,7 +410,7 @@ void main() {
   a.rg /= a.a;
   if (vK.z > 0.5 && a.g > 0.5) { if (at.y > c0.y + cell.y * 0.8) discard; a = vec4(0.0); }
   float t = a.r * 4.25; // 0 deep in it, 4 in the light
-  vec3 c = a.g > 0.5 && vK.x > 0.5 ? vC * (t > 3.2 ? vec3(1.55, 1.42, 1.26) : t > 2.4 ? vec3(1.27, 1.19, 1.1) : t > 1.5 ? vec3(1.02) : t > 0.7 ? vec3(0.8, 0.8, 0.84) : vec3(0.62, 0.62, 0.68)) : a.g > 0.5 ? ( row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
+  vec3 c = a.g > 0.5 && vK.x > 0.5 ? vC * (t > 3.2 ? vec3(1.5, 1.44, 1.34) : t > 2.4 ? vec3(1.24, 1.2, 1.14) : t > 1.5 ? vec3(1.02) : t > 0.7 ? vec3(0.8, 0.8, 0.84) : vec3(0.62, 0.62, 0.68)) : a.g > 0.5 ? ( row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
     vC * (t > 3.2 ? ${LIGHT[4].toFixed(3)} : t > 2.3 ? ${LIGHT[3].toFixed(3)} : t > 1.3 ? ${LIGHT[2].toFixed(3)} : t > 0.5 ? ${LIGHT[1].toFixed(3)} : ${LIGHT[0].toFixed(3)});
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
   o = vec4(mix(c, uSky, vK.y), 1.0) * uLeft;

@@ -1165,7 +1165,7 @@ export function treeGeometry(trees, sun, bark) {
   };
   trees.forEach((t) => {
     if (!t.h) return; // (a pole the laser took for a tree)
-    bark = isBare(t) ? [t.col[0] * 0.8, t.col[1] * 0.8, t.col[2] * 0.8] : t.kind === 3 ? PALE : BARK[t.kind ?? 0] ?? BARK0;
+    bark = isBare(t) ? [t.col[0], t.col[1], t.col[2]] : t.kind === 3 ? PALE : BARK[t.kind ?? 0] ?? BARK0;
     const k = treeNo(t.x, t.y);
     no = t.shrub ? 0 : k + 1;
     if ((t.grown || t.kind === KIND.palm) && GROWN.has(t.kind ?? 0)) {
