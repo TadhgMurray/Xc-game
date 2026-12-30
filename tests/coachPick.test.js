@@ -21,7 +21,8 @@ test('a coach picks another college, then the groups, and takes the job', { skip
     await p.click('.band [data-nav]'); // (back without picking one: the page is alive too)
     await p.click('#m-find');
     await p.click('[data-k=div] [data-v=juco]');
-    const row = p.locator('.pk-row').nth(2), name = await row.locator('b').innerText();
+    const row = p.locator('.pk-row').nth(2); await row.scrollIntoViewIfNeeded(); await p.waitForTimeout(200); // (one out of sight has no text yet)
+    const name = await row.locator('b').innerText();
     await row.click();
     assert.equal(await p.innerText('.pk-own b'), name);
     await p.click('[data-job=jmp]'); await p.click('[data-add=mul]');
