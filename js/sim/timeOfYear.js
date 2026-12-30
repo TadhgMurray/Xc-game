@@ -16,7 +16,7 @@ export const cleanTime = (x) => (x === 'random' || (typeof x === 'string' && Obj
 export const hasTimes = (course) => !!course && !course.track && !course.indoor && !!SEASON[course.id];
 
 /** from which month to which (1: New Year), north of the equator; where the summers are dry, by when its rain comes @type {Record<'usual' | 'dry', Record<Quarter, [number, number]>>} */
-const SPAN = { usual: { spring: [4.4, 5.6], summer: [6, 9], fall: [9.8, 11.7], winter: [12.1, 15] }, dry: { spring: [2.6, 5.2], summer: [6, 9.5], fall: [10.2, 12.4], winter: [12.9, 14.6] } };
+const SPAN = { usual: { spring: [4.4, 5.6], summer: [6, 9], fall: [9.8, 11.7], winter: [12.1, 15] }, dry: { spring: [2.6, 5.2], summer: [6, 9.5], fall: [10.2, 12.2], winter: [12.9, 14.6] } };
 /** the kinds of weather there are only when it is cold or warm enough (deg C, what is usual that day) @type {Partial<Record<string, [number, number]>>} */
 const ONLY = { snow: [-60, 6], sleet: [-60, 8], heat: [17, 60] };
 /** what is usual at a course that month, late in the morning (its own `temp` is one race's day: Belgrade's was 24 in March) @param {any} course @param {number} month */

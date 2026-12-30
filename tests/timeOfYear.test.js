@@ -9,7 +9,7 @@ import { SEASON } from '../js/sim/weather.js';
 
 const XC = COURSES.filter(hasTimes);
 test('time of year: a course looks as the season picked, on both sides of the equator', () => {
-  const want = { spring: ['spring', 'rains', 'gold'], summer: ['green', 'gold', 'turn'], fall: ['turn', 'peak', 'late', 'gold', 'dusk', 'bare'], winter: ['bare', 'dusk', 'rains', 'late'] };
+  const want = { spring: ['spring', 'rains', 'gold'], summer: ['green', 'gold', 'turn'], fall: ['turn', 'peak', 'late', 'gold', 'dusk', 'bare'], winter: ['bare', 'dusk', 'first', 'rains', 'late'] };
   assert.ok(XC.length > 150);
   for (const c of XC) for (const q of Object.keys(QUARTERS)) for (let i = 0; i < 6; i++) {
     const m = monthFor(c, i * 7919 + 3, q); assert.ok(m >= 1 && m < 13.01, `${c.id} ${q} ${m}`);

@@ -5,14 +5,14 @@ import { regionOf } from '../data/regions.js';
 import { SEASON } from '../sim/weather.js';
 import { clamp, mix } from '../util.js';
 
-/** @typedef {'green' | 'turn' | 'peak' | 'late' | 'bare' | 'spring' | 'gold' | 'dusk' | 'rains'} Season dusk: gold hills still, but what drops its leaves there has turned */
+/** @typedef {'green' | 'turn' | 'peak' | 'late' | 'bare' | 'spring' | 'gold' | 'dusk' | 'rains' | 'first'} Season first: the winter's rain has begun, the hills half green again and the leaves as at dusk; dusk: gold hills still, but what drops its leaves there has turned */
 /** when each begins, in months (1: New Year), where the leaves turn neither early nor late @type {[number, Season][]} */
 const YEAR = [[4.2, 'spring'], [5.7, 'green'], [9.55, 'turn'], [10.1, 'peak'], [10.98, 'late'], [11.75, 'bare']];
 /** @param {any} course @param {number | null | undefined} month 1 to 13 @returns {Season | null} */
 export function seasonOf(course, month) {
   if (month == null || !Number.isFinite(month) || course.track || course.indoor) return null;
   const r = regionOf(course); let m = ((month - 1 + (r.south ? 6 : 0)) % 12) + 1;
-  if (r.sun) return m >= 1.6 && m < 5.4 ? 'rains' : m >= 11.3 || m < 1.6 ? 'dusk' : 'gold';
+  if (r.sun) return m >= 1.6 && m < 5.4 ? 'rains' : m >= 12.3 || m < 1.6 ? 'first' : m >= 11.3 ? 'dusk' : 'gold';
   if (r.mix.every(([k]) => k === 'live' || k === 'palm' || k === 'gum')) return null; // (no seasons there to see)
   m -= m > 7 ? r.late : 0;
   let s = /** @type {Season} */ ('bare');
@@ -31,6 +31,7 @@ const straw = (hex) => clamp((parseInt(hex.slice(1, 3), 16) / Math.max(1, parseI
  * @param {boolean} [thin] dry country: its grass is never green all over @returns {any} */
 export function seasonTheme(th, s, mild = false, thin = false) {
   if (mild) { const { grass, rough, back } = th; return { ...seasonTheme(th, s, false, thin), grass, rough, back }; }
+  if (s === 'first') { const r = seasonTheme(th, 'rains'), k = 0.7; return { ...r, season: 'dusk', grass: mix(th.grass, r.grass, k), rough: mix(th.rough, r.rough, k), back: mix(th.back ?? th.rough, r.back, k) }; }
   if (s === 'gold' || s === 'dusk' || s === 'rains') { const g = GRASS[s === 'rains' ? s : 'gold'], k = s !== 'rains' && parseInt(th.grass.slice(3, 5), 16) < parseInt(th.grass.slice(1, 3), 16) ? 0.15 : 0.8; // (ground already as dry as its photograph keeps its own color)
     return { ...th, season: s, dry: s !== 'rains' && !!th.dry, grass: mix(th.grass, g[0], k), rough: mix(th.rough, g[1], k), back: mix(th.back ?? th.rough, g[1], s === 'rains' ? 0.4 : 0.2) }; }
   const own = TURNS.has(th.trees), of = (/** @type {string} */ t, /** @type {boolean} */ leaves, /** @type {string} */ tone, /** @type {number} */ k) => ({ ...th, season: s, ...(own ? { trees: t, leaves } : { leaves: leaves && !!th.leaves }), grass: mix(th.grass, tone, k), rough: mix(th.rough, tone, k) });
