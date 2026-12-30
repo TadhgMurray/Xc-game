@@ -53,6 +53,14 @@
   .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 4px; }
   .cap { font-size: 13px; color: var(--ink2); min-height: 20px; }
   details { margin-top: 8px; font-size: 13px; }
+  .rep { padding: 14px 0; border-top: 1px solid var(--grid); }
+  .rep .t { font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 6px; max-width: 75ch; }
+  .rep.done .t { color: var(--ink2); }
+  .rep img { display: block; max-width: 100%; width: 480px; border-radius: 6px; margin: 8px 0; image-rendering: auto; }
+  .rep .muted { overflow-wrap: anywhere; }
+  .rep pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+  .acts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+  .acts button { font: inherit; font-size: 14px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--s1); text-decoration: underline; cursor: pointer; }
   .err { color: var(--bad); }
   #login { display: none; margin: 18px 0; }
   #login form { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -74,6 +82,12 @@
     <h2>Password</h2>
     <form id="loginForm"><input id="pw" type="password" autocomplete="current-password" placeholder="Stats password" aria-label="Stats password"><button>Show stats</button></form>
     <p class="muted" id="loginMsg">It's in /etc/harrier/stats-password on the server (setup.sh prints it).</p>
+  </section>
+
+  <section class="card" id="reports" style="margin-top:18px">
+    <h2 id="repHead">Problems reported</h2>
+    <div class="acts" id="repActs"></div>
+    <div id="repList"><p class="muted">Loading…</p></div>
   </section>
 
   <section class="tiles" aria-label="Visitors">
@@ -125,7 +139,7 @@
     <h2>Race relay workers</h2>
     <table id="wk"><thead><tr><th>Worker</th><th>Status</th><th>Connected</th><th>Memory</th></tr></thead><tbody></tbody></table>
   </section>
-  <p class="muted after">No names, addresses or race codes are kept. Where someone is comes from their clock's time zone, so it is a rough guess. Updates every 5 seconds. <a href="/">Back to the game</a></p>
+  <p class="muted after">No names, addresses or race codes are kept with the counts. Where someone is comes from their clock's time zone, so it is a rough guess. Updates every 5 seconds. <a href="/">Back to the game</a></p>
 </main>
 <script>
 (() => {
@@ -238,7 +252,45 @@
     cols($('hrCols'), hours, $('hrCap'), (i) => `${i % 12 || 12} ${i < 12 ? 'am' : 'pm'}: ${num(hours[i])} minutes`);
   }
 
-  let forgot = false;
+  // ---- what players say went wrong (server/reports.mjs)
+  let reps = [], repWas = '', showDone = false;
+  const shots = new Map();
+  const aboutRep = (r) => {
+    const c = { ...r.ctx }, out = [];
+    if (c.screen) out.push(c.screen === 'title' ? 'from the menu' : c.screen);
+    if (c.course) out.push(c.course);
+    if (c.t) out.push(`${Math.floor(c.t / 60)}:${String(c.t % 60).padStart(2, '0')} into the race`);
+    for (const k in c) if (!['screen', 'course', 't'].includes(k)) out.push(`${k} ${c[k]}`);
+    return out.join(', ');
+  };
+  const asText = (r) => [`${new Date(r.at).toLocaleString()}: ${r.text}`, `  ${aboutRep(r)}`, `  screens: ${r.trail.join(' > ')}`, `  ${r.screen} ${r.ua} ${r.build}`, ...r.errors.map((e) => `  error: ${e}`)].join('\n');
+  function drawReps() {
+    const open = reps.filter((r) => !r.done), list = showDone ? reps : open;
+    $('repHead').textContent = `Problems reported: ${num(open.length)} to look at`;
+    document.title = `${open.length ? `(${open.length}) ` : ''}Harrier: live stats`;
+    $('repActs').innerHTML = (open.length ? '<button data-a="copy">Copy them as text</button>' : '') + (reps.length > open.length ? `<button data-a="all">${showDone ? 'Hide' : 'Show'} the ${num(reps.length - open.length)} done</button>` : '');
+    $('repList').innerHTML = list.map((r) => `<div class="rep${r.done ? ' done' : ''}" data-id="${esc(r.id)}"><div class="muted">${esc(new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}${aboutRep(r) ? `, ${esc(aboutRep(r))}` : ''}</div>
+      <p class="t">${esc(r.text)}</p>${shots.get(r.id) ? `<img src="${esc(shots.get(r.id))}" alt="The screen when it was reported">` : ''}
+      <details><summary>Device and errors${r.errors.length ? ` (${r.errors.length})` : ''}</summary><pre>${esc([`Screens before: ${r.trail.join(' > ') || 'none'}`, `Size: ${r.screen}`, `Device: ${r.ua}`, `Version: ${r.build || 'not said'}`, ...r.errors.map((e) => `Error: ${e}`)].join('\n'))}</pre></details>
+      <div class="acts">${r.shot && !shots.get(r.id) ? '<button data-a="shot">Show the picture</button>' : ''}<button data-a="done">${r.done ? 'Not done after all' : 'Done'}</button><button data-a="gone">Delete</button></div></div>`).join('') || '<p class="muted">Nothing to look at.</p>';
+  }
+  async function loadReps() {
+    const r = await get('/api/reports').catch(() => null); if (!r?.ok) return;
+    const t = await r.text(); if (t === repWas) return; repWas = t; reps = JSON.parse(t).reports; drawReps();
+  }
+  $('reports').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, id = b.closest('.rep')?.dataset.id, r = reps.find((x) => x.id === id);
+    if (a === 'all') { showDone = !showDone; drawReps(); return; }
+    if (a === 'copy') { await navigator.clipboard.writeText(reps.filter((x) => !x.done).map(asText).join('\n\n')).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'This browser didn’t allow it'; }); return; }
+    if (!r) return;
+    if (a === 'shot') { const s = await get(`/api/reports?shot=${id}`).then((x) => x.json()).catch(() => null); if (s?.shot) { shots.set(id, s.shot); drawReps(); } return; }
+    if (a === 'gone' && b.textContent === 'Delete') { b.textContent = 'Delete it for good?'; return; }
+    await get('/api/reports/done', { method: 'POST', body: JSON.stringify(a === 'gone' ? { id, gone: true } : { id, done: !r.done }) }).catch(() => {});
+    loadReps();
+  });
+
+  let forgot = false, repsSeen = -1, repsAt = 0;
   async function load(tried) {
     if (document.body.classList.contains('locked') && !tried) return;
     try {
@@ -253,6 +305,7 @@
       document.body.classList.remove('locked');
       if (!forgot) { forgot = true; forget(); }
       const s = await r.json();
+      if (s.reports !== repsSeen || Date.now() - repsAt > 60e3) { repsSeen = s.reports; repsAt = Date.now(); loadReps(); }
       $('when').textContent = 'Updated ' + new Date(s.at).toLocaleTimeString();
       $('when').classList.remove('err');
       for (const k of ['online', 'racing', 'races', 'browsing', 'peakDay', 'peak']) $('t-' + k.toLowerCase()).textContent = num(s[k]);

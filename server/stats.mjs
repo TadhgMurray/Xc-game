@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { reportsApi } from './reports.mjs';
 
 const EVERY = 30e3, KEEP = 2880; // a day of samples
 /** how many days are kept, added up */ const DAYS = 90;
@@ -67,6 +68,8 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   };
   /** @param {import('node:http').ServerResponse} res */
   const deny = (res) => { res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{}'); };
+  /** what players say went wrong (reports.mjs) */
+  const reports = dir ? reportsApi({ dir, allowed, ipOf, origins, log }) : null;
   /** written whole or not at all (a crash part way through a plain write would leave half a file, read as none) @param {string} f @param {string} text */
   const writeAtomic = (f, text) => { const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, f); };
   const file = dir ? path.join(dir, 'stats.json') : null;
@@ -220,7 +223,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       at: t, ...g, msgsPerSec: Math.round(rate.msgs), kbPerSec: Math.round(rate.bytes / 1024),
       peak: Math.max(keep.peak, g.online), peakAt: g.online > keep.peak ? t : keep.peakAt,
       peakDay: Math.max(g.online, ...today.map((h) => h[1])),
-      accounts: counts?.() ?? null,
+      accounts: counts?.() ?? null, reports: reports?.open() ?? 0,
       visits: visitCounts(), who: who(),
       server: {
         cpu: Math.round(cpuPct), cores: os.cpus().length, load: os.loadavg().map((x) => Math.round(x * 100) / 100),
@@ -235,6 +238,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   const handle = (req, res) => {
+    if (reports?.(req, res)) return true;
     const url = (req.url ?? '').split('?')[0];
     // the owner's own device taken out of the counts, and not counted again
     if (url === '/api/stats/forget' && req.method === 'POST') {

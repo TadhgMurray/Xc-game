@@ -76,8 +76,9 @@ js/ui/                     screens: quick race, race HUD, results, career, recru
                            three (training.js), rivals, head to head and honours (rivals.js),
                            the training tour for new players (tutorial.js; its state on the save: js/game/tutorial.js),
                            the menus' look: runner sprites on the hub and profile, course colours for headers (look.js),
-                           "Report a problem" on the title menu and the pause screen (report.js: a note, the screen and a
-                           small picture, saved under reports/<id> in the page database, never shown in the game),
+                           "Report a problem" on the title menu and the pause screen (report.js: a note, the screen, the last
+                           screens and errors (errorLog.js) and a small picture, sent to server/reports.mjs and read on
+                           the stats page, never shown in the game),
                            multiplayer: the way in and the online lobby (lobby.js, its teams lobbyTeams.js), the list of open races
                            and quick join (browse.js), races with several
                            players and the quick race's player rows (quickMulti.js), and the race screen's

@@ -1,52 +1,54 @@
-// "Report a problem": a short note, what was on screen and a small picture of the game, saved to
-// the page database under reports/<your id>. The game never shows reports to anyone; they are
-// read with Claude's own tools when the game is being worked on. Away from claude.ai (or signed
-// out) a report waits on this device and goes the next time the database is there.
+// "Report a problem": a short note, what was on screen and a small picture of the game. On the game's own site it goes to its server
+// (server/reports.mjs), and the owner reads it on the stats page; on claude.ai, to the page database under reports/<your id>. The game
+// never shows reports to anyone. One that can't be sent waits on this device and goes the next time the menu is open.
 import { store } from '../util.js';
-import { backend } from '../net/account.js';
+import { backend, accountBase } from '../net/account.js';
 import { q, hit } from './pageKit.js';
+import { errors, trail } from './errorLog.js';
 
 const KEEP = 20, WAIT_KEY = 'harrier.reportsWaiting';
-/** @type {string[]} */
-const errors = [];
-/** @param {unknown} m */
-const note = (m) => { errors.push(String(m).slice(0, 300)); if (errors.length > 8) errors.shift(); };
-if (typeof window !== 'undefined') {
-  window.addEventListener('error', (e) => note(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
-  window.addEventListener('unhandledrejection', (e) => note(`promise: ${e.reason?.message ?? e.reason}`));
-}
-/** @returns {unknown[]} */
+/** @returns {any[]} */
 const waiting = () => { const w = store.get(WAIT_KEY); return Array.isArray(w) ? w : []; };
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(14))].map((x) => (x % 36).toString(36)).join('');
 
-// A small JPEG of the biggest visible canvas (the race or the title race), or null.
+// A small JPEG of the canvases on show as they lie over each other (the race's picture is two of them, one of which may be empty, and its map
+// and hills are their own), or null.
 function picture() {
   try {
-    const c = [...document.querySelectorAll('canvas')].filter((x) => x.width > 100 && x.offsetParent !== null)
-      .sort((a, b) => b.width * b.height - a.width * a.height).at(0);
-    if (!c) return null;
-    const w = Math.min(480, c.width), t = document.createElement('canvas');
-    t.width = w; t.height = Math.round(c.height * w / c.width);
-    t.getContext('2d')?.drawImage(c, 0, 0, w, t.height);
-    const url = t.toDataURL('image/jpeg', 0.6);
-    return url.length < 120000 ? url : null;
+    const on = [...document.querySelectorAll('canvas')].filter((x) => x.width && x.height && x.offsetParent !== null && !x.closest('.overlay, #modal')).map((c) => ({ c, r: c.getBoundingClientRect() }));
+    const big = on.reduce((/** @type {typeof on[0] | null} */ a, x) => (!a || x.r.width * x.r.height > a.r.width * a.r.height ? x : a), null)?.r;
+    if (!big || big.width < 100) return null;
+    const k = Math.min(1, 640 / big.width, 640 / big.height), t = document.createElement('canvas'), x = t.getContext('2d');
+    t.width = Math.round(big.width * k); t.height = Math.round(big.height * k);
+    if (!x) return null;
+    x.fillStyle = '#14182a'; x.fillRect(0, 0, t.width, t.height);
+    for (const { c, r } of on) x.drawImage(c, (r.left - big.left) * k, (r.top - big.top) * k, r.width * k, r.height * k);
+    for (const q of [0.7, 0.5, 0.3]) { const url = t.toDataURL('image/jpeg', q); if (url.length < 120000) return url; }
+    return null;
   } catch { return null; }
 }
 
-/** @param {unknown[]} items */
-async function send(items) {
+/** Send one. False: not now, so keep it. (Turned down for good is as good as sent: it would be turned down every time.) @param {any} item @returns {Promise<boolean>} */
+async function send(item) {
+  const base = accountBase();
+  if (base) {
+    const r = await fetch(`${base}api/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...item, key: item.key ?? newKey() }), signal: AbortSignal.timeout?.(15000) });
+    return r.ok || r.status === 400 || r.status === 413;
+  }
   const b = await backend();
   if (b.kind !== 'claude') return false;
-  const p = `reports/${b.uid}`;
-  const had = (await b.db.get(p))?.items;
-  await b.db.set(p, { items: [...(Array.isArray(had) ? had : []), ...items].slice(-KEEP), updated: Date.now() });
+  const p = `reports/${b.uid}`, had = (await b.db.get(p))?.items;
+  await b.db.set(p, { items: [...(Array.isArray(had) ? had : []), item].slice(-KEEP), updated: Date.now() });
   return true;
 }
 
-// Try to send anything left waiting on this device.
+let busy = false;
+/** Try to send anything left waiting on this device, one at a time. */
 export async function flushReports() {
-  const w = waiting();
-  if (!w.length) return;
-  try { if (await send(w)) store.set(WAIT_KEY, []); } catch { /* try again next time */ }
+  if (busy) return;
+  busy = true;
+  try { for (let w = waiting(); w.length; w = waiting()) { if (!(await send(w[0]))) break; store.set(WAIT_KEY, waiting().slice(1)); } } catch { /* try again next time */ }
+  busy = false;
 }
 
 /** @param {object} [ctx] what the player was doing, e.g. { screen: 'race', course: 'holyrood', t: 312 } */
@@ -75,15 +77,17 @@ export function openReport(ctx = {}) {
     const text = ta.value.trim();
     if (!text) { msg.textContent = 'Write a line about what went wrong first.'; return; }
     const item = {
-      at: new Date().toISOString(), text, ctx: JSON.parse(JSON.stringify(ctx)),
+      key: newKey(), at: new Date().toISOString(), text, ctx: JSON.parse(JSON.stringify(ctx)),
       screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent.slice(0, 200),
-      view: store.get('harrier.viewPick') ?? null, errors: errors.slice(),
+      view: store.get('harrier.viewPick') ?? null, errors: errors.slice(), trail: trail.slice(),
+      build: (/** @type {HTMLScriptElement | null} */ (q('script[type=module][src]'))?.src ?? '').split('/').pop(),
       shot: shot && /** @type {HTMLInputElement | null} */ (q('.rp-shot input', ov))?.checked ? shot : null,
     };
-    /** @type {HTMLButtonElement} */ (b).disabled = true; msg.textContent = 'Sending…';
-    const ok = await send([item]).catch(() => false);
+    /** @type {HTMLButtonElement} */ (b).disabled = ta.disabled = true; msg.textContent = 'Sending…';
+    const ok = await send(item).catch(() => false);
     if (!ok) store.set(WAIT_KEY, [...waiting(), { ...item, shot: null }].slice(-KEEP));
-    msg.textContent = ok ? 'Sent. Thanks.' : "It couldn't be sent. It's saved on this device and will go out next time.";
+    msg.textContent = ok ? 'Sent. Thanks.' : "It couldn't be sent now. It's saved on this device and will go by itself next time you're on the menu.";
+    /** @type {HTMLElement} */ (q('[data-r=close]', ov)).textContent = 'Close';
     setTimeout(() => ov.remove(), ok ? 1200 : 4000);
   });
 }

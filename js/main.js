@@ -1,5 +1,6 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
+import { seen } from './ui/errorLog.js';
 import { keepPresses } from './ui/press.js';
 import { music } from './music/index.js';
 import { $, $$, esc, RNG, store, clamp } from './util.js';
@@ -32,6 +33,7 @@ const app = {
   /** @type {ReturnType<typeof setTimeout> | undefined} */ tt: undefined,
   /** @param {string} name */
   show(name) {
+    if (name !== 'page') seen(name);
     for (const s of $$('.screen')) s.classList.toggle('on', s.id === 'scr-' + name);
     // a step in the browser's history once off the title, so the phone's Back button comes to the game (see popstate)
     if (name !== 'title' && !history.state?.harrier) { try { history.pushState({ harrier: 1 }, ''); } catch { /* sandboxed */ } }
@@ -49,7 +51,7 @@ const app = {
     const kept = same && keep ? p.querySelector(keep) : null;
     if (!kept || !pageAround(p, kept, html, keep)) p.innerHTML = html;
     if (!same) p.classList.remove('lk-trail', 'lk-track', 'lk-plain'); // (the last page's look: pageKit.js wear)
-    this.pageKey = key;
+    this.pageKey = key; seen(key ?? p.querySelector('h1, h2')?.textContent ?? 'page');
     this.show('page');
     p.scrollTop = same ? top : 0;
     if (fsel) { try { /** @type {HTMLElement | null} */ (p.querySelector(fsel))?.focus({ preventScroll: true });
