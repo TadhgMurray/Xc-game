@@ -239,6 +239,19 @@ function standLight(c, G) {
 export function paintFront(x, front, [W, H], pxm) {
   x.save(); x.scale(1, H / 48);
   const post = 1.5 * pxm;
+  if (front === 'tube') { // (bare gray pipe)
+    x.clearRect(0, 0, W, 48);
+    for (let m = 0; m < W; m += pxm * 1.25) { x.fillStyle = '#8f969b'; x.fillRect(m, 1, 1.7, 47); x.fillStyle = '#b9bfc3'; x.fillRect(m, 1, 0.7, 47); }
+    for (const y of [0, 21]) { x.fillStyle = '#b4babe'; x.fillRect(0, y, W, 2.6); x.fillStyle = '#7c8388'; x.fillRect(0, y + 2, W, 0.9); }
+    x.restore(); return;
+  }
+  if (front === 'smoked') { // (dark glass on a wall)
+    x.clearRect(0, 0, W, 48);
+    x.fillStyle = 'rgba(52,64,70,.78)'; x.fillRect(0, 3, W, 45);
+    for (let m = 0; m < W; m += post) { x.fillStyle = 'rgba(150,170,178,.35)'; x.fillRect(m + 4, 6, 7, 40); x.fillStyle = '#20272b'; x.fillRect(m, 2, 1.4, 46); }
+    x.fillStyle = '#d5d9db'; x.fillRect(0, 0, W, 3); x.fillStyle = '#8c9498'; x.fillRect(0, 3, W, 1);
+    x.restore(); return;
+  }
   if (front !== 'rail') {
     x.fillStyle = front; x.fillRect(0, 0, W, 48);
     for (let m = 0; m < W; m += post * 1.6667) { x.fillStyle = shade(front, -0.3); x.fillRect(m, 0, 1.5, 48); x.fillStyle = shade(front, 0.14); x.fillRect(m + 1.5, 0, 1.5, 48); }

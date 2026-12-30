@@ -39,7 +39,7 @@ import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { venueLook } from './venueLook.js';
-import { infieldPeople, padBefore, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
+import { infieldPeople, beltsOf, padBefore, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
 import { drawGround, groundOn } from './trackGround.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
@@ -2318,6 +2318,10 @@ export class ChaseView {
             { s, k: /** @type {'mast' | 'board'} */ (pr.k), p: pr.p });
       }
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
+      if (this._S?.length && this.indoor) for (const q of beltsOf(this)) {
+        const f = this.ahead(q.x, q.y, 2);
+        if (f && f < 120) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: q.draw });
+      }
       // (the race clock, there every lap)
       if (this._S?.length) for (let s = D - Math.floor((D - cs + 3) / this.lap) * this.lap; s <= D && s < sMax; s += this.lap) {
         const [x, y] = clockAt(this, s), f = this.ahead(x, y, 2);

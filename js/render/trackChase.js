@@ -11,7 +11,7 @@ import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { standSize, venueLook } from './venueLook.js';
-import { bankAmount } from '../data/oval.js';
+import { bankAmount, bankLift } from '../data/oval.js';
 import { rowTex, seenOf, hull, ROW, KINDS } from './crowdRows.js';
 import { inField, runsOf } from './infields.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
@@ -55,7 +55,7 @@ function ovalOfView(view) {
  */
 /** What a venue keeps per camera. */
 /**
- * @typedef {{ stex: Map<string, StandTex>, ads?: Tex[], lines?: [number, number, number][], planes?: Planes, inf?: Infield, marks?: Mark[],
+ * @typedef {{ stex: Map<string, StandTex>, ads?: Record<string, Tex[]>, lines?: [number, number, number][], planes?: Planes, belts?: ReturnType<typeof beltsOf>, inf?: Infield, marks?: Mark[],
  *   nums?: HTMLCanvasElement, above?: HTMLCanvasElement, far?: import('./trackGround.js').Far }} ViewCache
  */
 /** @type {WeakMap<object, ViewCache>} */
@@ -75,6 +75,7 @@ class Planes {
   layer = new PlaneLayer();
   /** @type {Map<StripEnd, { x: number, y: number }[]>} */ seats = new Map();
   /** @type {Map<StripEnd, Proj[]>} */ wall = new Map();
+  /** (the rail on the outside of a bend, those behind it) @type {Map<StripEnd, { x: number, y: number }[]>} */ rail = new Map();
 }
 /**
  * A strip of plane from one line beside the course to another (the offset and height of each), its corners in turn if all of it is before the lens.
@@ -140,7 +141,7 @@ export function trackStep(view, s, far) {
  */
 export function chaseStands(view, ctx, S, depth, edge) {
   const C = cacheOf(view), P = (C.planes ??= new Planes()), { sc } = view, steeple = !!sc.race.steeple, { layer } = P;
-  P.seats.clear(); P.wall.clear(); layer.begin(ctx);
+  P.seats.clear(); P.wall.clear(); P.rail.clear(); layer.begin(ctx);
   const look = venueLook(sc.course), own = seatsFor(sc.course).c[0], big = Math.abs(ctx.getTransform().a) || 1, flat = /** @type {[number, number]} */ ([0, 0]);
   for (let j = S.length - 2; j >= 0; j--) {
     const a = S[j], b = S[j + 1], d = depth[j], lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL, len = b.s - a.s, u0 = tileAt(view, a.s);
@@ -169,7 +170,7 @@ export function chaseStands(view, ctx, S, depth, edge) {
           }
         }
       }
-    } else if (sc.theme.rail && d < 150) { // no stand here: they stand along the rail, three deep
+    } else if (sc.theme.rail && d < 150 && !(look.floor && walkAt(view, (a.s + b.s) / 2) < 0.5)) { // no stand here: they stand along the rail, three deep
       const pts = [];
       for (const [o, h, n] of [[1.75, 0.3, 4], [1.1, 0.15, 1], [0.45, 0, 2]]) {
         const [lo, hi] = seenOf(false, n, 0, o < 1), R = cornersOf(view, edge, a, b, [o0 + o, h + lo, o0 + o, h + hi], push);
@@ -180,15 +181,36 @@ export function chaseStands(view, ctx, S, depth, edge) {
       }
       if (pts.length) P.seats.set(a, hull(pts));
     }
-    const rb = look.walk && st ? [1, 2] : [0, 1], K = d < 150 ? cornersOf(view, edge, a, b, [o0, rb[0], o0, rb[1]], push, lift) : null; // (before a raised stand, along its front)
+    const bend = look.floor && walkAt(view, (a.s + b.s) / 2) < 0.5;
+    const rb = look.walk && st ? [1, 2] : [0, 1], K = d < 150 && (st || !bend) ? cornersOf(view, edge, a, b, [o0, rb[0], o0, rb[1]], push, lift) : null; // (before a raised stand, along its front)
     // (the boards read left to right as seen from the track)
     if (K) {
-      const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip), cut = look.front === 'rail';
+      const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip, look.floor ? st ? 'smoked' : 'tube' : look.front), cut = look.front === 'rail';
       if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [(TEXW - u0) * k, (TEXW - u0 - len * PXM) * k], v: [tex.h, 0], w: K.w, cut })) P.wall.set(a, K.Q);
+    }
+    if (bend && d < 150) { // the rail right on the track's edge, and behind it, on the hall's floor, those who watch from there
+      const pts = [], o1 = a.hw + RAIL, low = /** @type {[number, number]} */ ([-liftAt(view, a.s), -liftAt(view, b.s)]);
+      for (const [o, n] of [[1.35, 4], [0.5, 2]]) {
+        const [lo, hi] = seenOf(false, n, 0, false), R = cornersOf(view, edge, a, b, [o1 + o, lo, o1 + o, hi], flat, low);
+        if (!R) continue;
+        const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(false, n, 1, w, flat, own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
+        layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h * (1 - lo / ROW.high), row.h * (1 - hi / ROW.high)], w: R.w, cut: true });
+        pts.push(...R.Q);
+      }
+      const K = cornersOf(view, edge, a, b, [o1, 0, o1, 1.1], flat);
+      if (K) {
+        const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip, 'tube');
+        layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [(TEXW - u0) * k, (TEXW - u0 - len * PXM) * k], v: [tex.h, 0], w: K.w, cut: true });
+        pts.push(...K.Q);
+      }
+      if (pts.length) P.rail.set(a, hull(pts));
     }
   }
   layer.end(ctx);
 }
+/** how far outside the last lane the rail of a bend is, m */ const RAIL = 0.35;
+/** how high the bank lifts a track's outside at s, m @param {ChaseCam} view @param {number} s */
+const liftAt = (view, s) => (view.geom ? bankLift(view.geom, view.lapPos(s), 99) : 0);
 
 /** how many times as wide those in a row are drawn, by how nearly end on it is seen @param {Proj[]} Q @param {number} len */
 const wideOf = ([A, B], len) => { const q = Math.hypot(B.x - A.x, B.y - A.y) / len / Math.max(0.01, (A.k + B.k) / 2); return q > 0.62 ? 1 : q > 0.31 ? 2 : 4; };
@@ -272,11 +294,11 @@ function bermTex(bx, ox, g, seed) {
     if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
   }
 }
-/** The padded wall's ad boards. @param {ChaseCam} view @param {number} mip how much smaller */
-function adsTex(view, mip) {
-  const C = cacheOf(view), L = (C.ads ??= []), was = L[mip];
+/** The padded wall's ad boards. @param {ChaseCam} view @param {number} mip how much smaller @param {string} [front] what is there */
+function adsTex(view, mip, front = venueLook(view.sc.course).front) {
+  const C = cacheOf(view), L = ((C.ads ??= {})[front ?? ''] ??= []), was = L[mip];
   if (was) return was;
-  const [c, x] = canvas(TEXW, 48), front = venueLook(view.sc.course).front;
+  const [c, x] = canvas(TEXW, 48);
   if (front) paintFront(x, front, [TEXW, 48], PXM);
   else paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
   if (!mip) return (L[0] = texOf(c, x));
@@ -303,15 +325,17 @@ function adsTex(view, mip) {
 // eslint-disable-next-line max-params -- the call shape chase.js uses
 export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
-  const P = cacheOf(view).planes, seats = P?.seats.get(a), wall = P?.wall.get(a);
+  const P = cacheOf(view).planes, seats = P?.seats.get(a), wall = P?.wall.get(a), rail = P?.rail.get(a), floor = venueLook(sc.course).floor;
   // room for an outside water jump
   const { walk } = venueLook(sc.course), fA = walk ? walkAt(view, a.s) : 0, fB = walk ? walkAt(view, b.s) : 0;
   const pA = steeple ? standPush(view, a.s) : fA * (walk ?? 0), pB = steeple ? standPush(view, b.s) : fB * (walk ?? 0);
   // (the grass past it, over the foot of the boards farther on)
   const w = view.vergeW(a);
   view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
-  const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), walk ? -0.2 : -0.08), d), true); // (its joins closed: no grass between)
+  const lA = floor ? -liftAt(view, a.s) : 0, lB = floor ? -liftAt(view, b.s) : 0, in0 = floor ? 0.3 : 0; // (a hall's floor, level behind the bank)
+  const apron = [edge(a, a.hw + in0, 0.01 + lA), edge(b, b.hw + in0, 0.01 + lB), edge(b, b.hw + 3 + (floor ? 0.6 : 0) + pB, 0.01 + lB), edge(a, a.hw + 3 + (floor ? 0.6 : 0) + pA, 0.01 + lA)];
+  view.poly(ctx, apron, fog(floor ? floor : shade(surfaceNow(sc, d / 70), walk ? -0.2 : -0.08), d), true);
+  if (floor) view.poly(ctx, [edge(a, a.hw, 0.012), edge(b, b.hw, 0.012), edge(b, b.hw + 0.3, 0.012), edge(a, a.hw + 0.3, 0.012)], fog(shade(surfaceNow(sc, d / 70), -0.05), d), true); // // (its joins closed: no grass between)
   const lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL;
   /** @type {Side['quad']} */ let quad;
   const za = st ? standSize(sc.course, st, lp) : null, zb = st ? standSize(sc.course, st, lp + b.s - a.s - 2 * CUT) : null, off = o0, ft = st ? venueLook(sc.course).foot ?? SEATS[standKind(st)][1] : 0;
@@ -354,16 +378,20 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       if (other && !roofed) continue;
       standEnd({ view, ctx, fog, d, look: S.look, I, P: (o, h) => at(e, p, z, o0 + o, h) }, standKind(st), st, !other);
     }
+    if (floor && lA + lB < -0.05) view.poly(ctx, [edge(a, o0 + pA, lA), edge(b, o0 + pB, lB), edge(b, o0 + pB, 0.05), edge(a, o0 + pA, 0.05)], fog(shade(S.look.wall, -0.12), d), true);
     if (walk) { quad(o0 - 0.02, 0, o0 - 0.02, 0.14, fog('#8b9195', d)); if (fA > 0.5) quad(o0 - 0.02, 0.62, o0 - 0.02, 0.7, fog('#b81d2a', d)); } // (a skirting, and a line along the wall)
-  } else if (seats) { quad(o0 - 0.6, 0.015, o0 + 2.4, 0.015, fog('#8d9194', d)); P?.layer.fill(ctx, seats); } // (those along the rail)
+  } else if (rail) { /* (nothing between the rail and the hall's wall) */ }
+  else if (seats) { quad(o0 - 0.6, 0.015, o0 + 2.4, 0.015, fog('#8d9194', d)); P?.layer.fill(ctx, seats); } // (those along the rail)
   else { // a chain-link fence behind the wall, and whatever the venue has beyond it
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
   // the padded wall with ad boards, all the way around
   const r0 = walk && st ? 1 : 0;
+  if (rail && !st) { P?.layer.fill(ctx, rail); return; }
   if (wall) { if (!seats || !st || S.look.front === 'rail') P?.layer.fill(ctx, wall); if (d > 90) quad(o0, r0, o0, r0 + 1.0, hazeCol); } else quad(o0, r0, o0, r0 + 1.0, fog(S.look.front ? S.look.front === 'rail' ? '#b9bfc1' : S.look.front : adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
   if (S.look.front !== 'rail') quad(o0, 0.95, o0, 1.05, fog(S.look.front ? shade(S.look.front, 0.3) : '#f4f4f2', d));
+  if (rail) P?.layer.fill(ctx, rail);
 }
 /**
  * One kind of stand along a strip, from the camera behind: its seating as a textured plane near
@@ -1180,6 +1208,25 @@ export function infieldPeople(view) {
   }
   PEOPLE.set(view, { sc: sc.race, wet: sc.wet, cold: sc.cold, L });
   return L;
+}
+/** the belt between a hall's track and the floor beside it, along the straights: 2 m of it and the post at its start, each at its own distance (those on the
+ * floor stand behind it, the runners before it) @param {ChaseCam} view @returns {{ x: number, y: number, draw: (ctx: CanvasRenderingContext2D, fog: Fog) => void }[]} */
+export function beltsOf(view) {
+  const g = view.geom, C = cacheOf(view);
+  if (!g || !venueLook(view.sc.course).floor) return [];
+  if (C.belts) return C.belts;
+  const I = infieldOf(view), off = I.Rk + g.lanes * g.laneW + 0.7, L = /** @type {{ x: number, y: number, draw: (ctx: CanvasRenderingContext2D, fog: Fog) => void }[]} */ ([]);
+  for (const side of [-1, 1]) for (let al = -I.sh + 7; al < I.sh - 7; al += 2) {
+    const A = W2(I, al, side * off), B = W2(I, al + 2, side * off), end = al + 2 >= I.sh - 7;
+    L.push({ x: (A[0] + B[0]) / 2, y: (A[1] + B[1]) / 2, draw: (ctx, fog) => {
+      const a = view.proj(A[0], A[1], I.z), b = view.proj(B[0], B[1], I.z);
+      if (!a || !b || a.k < 3) return;
+      const post = (/** @type {Proj} */ p) => { const w = Math.max(1, 0.06 * p.k); ctx.fillStyle = fog('#1c1e21', p.d); ctx.fillRect(p.x - w / 2, p.y - 0.98 * p.k, w, 0.98 * p.k); ctx.fillRect(p.x - 0.17 * p.k, p.y - 0.05 * p.k, 0.34 * p.k, 0.05 * p.k); };
+      ctx.fillStyle = fog('#c01f2e', a.d); ctx.beginPath(); ctx.moveTo(a.x, a.y - 0.95 * a.k); ctx.lineTo(b.x, b.y - 0.95 * b.k); ctx.lineTo(b.x, b.y - 0.88 * b.k); ctx.lineTo(a.x, a.y - 0.88 * a.k); ctx.fill();
+      post(a); if (end) post(b);
+    } });
+  }
+  return (C.belts = L);
 }
 /** @typedef {{ s: number, k: 'cage' | 'wbar', noClip: true }} InfieldItem */
 /**
