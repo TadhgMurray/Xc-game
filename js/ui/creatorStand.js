@@ -15,6 +15,8 @@ import { calledOf, reachOf } from './creatorTools.js';
 const TALL = { fans: 1.8, tent: 3, flag: 4, banner: 3, stand: 4, loos: 2.4, bus: 3.2, C: 1.5, stack: 2.6, tractor: 2.7, windmill: 14, silo: 12, scarecrow: 2, pumpkins: 0.6, logs: 1.4, rock: 1.6, table: 0.8, l: 4.5, Y: 3, K: 2.4, fountain: 2 };
 const tallOf = (/** @type {string} */ k, /** @type {number[]} */ o) => (k === 'blds' ? BUILDINGS[o[2]].h : k === 'props' ? TALL[PROPS[o[2]].k] ?? 2 : k === 'trees' ? 13 : k === 'jumps' ? 1 : 0.4);
 
+/** the same all through (a doc is put down afresh with every change) @param {any[]} a @param {any[]} b */
+const same = (a, b) => a === b || String(a) === String(b);
 /** what is in one list and not in the other @param {any[][]} l @param {any[][]} other */
 export function fresh(l, other) {
   if (l === other) return [];
@@ -38,7 +40,7 @@ export function under(doc, P, px, py) {
 
 /** @param {CanvasRenderingContext2D} x @param {OwnDoc} doc as it is now @param {OwnDoc} built as the picture under it has it @param {Pic} P @param {Marks} o */
 export function drawStand(x, doc, built, P, o) {
-  const moved = doc.hills !== built.hills || doc.ponds !== built.ponds || doc.roll !== built.roll || doc.seed !== built.seed, was = moved ? heightOf(built) : null, is = was && heightOf(doc);
+  const moved = !same(doc.hills, built.hills) || !same(doc.ponds, built.ponds) || doc.roll !== built.roll || doc.seed !== built.seed, was = moved ? heightOf(built) : null, is = was && heightOf(doc);
   const rise = (/** @type {number} */ a, /** @type {number} */ b) => (was && is ? (is(a, b) - was(a, b)) * P.ex : 0), at = (/** @type {number} */ a, /** @type {number} */ b, h = 0) => P.at(a, b, h + rise(a, b));
   const poly = (/** @type {({ x: number, y: number } | null)[]} */ L, /** @type {string} */ fill, line = '') => { if (L.length < 3 || L.some((p) => !p)) return; x.beginPath(); for (const p of L) if (p) x.lineTo(p.x, p.y); x.closePath(); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = 1.5; x.stroke(); } };
   const way = (/** @type {number[][]} */ L, /** @type {string} */ c, /** @type {number} */ w, h = 0.05) => { x.beginPath(); let on = false; for (const [a, b] of L) { const p = at(a, b, h); if (!p || p.d > 500) { on = false; continue; } if (on) x.lineTo(p.x, p.y); else x.moveTo(p.x, p.y); on = true; } x.strokeStyle = c; x.lineWidth = w; x.stroke(); };
@@ -47,7 +49,7 @@ export function drawStand(x, doc, built, P, o) {
   if (moved) for (const h of [...fresh(doc.hills, built.hills), ...fresh(built.hills, doc.hills)].slice(0, 12)) mound(x, h, at, rise);
   for (const a of fresh(doc.areas, built.areas)) poly(blob(a[0], a[1], a[2]).map(([u, v]) => at(u, v, 0.05)), `${AREAS[a[3]].col}d9`);
   for (const p of fresh(doc.ponds, built.ponds)) poly(shoreOf(p, 1, 28).map(([u, v]) => at(u, v, 0.05)), '#3f78a8e0', '#76b3d6');
-  if (doc.pts !== built.pts || doc.loop !== built.loop) { const l = lineOf(doc); if (l) for (const e of [-1, 1]) way(Array.from({ length: Math.floor(l.n / 3) }, (_, i) => { const q = i * 3, a = wayAt(l, q) + Math.PI / 2; return [l.X[q] + Math.cos(a) * e * l.w[q] / 2, l.Y[q] + Math.sin(a) * e * l.w[q] / 2]; }), '#fffbef', 3); }
+  if (!same(doc.pts, built.pts) || doc.loop !== built.loop) { const l = lineOf(doc); if (l) for (const e of [-1, 1]) way(Array.from({ length: Math.floor(l.n / 3) }, (_, i) => { const q = i * 3, a = wayAt(l, q) + Math.PI / 2; return [l.X[q] + Math.cos(a) * e * l.w[q] / 2, l.Y[q] + Math.sin(a) * e * l.w[q] / 2]; }), '#fffbef', 3); }
   for (const c of fresh(doc.cuts, built.cuts)) way(Array.from({ length: (c.length - 2) / 2 }, (_, i) => [c[2 + 2 * i], c[3 + 2 * i]]), SURFACES[c[0]].col, 5);
   // what is no longer there
   for (const k of /** @type {const} */ (['blds', 'props', 'trees', 'jumps', 'ponds'])) for (const o of fresh(built[k], doc[k])) { const p = at(o[0], o[1], tallOf(k, o) / 2); if (p && p.d < 300) { const r = Math.max(7, Math.min(18, p.k * 1.2)); x.lineWidth = 3; for (const c of ['#151b2e', '#fffbef']) { x.strokeStyle = c; x.beginPath(); x.moveTo(p.x - r, p.y - r); x.lineTo(p.x + r, p.y + r); x.moveTo(p.x + r, p.y - r); x.lineTo(p.x - r, p.y + r); x.stroke(); x.lineWidth = 1.5; } } }
@@ -64,7 +66,7 @@ export function drawStand(x, doc, built, P, o) {
   for (const o of fresh(doc.props, built.props)) stand(o[0], o[1], () => { const { k } = PROPS[o[2]], [w, d, col, top] = TOPS[k] ?? [3, 3, '#8d6236', '#c1935c']; box(rect(o[0], o[1], Math.max(0.4, k === 'l' || k === 'flag' ? 0.3 : w), Math.max(0.4, k === 'l' || k === 'flag' ? 0.3 : d), o[3]), TALL[k] ?? 2, col, top); });
   for (const o of [...fresh(doc.trees, built.trees), ...woodsOf(fresh(doc.woods, built.woods))]) stand(o[0], o[1], () => { const p = at(o[0], o[1]), q = at(o[0], o[1], 13); if (!p || !q) return; x.strokeStyle = '#5b4330'; x.lineWidth = Math.max(1.5, 0.5 * p.k); x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(q.x, q.y + 4 * p.k); x.stroke(); x.fillStyle = '#4a7a3a'; x.beginPath(); x.ellipse(p.x, (q.y + p.y) / 2 - 2.4 * p.k, 3 * p.k, 4.6 * p.k, 0, 0, 7); x.fill(); });
   for (const f of fresh(doc.fences, built.fences)) stand((f[0] + f[2]) / 2, (f[1] + f[3]) / 2, () => { const n = Math.min(80, Math.ceil(Math.hypot(f[2] - f[0], f[3] - f[1]) / 3)), P2 = Array.from({ length: n + 1 }, (_, i) => [f[0] + ((f[2] - f[0]) * i) / n, f[1] + ((f[3] - f[1]) * i) / n]); for (const h of [0.5, 1.1]) way(P2, ['#efe6d2', '#2f5a2c', '#8b8a86', '#55606a'][f[4]], 2.5, h); for (const p of P2) { const a = at(p[0], p[1]), b = at(p[0], p[1], 1.3); if (a && b) { x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } } });
-  const l = doc.jumps === built.jumps ? null : lineOf(doc);
+  const l = same(doc.jumps, built.jumps) ? null : lineOf(doc);
   if (l) for (const j of fresh(doc.jumps, built.jumps)) {
     const { i } = nearestOn(l, j[0], j[1]), J = JUMPS[j[2]], flat = J.k !== 'hay' && J.k !== 'log', deg = (wayAt(l, i) * 180) / Math.PI;
     stand(l.X[i], l.Y[i], () => { const C = rect(l.X[i], l.Y[i], J.w, l.w[i], deg); if (flat) poly(C.map(([a, b]) => at(a, b, 0.06)), J.k === 'pit' ? '#4c3626e6' : '#3f78a8e6', '#fffbef88'); else box(C, J.k === 'log' ? 0.6 : 0.8, J.k === 'log' ? '#6d4526' : '#c9a23c', J.k === 'log' ? '#a87a4c' : '#ecd07b'); });
@@ -84,8 +86,9 @@ function mound(x, h, at, rise) {
       Q.push({ d: P[0].d + P[2].d, p: P, c: `rgb(${lit + 12},${lit + 34},${lit - 34})` });
     }
     Q.sort((a, b) => b.d - a.d);
+    x.globalAlpha = 0.62; // (what is behind it still shows)
     for (const q of Q) { x.beginPath(); for (const p of q.p) x.lineTo(p.x, p.y); x.closePath(); x.fillStyle = q.c; x.fill(); x.strokeStyle = 'rgba(255,255,240,.18)'; x.lineWidth = 1; x.stroke(); }
-    return;
+    x.globalAlpha = 1; return;
   }
   x.strokeStyle = '#fffbef'; x.lineWidth = 2; x.setLineDash([6, 6]);
   for (const i of [R, 4, 2]) { x.beginPath(); let on = false; for (let j = 0; j <= N; j++) { const [a, b] = spot(i, j), p = at(a, b, -rise(a, b)); if (!p) { on = false; continue; } if (on) x.lineTo(p.x, p.y); else x.moveTo(p.x, p.y); on = true; } x.stroke(); }

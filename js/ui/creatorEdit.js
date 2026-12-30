@@ -36,6 +36,7 @@ export function edit(app, start, key = null, dice = false) {
   /** @type {OwnDoc | null} as it was when a finger or a slider took hold */ let before = null;
   /** @type {Sel | null} */ let sel = null;
   /** the finger is on it, to be moved */ let held = false;
+  /** just put down, not picked: the next tap puts down another @type {Sel | null} */ let fresh = null;
   /** a short lap or a name being put down @type {'' | 'cut' | 'name'} */ let mode = '';
   /** the way being drawn: a stroke, or a short lap's points so far @type {number[][]} */ let draft = [];
   /** what the drag under way draws @type {'' | 'stroke' | 'row'} */ let drawing = '';
@@ -258,7 +259,7 @@ export function edit(app, start, key = null, dice = false) {
       sel = { k: 'hills', i: doc.hills.length }; set({ hills: [...doc.hills, sized([on(s.x), on(s.y), pick.r, pick.h])] }); return;
     }
     if (tool !== 'things') return;
-    if (sel) { sel = null; after(); return; }
+    if (sel && sel !== fresh) { sel = null; after(); return; }
     putDown(s);
   }
   /** the thing in hand put down there @param {Spot} s */
@@ -270,7 +271,7 @@ export function edit(app, start, key = null, dice = false) {
       const p = k === 'jumps' ? snap(doc, s.x, s.y, Math.max(30, s.near * 1.6)) : null, o = k === 'jumps' ? p && [p[0], p[1], n] : k === 'ponds' ? [on(s.x), on(s.y), 40, 1.4, 20] : things(doc, pick.thing, [[s.x, s.y, 0]])[0];
       if (!o && k === 'jumps') { app.toast('A jump goes on the line.'); return; }
       if (!o || inWay(doc, k, o)) { app.toast('Not on the running line.'); return; }
-      if (k !== 'trees') sel = { k, i: doc[k].length };
+      sel = fresh = k === 'trees' ? null : { k, i: doc[k].length };
       set({ [k]: [...doc[k], o] });
     }
   }
@@ -387,7 +388,7 @@ export function edit(app, start, key = null, dice = false) {
     if (mode === 'cut') return stroke ? 'Drag from the line back to the line.' : draft.length ? 'Tap where it goes, then the line where it comes back.' : 'Tap the line where the short lap leaves it.';
     if (mode === 'name') return 'Tap the spot on the line.';
     if (tool === 'things') {
-      if (sel) return 'Drag it to move it.';
+      if (sel && sel !== fresh) return 'Drag it to move it.';
       const { k } = listOf(pick.thing);
       if (k === 'fences') return 'Drag to draw it. It opens where the line goes through.';
       return k === 'jumps' ? 'Tap the line where it goes.' : pick.how !== 'one' && many() ? (pick.how === 'row' ? 'Drag where the row goes.' : 'Drag, or tap, where they go.') : 'Tap where it goes.';
@@ -467,15 +468,17 @@ export function edit(app, start, key = null, dice = false) {
   }
   /** @param {number[] | null} o @returns {string[]} */
   function thingsPanel(o) {
-    if (o && sel) {
-      const COPY = sel.k === 'fences' ? '' : line('copy', 'Copy it'), t = title(calledOf(doc, sel.k, sel.i));
-      if (sel.k === 'ponds') return [t, slider('pr', 'Size', o[2], [12, 160]), slider('pl', 'How long', o[3], [1, 3, 0.1], ''), slider('pa', 'Turned', o[4], [0, 179], '°'), COPY, DEL];
-      if (sel.k === 'blds') return [seg('bk', '', idx(BUILDINGS), o[2]), slider('ba', 'Turned', o[3], [0, 179], '°'), COPY, DEL];
-      if (sel.k === 'jumps') return [seg('jk', '', idx(JUMPS), o[2]), COPY, DEL];
-      return [t, sel.k === 'props' ? slider('pt', 'Turned', o[3], [0, 359], '°') : '', COPY, DEL];
-    }
-    const S = SETS.find((x) => x[0] === pick.set) ?? SETS[0];
-    return [seg('set', '', SETS.map(([k, t]) => [k, t]), pick.set), chips('thing', '', S[2], pick.thing), many() ? seg('how', 'Put down', [['one', 'One at a time'], ['row', 'A row'], ['bunch', 'A bunch']], pick.how) : '', many() && pick.how === 'bunch' ? slider('thingR', 'Brush', pick.thingR, [8, 120, 2]) : ''];
+    const S = SETS.find((x) => x[0] === pick.set) ?? SETS[0], a = o && sel ? pickedPanel(o, sel) : [];
+    if (o && sel !== fresh) return a;
+    return [seg('set', '', SETS.map(([k, t]) => [k, t]), pick.set), chips('thing', '', S[2], pick.thing), many() ? seg('how', 'Put down', [['one', 'One at a time'], ['row', 'A row'], ['bunch', 'A bunch']], pick.how) : '', many() && pick.how === 'bunch' ? slider('thingR', 'Brush', pick.thingR, [8, 120, 2]) : '', ...a.filter((t) => t.includes('cr-slide')), o ? line('del', 'Delete it') : ''];
+  }
+  /** @param {number[]} o @param {Sel} q @returns {string[]} */
+  function pickedPanel(o, q) {
+    const COPY = q.k === 'fences' ? '' : line('copy', 'Copy it'), t = title(calledOf(doc, q.k, q.i));
+    if (q.k === 'ponds') return [t, slider('pr', 'Size', o[2], [12, 160]), slider('pl', 'How long', o[3], [1, 3, 0.1], ''), slider('pa', 'Turned', o[4], [0, 179], '°'), COPY, DEL];
+    if (q.k === 'blds') return [seg('bk', '', idx(BUILDINGS), o[2]), slider('ba', 'Turned', o[3], [0, 179], '°'), COPY, DEL];
+    if (q.k === 'jumps') return [seg('jk', '', idx(JUMPS), o[2]), COPY, DEL];
+    return [t, q.k === 'props' ? slider('pt', 'Turned', o[3], [0, 359], '°') : '', COPY, DEL];
   }
   /** a slider moved @param {HTMLInputElement} t */
   function slid(t) {
@@ -519,8 +522,8 @@ export function edit(app, start, key = null, dice = false) {
   /** @param {string} k @param {string} v */
   function choose(k, v) {
     const o = sel && sel.k !== 'fin' ? /** @type {number[]} */ (doc[sel.k][sel.i]) : null;
-    if (k === 'surf' || k === 'width' || k === 'area') pick[k] = Number(v); else if (k === 'wipe' || k === 'areaWipe') pick[k] = v === '1'; else if (k === 'thing' || k === 'hill' || k === 'on' || k === 'how') pick[k] = v;
-    else if (k === 'draw') { pick.draw = v; draft = []; } else if (k === 'set') { pick.set = v; pick.thing = (SETS.find((x) => x[0] === v) ?? SETS[0])[2][0][0]; }
+    if (k === 'surf' || k === 'width' || k === 'area') pick[k] = Number(v); else if (k === 'wipe' || k === 'areaWipe') pick[k] = v === '1'; else if (k === 'thing' || k === 'hill' || k === 'on' || k === 'how') { pick[k] = v; if (tool === 'things') sel = null; }
+    else if (k === 'draw') { pick.draw = v; draft = []; } else if (k === 'set') { pick.set = v; pick.thing = (SETS.find((x) => x[0] === v) ?? SETS[0])[2][0][0]; sel = null; }
     else if (o && sel && k === 'bk') { set({ blds: put(doc.blds, sel.i, [o[0], o[1], Number(v), o[3]]) }); return; }
     else if (o && sel && k === 'jk') { set({ jumps: put(doc.jumps, sel.i, [o[0], o[1], Number(v)]) }); return; }
     else if (o && sel && (k === 'cutsurf' || k === 'cutwidth')) { set({ cuts: put(doc.cuts, sel.i, put(o, k === 'cutsurf' ? 0 : 1, Number(v))) }); return; }
