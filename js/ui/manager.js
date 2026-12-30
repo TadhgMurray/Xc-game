@@ -389,7 +389,7 @@ function wordWith(app, d, id, way) {
   if (talkTo(d, id)) { way.save(); talkPage(app, d, way); } else app.toast('You\'ve started this week\'s talk with somebody else.');
 }
 /** The roster, with one of them ticked for a plan of their own. @param {App} app @param {Dynasty} d @param {string} id */
-function planFor(app, d, id) { UI.tab = 'roster'; UI.sel = new Set([id]); UI.plans = true; openPart('mgr-roster', 'plans'); hub(app, d); }
+function planFor(app, d, id) { UI.tab = 'roster'; UI.sel = new Set([id]); UI.plans = true; openPart('mgr-roster', 'plans'); hub(app, d); if (big()) q('.bd-main [data-ip="apply"]')?.scrollIntoView({ block: 'nearest' }); }
 /** The race as it stands: who else is in it (on a copy, thrown away). @param {Dynasty} d @param {XMeet | null} meet @returns {import('../game/tactics.js').Field} */
 function fieldNow(d, meet) { const k = structuredClone(d); return /** @type {any} */ (D.meetSetup(k, /** @type {any} */ (meet))); }
 /** Back to the week, or the tab it came from. @param {App} app @param {Dynasty} d */

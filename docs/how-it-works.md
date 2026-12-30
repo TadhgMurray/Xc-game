@@ -23,7 +23,7 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 ## Layout
 
 ```
-index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css, css/online.css, css/split.css
+index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css, css/online.css, css/split.css, css/board.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools; the indoor venues and events (indoor.js);
@@ -68,6 +68,7 @@ js/game/                   training, schedules, fields, career and manager logic
                            groups, buy-in and team talks (coaching.js), the career's rivals and
                            head-to-head records (rivals.js), season honours (awards.js), coach mode's
                            group, trust, reputation and race plans (coach.js)
+js/ui/board.js            the coach's pages as papers on a board: columns, sections, parts under tabs on a phone (css/board.css)
 js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager,
                            coach mode (coach.js), and the training week, workout and progress panels shared by all
                            three (training.js), rivals, head to head and honours (rivals.js),
