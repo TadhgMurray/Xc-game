@@ -149,7 +149,9 @@ test('the transfer portal moves you to a new programme', () => {
   c.history.push({ s: c.season, tier: 'college', year: 1, key: 'nationals', meet: 'NCAA Championships', course: 'lavern', dist: 10000, place: 6, time: 1750, of: 200 });
   c.wi = c.sched.length;
   assert.equal(K.endSeason(c), 'offseason');
+  const shown = R.portalOffers(c); // (the stay-or-go page's list)
   const portal = K.enterPortal(c);
+  assert.deepEqual(portal.offers, shown, 'the schools on the stay-or-go page are the ones the portal gives');
   assert.equal(c.phase, 'portal');
   assert.ok(portal.offers.length >= 3, 'other programs want a breakout runner');
   assert.ok(!portal.offers.some((o) => o.pid === low.id));
