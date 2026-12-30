@@ -11,10 +11,9 @@ import { noteEvent, recordEvent } from '../game/eventBook.js';
 import { eventsFor, fieldN, quickMeet } from '../game/fieldMeet.js';
 import { say } from '../field/base.js';
 import { eventScene, heroHtml, newsHtml, pickNews, resBar, sceneRoom, secHead } from './resultBox.js';
-import { bandPage, footBar, lineHtml, nameRow, nameTyped, onPage, pressRow, segButtons, setRow, tableHtml, val } from './pageKit.js';
+import { bandPage, footBar, nameRow, nameTyped, onPage, pressRow, segButtons, setRow, tableHtml } from './pageKit.js';
 import { $opt, courseOf, DIVS } from './screenTypes.js';
 import { fieldsFor, LEVELS, paintCourseThumbs, placeCard, quickRace, sportTabs, trackInside } from './quick.js';
-import { courseLook } from './look.js';
 import { freshSeed, playEvent, playMulti, textOf } from './fieldMeet.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
