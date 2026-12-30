@@ -46,9 +46,9 @@ export function creatorHome(app) {
       <div class="cr-links"><button class="lk-a" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="lk-a" data-do="edit">Edit</button>'}<button class="lk-a" data-do="more">More</button></div></div></div>`;
   };
   bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
-    body: `<div><div class="pl"><button class="pl-row" data-new="random"><span><b>Make me one</b><small>A new course, ready to change</small></span></button><button class="pl-row" data-new="blank"><b>Start with empty land</b></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button><button class="pl-row" data-new="all"><span><b>Everyone's courses</b><small>Race what other players have made</small></span></button></div>
+    body: `<div><div class="pl"><button class="pl-row" data-new="blank"><span><b>Start from scratch</b><small>Empty land</small></span></button><button class="pl-row" data-new="random"><span><b>Start from a random course</b><small>A new one each time, yours to change</small></span></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button><button class="pl-row" data-new="all"><span><b>Everyone's courses</b><small>Race what other players have made</small></span></button></div>
       <div class="pl"><h3 class="pl-h">Your courses</h3>${list.map(card).join('') || '<div class="pl-row"><b>Nothing saved yet</b></div>'}</div></div>
-      <div class="cr-ready">${READY.map((r) => `<button class="pl" data-ready="${r.k}" aria-label="Start from ${esc(r.wish.name ?? '')}"><span class="thumb"><canvas data-ready-map="${r.k}"></canvas></span><span class="pl-row"><span><b>${esc(r.wish.name ?? '')}</b><small>${esc(r.t)}</small></span></span></button>`).join('')}</div>` });
+      <div class="cr-temps"><h3 class="pl-h">Start from a template</h3><div class="cr-ready">${READY.map((r) => `<button class="pl" data-ready="${r.k}" aria-label="Start from ${esc(r.wish.name ?? '')}"><span class="thumb"><canvas data-ready-map="${r.k}"></canvas></span><span class="pl-row"><span><b>${esc(r.wish.name ?? '')}</b><small>${esc(r.t)}</small></span></span></button>`).join('')}</div></div>` });
   // (a card at a time: each land is drawn the first time)
   const jobs = $$('.cr-home canvas').map((cv) => () => {
     const { own, readyMap } = cv.dataset, doc = own ? ownKept(own)?.doc : readyDoc(String(readyMap));
@@ -80,11 +80,9 @@ function miniMap(cv, doc) {
   const X = (r.width - LAND * S) / 2; x.fillStyle = LOOKS[doc.look].theme.grass; x.fillRect(0, 0, r.width, r.height); x.drawImage(pictureOf(doc, `draft ${JSON.stringify(doc)}`), X, 0, LAND * S, LAND * S);
   if (l) { x.beginPath(); for (let i = 0; i < l.n; i += 4) x.lineTo(X + l.X[i] * S, l.Y[i] * S); if (l.loop) x.closePath(); x.lineWidth = 3; x.strokeStyle = '#fffbef'; x.stroke(); }
 }
-/** @param {App} app @param {string | null} [key] in place of this one */
-export function newRandom(app, key = null) {
-  const d = makeOne(Math.floor(Math.random() * 2 ** 31)), doc = { ...d, name: freeName(d.name) }, kept = saveOwn(doc, key);
-  if (!kept) full(app);
-  edit(app, kept ? /** @type {OwnDoc} */ (ownKept(kept)?.doc) : doc, kept, true);
+/** one laid out at random. It isn't kept until something on it is changed, or it is raced (creatorEdit.js) @param {App} app */
+export function newRandom(app) {
+  const d = makeOne(Math.floor(Math.random() * 2 ** 31)); edit(app, { ...d, name: freeName(d.name) }, null, true);
 }
 /** @param {App} app */
 export const full = (app) => app.toast(ownList().length >= MOST ? `You have ${MOST} courses, as many as there is room for. Delete one to keep another.` : 'The course couldn\'t be saved in this browser.', 6000);

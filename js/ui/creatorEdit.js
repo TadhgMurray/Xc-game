@@ -450,7 +450,7 @@ export function edit(app, start, key = null, dice = false) {
     }
     if (o) out.push(line('del', 'Delete the point'));
     if (r) out.push(line('turn', 'Run it the other way'), doc.pts.length > 2 ? line('loop', doc.loop ? 'Open the loop' : 'Make it a loop') : '', doc.names.length < LIMITS.names ? line('name', 'Name a spot') : '');
-    if (dice) out.push(line('dice', 'Make me another'));
+    if (dice) out.push(line('dice', 'Another random one'));
     if (doc.loop) out.push('<p class="q-note">Drag the finish along the line to move it.</p>');
     return out;
   }
@@ -511,7 +511,7 @@ export function edit(app, start, key = null, dice = false) {
     else if (a === 'stop') { mode = ''; draft = []; tell(); panel(); }
     else if (a === 'turn') { sel = null; set(turned()); }
     else if (a === 'loop') { sel = null; set(doc.loop ? { loop: false, laps: 1, dist: 0, fin: 0 } : { loop: true, laps: n, fin: 0 }); }
-    else if (a === 'dice') { undo.length = 0; changed = false; newRandom(app, key); }
+    else if (a === 'dice') { undo.length = 0; changed = false; newRandom(app); }
     else if (a === 'reseed') set({ seed: 1 + Math.floor(new RNG().next() * 65000) });
     else if (a === 'flat') set({ hills: [] });
     else if (a === 'bare') set({ woods: [] });

@@ -663,6 +663,14 @@ function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(im, 0, 0, 1, 1);
   ctx.restore();
+  if (!RELIEF.has(course.id)) return;
+  // (the land drawn ends where its survey does: it goes over into plain grass there, not at a line)
+  const [a, , , d, e, f] = PHOTO_MAPS[course.id], x0 = ox + e * sc, y0 = oy + f * sc, x1 = x0 + a * sc, y1 = y0 + d * sc, n = 26;
+  for (const [x, y, dx, dy, on] of /** @type {[number, number, number, number, boolean][]} */ ([[x0, 0, 1, 0, x0 > 0], [x1, 0, -1, 0, x1 < W], [0, y0, 0, 1, y0 > 0], [0, y1, 0, -1, y1 < H]])) {
+    if (!on) continue;
+    const g = ctx.createLinearGradient(x, y, x + dx * n, y + dy * n); g.addColorStop(0, '#d6deb2'); g.addColorStop(1, '#d6deb200'); ctx.fillStyle = g;
+    ctx.fillRect(dx ? Math.min(x, x + dx * n) - 1 : 0, dy ? Math.min(y, y + dy * n) - 1 : 0, dx ? n + 1 : W, dy ? n + 1 : H);
+  }
 }
 /** the venue from above, under the course @param {Sheet} m */
 function paintAerial({ ctx, course, sc, ox, oy, W, H }) {
@@ -697,16 +705,21 @@ function paintBase(ctx, W, H, course, opts) {
   const path = coursePath(course), pad = mini ? 6 : 10, L = course.lap;
   // a map in its own 0-100 square, framed whole; one in meters off an aerial (Mt. SAC's), framed on the course
   let [bx0, by0, bx1, by1] = [0, 0, 100, 100];
-  // a card or the race's small map (no labels) on a photograph: framed on the course itself, the photo filling around it
+  // on a photograph: framed on the course itself, the photo filling around it
   // (framed on the map's whole square, a long thin course was a sliver in the middle of a wide card)
-  const tight = !full && !!photoOf(course.id);
-  if (tight || course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101)) {
+  const tight = !!photoOf(course.id);
+  let whole = Math.min(W - pad * 2, H - pad * 2) / 100; // (what the whole square is drawn at)
+  const inMeters = course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101);
+  if (inMeters) whole = 0;
+  if (tight || inMeters) {
     [bx0, by0, bx1, by1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [x, y] of course.map) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
   }
-  const sc = Math.min((W - pad * 2) / Math.max(1, bx1 - bx0), (H - pad * 2) / Math.max(1, by1 - by0)) * (tight ? 0.92 : 1);
+  // (with names on it, room is left around for them, but it is never smaller than the whole square would be)
+  const room = full && tight ? [pad + Math.min(70, W * 0.1), pad + 18] : [pad, pad], fit = Math.min((W - room[0] * 2) / Math.max(1, bx1 - bx0), (H - room[1] * 2) / Math.max(1, by1 - by0));
+  const sc = !tight ? fit : full ? Math.max(fit, whole) : fit * 0.92;
   let ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
-  if (tight) { // moved so the photo's own edge isn't in the picture, as far as the course stays in it
+  if (tight && !(full && RELIEF.has(course.id))) { // moved so the photo's own edge isn't in the picture, as far as the course stays in it
     const [a, , , d, e, f] = PHOTO_MAPS[course.id] ?? OWN_MAP;
     ox = overPhoto(ox, sc, [e, a], W, [bx0, bx1, pad]); oy = overPhoto(oy, sc, [f, d], H, [by0, by1, pad]);
   }

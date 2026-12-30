@@ -1,4 +1,4 @@
-// "Make me one": a course laid out at random to race or to change, and the ready-made ones to start from, which are the same from fixed numbers.
+// "Start from a random course": a course laid out at random to race or to change, and the ready-made ones to start from, which are the same from fixed numbers.
 
 import { RNG, clamp } from '../util.js';
 import { HIGH, LAND, LIMITS, cleanDoc, fromHouse, fromShore, lineOf, nearestOn, placeAt } from './ownCourse.js';
