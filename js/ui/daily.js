@@ -1,5 +1,6 @@
 // The race of the day (game/daily.js): its page, the counted try, and the line to send.
 
+import { monthOfDay } from '../sim/timeOfYear.js';
 import { seasonDay } from '../render/seasons.js';
 import { RNG, esc, store } from '../util.js';
 import { raceDistance, xcDist } from '../data/courses.js';
@@ -35,7 +36,7 @@ export const yourName = () => String(/** @type {{ name?: string } | null} */ (st
  */
 export function dailyRace(d, name = yourName()) {
   const race = /** @type {Race} */ (soloRace(new RNG(d.seed), { kind: 'xc', course: d.course, track: '', ev: {}, div: d.div, field: d.field, role: 'race',
-    level: 'star', str: 'allround', name: 'Race Day', players: 1, mp: localPlayers(undefined), ...(d.day >= FROM_DAY ? { wx: /** @type {const} */ ('random') } : {}) }));
+    level: 'star', str: 'allround', name: 'Race Day', players: 1, mp: localPlayers(undefined), ...(d.day >= FROM_DAY ? { wx: /** @type {const} */ ('random'), month: monthOfDay(d.day) } : {}) }));
   return dayRunner(race, name);
 }
 /** Your name on the runner everyone has. @param {Race} race @param {string} name */

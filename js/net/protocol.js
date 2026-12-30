@@ -4,6 +4,7 @@
 
 import { cleanPick } from '../data/hours.js';
 import { cleanWx } from '../sim/forecast.js';
+import { cleanTime } from '../sim/timeOfYear.js';
 import { clamp } from '../util.js';
 import { wholeReserve } from '../sim/athlete.js';
 import { cleanCuts } from './cutSync.js';
@@ -21,7 +22,7 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * own: the whole of a course somebody made, as a code: everyone in the room builds it from that
  * @typedef {{ kind: 'xc' | 'track', place: string, own?: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, dist?: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
+ *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', time?: import('../sim/timeOfYear.js').Quarter | 'random', seed: number, dist?: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
  *   speed?: number, full?: true, far?: true }} Setup far: pro men run a long track race as they do now (RaceConfig). cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
@@ -169,6 +170,8 @@ function cleanChatLog(a) {
 const cleanPace = (s) => { const speed = cleanSpeed(s.speed); return { ...(speed !== DEF_SPEED ? { speed } : {}), ...(s.full === true ? { full: true } : {}) }; };
 /** its weather: random by what comes there, or a kind picked (one from a game of before the choice says neither) @param {Msg} s @returns {{ wx?: import('../data/climate.js').WxKind | 'random' }} */
 const wxIn = (s) => { const wx = s.wx === 'random' ? s.wx : cleanWx(s.wx); return wx ? { wx } : {}; };
+/** its time of year, the same way @param {Msg} s @returns {{ time?: import('../sim/timeOfYear.js').Quarter | 'random' }} */
+const timeIn = (s) => { const time = cleanTime(s.time); return time ? { time } : {}; };
 /** its time of day: random, or one picked (one from a game of before the choice says neither: its meet's own) @param {Msg} s @returns {{ hour?: import('../data/hours.js').Hour | 'random' }} */
 const hourIn = (s) => { const hour = cleanPick(s.hour); return hour ? { hour } : {}; };
 /** @param {unknown} s @param {Checks} ok @returns {Setup | null} */
@@ -184,7 +187,7 @@ export function cleanSetup(s, ok) {
     kind, place, ...(made ? { own: /** @type {string} */ (s.own) } : {}), div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
     ...(dist ? { dist } : {}), ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
-    ...hourIn(s), ...wxIn(s), ...(s.far === true ? { far: true } : {}), ...cleanPace(s),
+    ...hourIn(s), ...wxIn(s), ...timeIn(s), ...(s.far === true ? { far: true } : {}), ...cleanPace(s),
   };
 }
 

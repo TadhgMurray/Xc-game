@@ -4,6 +4,7 @@
 
 import { CLIMATE_AT, KINDS } from '../data/climate.js';
 import { RNG, clamp } from '../util.js';
+import { monthFor } from './timeOfYear.js';
 import { SEASON, TYPICAL, seasonTemp } from './weather.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -104,10 +105,11 @@ function fits(fc) {
  * @param {{ course: { id: string }, weather?: unknown, forecast?: Forecast | null }} race @returns {WxKind | null} */
 export const wxOf = (race) => (race.weather && race.forecast && fits(race.forecast) ? wxAt(race.course, race.forecast.type) : null);
 /** The day for a race about to be made: from its seed, in a stream of its own, so that nothing else of the race changes. @param {Course} course @param {number} seed
- * @param {unknown} [pick] @param {import('../data/hours.js').Hour} [hour] when it is run @returns {{ forecast?: Forecast }} */
-export function dayFor(course, seed, pick, hour) {
-  const forecast = rollForecast(course, new RNG((seed ^ 0x3c6ef372) >>> 0), { pick: wxAt(course, pick), early: hour === 'morning' });
-  return forecast ? { forecast } : {};
+ * @param {unknown} [pick] @param {import('../data/hours.js').Hour} [hour] when it is run @param {unknown} [time] the time of year, picked or random, or the month itself @returns {{ forecast?: Forecast }} */
+export function dayFor(course, seed, pick, hour, time) {
+  const wx = wxAt(course, pick), month = typeof time === 'number' ? time : monthFor(course, seed, time, wx);
+  const forecast = rollForecast(course, new RNG((seed ^ 0x3c6ef372) >>> 0), { pick: wx, early: hour === 'morning', month });
+  return forecast ? { forecast: month == null ? forecast : { ...forecast, month } } : {};
 }
 /** what there is to pick at a course, as buttons have it @param {{ id?: string } | null | undefined} course @returns {[WxKind, string][]} */
 export function wxChoices(course) {

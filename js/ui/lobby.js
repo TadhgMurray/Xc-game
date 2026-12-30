@@ -9,6 +9,8 @@ import { encodeCourse } from '../game/ownCode.js';
 import { ownCourses } from '../game/ownStore.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { WEATHERS, wxAt, wxChoices } from '../sim/forecast.js';
+import { TIMES, hasTimes, monthFor, wxThen } from '../sim/timeOfYear.js';
+import { seasonDay } from '../render/seasons.js';
 import { HOURS, PICKS, clockText, hourOfSetup, startTime } from '../data/hours.js';
 import { KIT_KEYS, kitOf } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
@@ -215,7 +217,7 @@ function connecting(app, text, onCancel) {
   onPage({ sel: '[data-o=cancel]', click: () => { newFlow(); onCancel(); } });
 }
 /** @returns {Setup} */
-const defaultSetup = () => ({ kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', hour: 'random', wx: 'random', far: true, seed: 1 });
+const defaultSetup = () => ({ kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', hour: 'random', wx: 'random', time: 'random', far: true, seed: 1 });
 /** @param {Session} S */
 function watchLeave(S) {
   const u = ui(S);
@@ -312,7 +314,7 @@ async function hostRace(app, me, { pub = false } = {}) {
   if (room === undefined) return;
   if (!room) return onlinePage(app, NO_CONNECT);
   const saved = mine();
-  const S = new HostSession(room.chan, { pid: makePid(), code: room.code, me, kits: KIT_KEYS, ok: CHECKS, setup: { hour: 'random', wx: 'random', far: true, .../** @type {Setup} */ (saved.setup ?? defaultSetup()) }, pub, lobby: { name: saved.lname ?? '' } });
+  const S = new HostSession(room.chan, { pid: makePid(), code: room.code, me, kits: KIT_KEYS, ok: CHECKS, setup: { hour: 'random', wx: 'random', time: 'random', far: true, .../** @type {Setup} */ (saved.setup ?? defaultSetup()) }, pub, lobby: { name: saved.lname ?? '' } });
   void sayHere(room.code, S.pid);
   if (!S.lobby.setup) S.setSetup(defaultSetup());
   goLobby(app, S);
@@ -395,7 +397,7 @@ function setupFacts(s, pl) {
   const rule = cutsIn(s);
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : `, ${xcDist(pickedDistance(courseById(s.place) ?? COURSES[0], s.div, s.dist))}`}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : `, ${xcDist(pickedDistance(courseById(s.place) ?? COURSES[0], s.div, s.dist))}`}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(hasTimes(c) && s.weather !== 'settled' && s.time ? [/** @type {import('./facts.js').Fact} */ (['Time of year', TIMES.find(([k]) => k === s.time)?.[1] ?? ''])] : []), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
     rule ? ['Rules', `Guillotine, ${CUT_RULES[rule].label}`] : ['Teams', teamsFact(s)]]) + (rule ? `<p class="mp-rules">${cutsLine(s, pl)}</p>` : '');
 }
 /** @param {Session} S */
@@ -493,8 +495,9 @@ function setupHtml(S) {
     ${seg('field', 'Field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : setRow('teams', 'Teams', esc(teamsFact(s)), teamsBlock(s, tier), setupRow)}
+    ${hasTimes(c) && s.weather !== 'settled' ? seg('time', 'Time of year', TIMES, s.time ?? 'random') : ''}
     ${c?.indoor ? '' : seg('hour', 'Time of day', PICKS, s.hour ?? 'random')}
-    ${c?.indoor ? '' : seg('wx', 'Weather', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}
+    ${c?.indoor ? '' : seg('wx', 'Weather', [['random', 'Random'], ...wxChoices(c).filter(([k]) => wxThen(c, s.time, k)), ['settled', 'Settled']], wxShown(s))}
     ${setRow('speed', 'Speed', esc(speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (S.list()), fieldSize(s, /** @type {Player[]} */ (S.list())))), `<div id="lb-speed">${speedOf(S)}</div>`, setupRow)}
     ${seg('pub', 'Who can join', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}
     ${setRow('lname', 'Race name', esc(name), `<input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}" aria-label="Race name">`, setupRow)}
@@ -508,6 +511,7 @@ function newSetup(cur, k, v) {
   else if (k === 'dist') s.dist = +v;
   else if (k === 'div') { Object.assign(s, { div: v }); delete s.dist; }
   else if (k === 'wx') Object.assign(s, v === 'settled' ? { weather: 'settled', wx: 'random' } : { weather: 'live', wx: v });
+  else if (k === 'time') Object.assign(s, { time: v }, wxThen(courseById(s.place), v, s.wx) ? {} : { wx: 'random' });
   else if (k === 'rules') { if (v === 'cuts') s.cuts = 'standard'; else delete s.cuts; }
   else Object.assign(s, { [k]: v });
   const made = s.kind === 'track' ? null : courseById(s.place)?.own;
@@ -674,7 +678,7 @@ function raced(app, S) { const L = S.live(); if (L instanceof HostSession) L.reo
 function begin(S, s, pl) {
   const c = courseById(s.place);
   if (!c || s.kind === 'track') return;
-  const u = ui(S), n = fieldSize(s, pl), hour = hourOfSetup({ course: c, distance: pickedDistance(c, s.div, s.dist), divKey: s.div, meetName: nameOf(s), hour: s.hour, seed: s.seed }), wx = s.weather === 'settled' ? null : wxAt(c, s.wx), key = [s.place, s.div, n, hour, wx].join();
+  const u = ui(S), n = fieldSize(s, pl), hour = hourOfSetup({ course: c, distance: pickedDistance(c, s.div, s.dist), divKey: s.div, meetName: nameOf(s), hour: s.hour, seed: s.seed }), wx = s.weather === 'settled' ? null : seasonDay(c, { type: wxAt(c, s.wx), month: monthFor(c, s.seed, s.time, wxAt(c, s.wx)) }), key = [s.place, s.div, n, hour, wx].join();
   if (key === u.begun) return;
   u.begun = key;
   aheadSoon(() => ({ course: c, distance: pickedDistance(c, s.div, s.dist), n, hour, wx, solo: true }), () => u.begun === key && !!q('#lb-players')?.isConnected);

@@ -22,7 +22,7 @@ import { evMeters } from '../data/events.js';
 import { watchLines } from '../game/rivals.js';
 import { teamScores, $canvas, $opt } from './screenTypes.js';
 import { bandPage, footBar, tableHtml } from './pageKit.js';
-import { goHtml, heroHtml, newsHtml, newsRow, pickNews, raceLook, resBar, sceneRoom, secHead } from './resultBox.js';
+import { goHtml, heroHtml, newsHtml, newsRow, pickNews, raceLook, replayClicks, resBar, sceneRoom, secHead, wholeRow } from './resultBox.js';
 import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
@@ -457,7 +457,7 @@ export function showResults(app, race, o = {}) {
   const isFirst = (/** @type {Line} */ x) => x.k !== 'good' && /the first one in the book\.$/.test(x.t), told = recs.filter((x) => !isFirst(x) && !/^(Best rating still|Rating) \d+\.$/.test(x.t));
   const slow = S.P && race.easy?.told ? easyLine(race) : null, news = pickNews([...(slow ? [{ w: 3.5, t: slow }] : []), ...told.map((x) => (x.t === slow ? { ...x, s: '' } : x)), ...placesTold(race, S.P)]);
   const up = o.next?.(), awards = ceremonyOf(/** @type {any} */ (race)), yoursIs = { me: S.P?.ath.id ?? null, team: S.myTeam, coach: o.mode === 'coach' };
-  const rows = [tape && move ? newsRow(decidedText(tape, move), 'res-replay', 'Watch it') : '', awards ? newsRow(awardsLine(awards), 'res-awards', 'Watch them') : '', o.press ? pressHtml(o.press) : ''].join('');
+  const rows = [tape && move ? newsRow(decidedText(tape, move), 'res-replay', 'Watch it') : '', tape ? wholeRow() : '', awards ? newsRow(awardsLine(awards), 'res-awards', 'Watch them') : '', o.press ? pressHtml(o.press) : ''].join('');
   const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
     ${newsHtml(news.top, rows)}
@@ -478,7 +478,7 @@ export function showResults(app, race, o = {}) {
   const { ran } = o;
   if (race.course.own && race.player?.time != null) void import('../net/courses.js').then((m) => m.raced(race, ran ?? null)).catch(() => {});
   if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
-  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };
+  if (tape) replayClicks(tape, move, S.myTeam);
   if (awards) {
     const b = $('#res-awards'), pg = $('#scr-page'), warn = (/** @type {unknown} */ e) => console.warn('awards', e), here = () => b.isConnected && !$opt('.replay', pg);
     b.onclick = () => { void import('./ceremony.js').then((m) => { if (here()) { m.openCeremony(pg, race, awards, yoursIs); b.classList.remove('go'); } }).catch(warn); };

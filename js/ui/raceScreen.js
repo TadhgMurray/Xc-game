@@ -36,7 +36,7 @@ import { onePad } from './padRace.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostSet, keepRun, offersGhost, recordRun, setGhost } from '../game/ghost.js';
-import { Tape, offersReplay } from '../game/replay.js';
+import { Tape } from '../game/replay.js';
 import { CourseCoach, coachPick, offersCoach, setCoachPick } from '../game/myCoach.js';
 import { CoachCall, coachPicker } from './myCoach.js';
 import { offersPlan } from '../game/racePlan.js';
@@ -229,7 +229,7 @@ export class RaceView {
     };
     this.setupGhost();
     /** your first race: what it says names the button that helps (firstRace.js) */ this.first = mode === 'player' && !!this.P && !this.mp && firstRace();
-    this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
+    this.tape = new Tape(race, (r) => this.isMine(r)); // (js/game/replay.js)
     /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
     /** @type {CourseCoach | null} */ this.myCoach = null;
     this.coachCall = new CoachCall(this.root);
@@ -776,7 +776,7 @@ export class RaceView {
     // (then the move that decided it, and the page's parts, before the card goes: all in the frame the results opened in, they stopped it)
     let told = false;
     const ready = () => { if (told) return this.rehearse(); told = true; (this.sheet ??= resultsAhead(this.race, tape))(Infinity); return true; };
-    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }, ready).then(this.end); // (the tape run on too: replay.js)
+    void runOut(this.app, this.race, 0.25, () => { tape.note(); }, ready).then(this.end); // (the tape run on too: replay.js)
   };
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
   /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
@@ -1054,7 +1054,7 @@ export class RaceView {
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
       this.logStart(now);
-      if (mp?.advance) mp.advance(dt);
+      if (mp?.advance) { mp.advance(dt); this.tape.note(); }
       else if (!state.paused && !race.done && state.warm) { seen = paced(state, dt, this.hand?.room()); if (seen > 0) this.advance(seen); } // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
@@ -1152,7 +1152,7 @@ export class RaceView {
     this.ran?.before(ticks);
     for (let i = 0; i < n && !race.done; i++) {
       race.step(step);
-      this.tape?.note(); this.myCoach?.note(state.speed); this.plan?.note(); this.rival?.note();
+      this.tape.note(); this.myCoach?.note(state.speed); this.plan?.note(); this.rival?.note();
       this.targets?.note(this.assist !== 'none');
       this.nextc?.note();
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);

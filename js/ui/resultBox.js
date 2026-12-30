@@ -5,6 +5,7 @@ import { esc } from '../util.js';
 import { HJ, SP, kindOf } from '../data/events.js';
 import { hourOf } from '../data/hours.js';
 import { footBar } from './pageKit.js';
+import { $, $opt } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Line} Line */
@@ -48,6 +49,13 @@ const whole = (t) => esc(t).replace(/(\d) (m|km|mi|s)\b/g, '$1&nbsp;$2');
 export const newsHtml = (lines, first = '') => (first || lines.length ? `<div class="news">${first}${lines.map((t) => `<p>${whole(t)}</p>`).join('')}</div>` : '');
 /** a line with a button at its end @param {string} text @param {string} id @param {string} label */
 export const newsRow = (text, id, label) => `<div class="rp-offer"><p>${whole(text)}</p><button class="btn small" id="${id}">${label}</button></div>`;
+/** the whole race again */ export const wholeRow = () => newsRow('The whole race, from the gun to the line.', 'res-whole', 'Watch it');
+/** the two replays' buttons (replay.js) @param {import('../game/replay.js').Tape} tape @param {ReturnType<typeof import('../game/replay.js').decided>} move @param {string | null} team */
+export function replayClicks(tape, move, team) {
+  const open = (/** @type {typeof move} */ W) => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); if (!$opt('.replay')) m.openReplay($('#scr-page'), tape, W, team); }); };
+  if (move) $('#res-replay').onclick = () => open(move);
+  $('#res-whole').onclick = () => open(null);
+}
 /** a heading on the page's own ground @param {string} title @param {string} body */
 export const secHead = (title, body) => `<section class="rs"><h3>${title}</h3>${body}</section>`;
 

@@ -2,6 +2,7 @@
 // the course's usual. For drawing only; the race itself goes by the course as it is. A race with no kind of day (one of before)
 // looks as it always did. And by its season (seasons.js seasonDay: the kind and the season, 'rain@late').
 import { mix } from '../util.js';
+import { regionOf } from '../data/regions.js';
 import { mildGrass, seasonTheme } from './seasons.js';
 
 /** @typedef {import('../data/climate.js').WxKind} WxKind */
@@ -16,7 +17,7 @@ export function dayCourse(course, type) {
   const [kind, season] = String(type ?? '').split('@');
   if (season) {
     const c = /** @type {any} */ (dayCourse(course, /** @type {any} */ (kind || null))), of = made.get(c) ?? {}; made.set(c, of);
-    return (of[`@${season}`] ??= { ...c, theme: seasonTheme(c.theme, /** @type {any} */ (season), mildGrass(course, /** @type {any} */ (season))) });
+    return (of[`@${season}`] ??= { ...c, theme: seasonTheme(c.theme, /** @type {any} */ (season), mildGrass(course, /** @type {any} */ (season)), !!regionOf(course).thin) });
   }
   const c = /** @type {any} */ (course), sky = type && SKY[type];
   if (!sky || c.track || c.indoor) return course;

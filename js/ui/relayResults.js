@@ -5,7 +5,8 @@ import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { raceDiv } from '../data/courses.js';
 import { continueButtons, shareButton, weatherText, raceTitle } from './results.js';
-import { goHtml, heroHtml, resBar, secHead } from './resultBox.js';
+import { goHtml, heroHtml, newsRow, replayClicks, resBar, secHead, wholeRow } from './resultBox.js';
+import { decidedOnce, decidedText } from '../game/replay.js';
 import { toShare } from './share.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
@@ -67,8 +68,9 @@ function legsTable(race) {
   return secHead('Your four legs', tableHtml(['Leg', 'Runner', ['Split', 'class="r"'], ['On leg', 'class="r"'], ['Team', 'class="r"']], rows, 'res rl-mine'));
 }
 
-/** @param {App} app @param {Race} race @param {{ onContinue?: (race: Race) => void, continueLabel?: string, again?: import('./results.js').Again }} o */
-export function showRelayResults(app, race, { onContinue, continueLabel = 'Continue', again }) {
+/** @param {App} app @param {Race} race @param {{ onContinue?: (race: Race) => void, continueLabel?: string, again?: import('./results.js').Again, tape?: import('../game/replay.js').Tape | null, myTeam?: string | null }} o */
+export function showRelayResults(app, race, { onContinue, continueLabel = 'Continue', again, tape = null, myTeam = null }) {
+  const move = tape ? decidedOnce(tape) : null;
   const { res, R, legs, P, W, mine } = relayOf(race);
   const best = R.legs.map((_d, k) => Math.min(...res.map(({ r }) => legs(r)[k] ?? Infinity)));
   const winners = W?.team?.name ?? '';
@@ -92,10 +94,12 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
     title: esc(raceTitle(race)),
     head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${raceDiv(race.div)} ${R.name.replace(/^D(?=istance)/, 'd')}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
     body: `<div class="rl-top"><div>${hero}</div><div>${legsTable(race)}</div></div>
+      ${tape ? `<div class="news">${move ? newsRow(decidedText(tape, move), 'res-replay', 'Watch it') : ''}${wholeRow()}</div>` : ''}
       <div class="res-paper"><h3>Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
       ${secHead('Splits', `<p class="rl-key">★ fastest on the leg</p>${tableHtml(cols, rows, 'res rl-all')}${list}`)}`,
     foot: resBar('', goHtml('res-go', continueLabel, again)),
   });
+  if (tape) replayClicks(tape, move, myTeam);
   continueButtons(app, race, onContinue, again);
   shareButton(toShare(race, { focus: P, title: raceTitle(race) }));
 }

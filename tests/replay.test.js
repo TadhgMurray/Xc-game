@@ -86,3 +86,49 @@ test('replay: the race it plays has the day\'s weather, for the sky to be painte
   assert.equal(R.race.weather.fc, race.weather.fc); assert.equal(R.race.weather.events, race.weather.events);
   R.to(R.t0); assert.ok(R.race.weather.state().wind);
 });
+
+/** a whole race run with its tape, and where everyone was @param {any} race */
+function runTaped(race, dt = 0.1) {
+  const T = new Tape(race, mine), log = [];
+  while (!race.done) {
+    race.step(dt); T.note();
+    log.push({ t: race.t, at: race.runners.map((r) => ({ s: r.s, l: r.l, ath: r.ath, baton: !!r.baton, out: !!r.out, nj: r.nj ?? 0 })), figs: (race.figures ?? []).map((f) => [f.idx, f.state === 'spent', f.s, f.ath.id]) });
+  }
+  return { T, log };
+}
+const { soloRace, quickState } = await import('../js/ui/quick.js');
+const { makeRelayRace } = await import('../js/sim/relay.js');
+const { courseById } = await import('../js/data/courses.js');
+
+test('replay: the whole race, from the gun, and everyone until the last is in', () => {
+  const race = makeRace(3), { T, log } = runTaped(race), R = new Replay(T, null);
+  assert.ok(R.t0 < 1); assert.equal(R.t1, T.t[T.n - 1]); assert.ok(R.t1 >= Math.max(...race.runners.map((r) => r.time ?? 0)) - 0.3);
+  let worst = 0;
+  for (let i = 0; i < log.length; i += 7) { R.to(log[i].t); log[i].at.forEach((a, j) => { if (a.s < race.D - 3) worst = Math.max(worst, Math.abs(R.race.runners[j].s - a.s)); }); }
+  assert.ok(worst < 1, `${worst}`);
+  R.to(R.t1); R.to(5); assert.ok(R.race.runners.every((r) => !r.done && r.s < 60), 'and back again');
+});
+test('replay: a guillotine race: those cut drop out when they did', () => {
+  const race = soloRace(new RNG(7), quickState({ kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', rules: 'cuts' }, {})); race.player.ctrl.auto = true;
+  const { T, log } = runTaped(race, 0.2), R = new Replay(T, null);
+  assert.ok(log.at(-1).at.filter((a) => a.out).length > 20);
+  for (let i = 0; i < log.length; i += 40) { R.to(log[i].t + 0.001); const n = R.race.runners.filter((r) => r.out).length, m = log[i].at.filter((a) => a.out).length; assert.equal(n, m, `at ${log[i].t}`); assert.ok(!R.race.order[0].out || m === 0 || log[i].at.every((a, j) => a.out || race.runners[j].time != null)); }
+});
+test('replay: the steeplechase: the same jumps', () => {
+  const race = soloRace(new RNG(7), quickState({ kind: 'track', track: 'hayward', div: 'colM', ev: { college: 3001 } }, {})); assert.ok(race.steeple, 'over barriers'); race.player.ctrl.auto = true;
+  const { T, log } = runTaped(race), R = new Replay(T, null);
+  for (let i = 5; i < log.length; i += 31) { R.to(log[i].t); log[i].at.forEach((a, j) => assert.ok(Math.abs(R.race.runners[j].nj - a.nj) <= 1)); }
+});
+test('replay: a relay: whose leg it is, who waits in the zone and who eases off', () => {
+  for (const relay of ['4x400', 'dmr']) {
+    const race = makeRelayRace({ course: courseById('hayward'), divKey: 'colM', relay, nTeams: 8, level: 74, seed: 4 }), { T, log } = runTaped(race, 0.05), R = new Replay(T, null);
+    let same = 0, n = 0, waits = 0;
+    for (let i = 3; i < log.length; i += 9) {
+      R.to(log[i].t);
+      log[i].at.forEach((a, j) => { const q = R.race.runners[j]; n++; same += Number(q.ath === a.ath && !!q.baton === a.baton); assert.ok(Math.abs(q.s - a.s) < 2.2, `${q.s} ${a.s}`); });
+      for (const [idx, spent, s, id] of log[i].figs) { const f = R.race.figures.find((x) => x.idx === idx && (x.state === 'spent') === spent && x.ath.id === id); if (f) { waits++; assert.ok(Math.abs(f.s - s) < 2.5, `${relay} ${f.s} ${s}`); } }
+    }
+    assert.ok(same / n > 0.985, `${same / n}`); assert.ok(waits > 500, String(waits)); assert.ok(decided(T)); assert.match(decidedText(T, decided(T)), /gained|lost|held/);
+    R.to(R.t0); assert.deepEqual(R.race.runners.map((q) => q.ath.id), race.runners.map((r) => r.relay.legs[0].ath.id));
+  }
+});

@@ -527,6 +527,9 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .rp-say b { color: var(--gold); margin-right: 6px; }
 .rp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--board); border-top: 3px solid var(--board3); }
 .rp-bar .btn { padding-inline: 14px; white-space: nowrap; }
+.rp-bar:has(.rp-at) { flex-wrap: wrap; } .rp-at { flex: 1 1 260px; min-height: 32px; margin: 0; accent-color: var(--gold); } .rp-at + .btn { margin-left: 0; }
+.rp-row { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; } .rp-row select { max-width: 210px; min-height: 40px; font: inherit; }
+@media (max-width: 720px) { .rp-at { flex-basis: 100%; order: 1; } .rp-row { flex: 1 1 100%; } .rp-row select { flex: 1; max-width: none; } .rp-bar .btn { order: 2; } }
 /* the course looked over (coursePreview.js) */
 .cprev { position: absolute; inset: 0; z-index: 12; pointer-events: none; } .flying .hud { visibility: hidden; } .overlay[hidden] { display: none; }
 .cp-say { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 14px 9px; }
