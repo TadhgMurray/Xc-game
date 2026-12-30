@@ -1,5 +1,6 @@
 // A sprint or a hurdles race at your meet, watched: on your marks, set, the gun and home, heat by heat for the ones yours are in. It has been
 // run already (game/tfWatch.js), and everybody comes home in the time they ran.
+import { setBoard, turnBoard } from './raceBoard.js';
 import { $, $$, $opt, hit } from './screenTypes.js';
 import { clamp, esc, store } from '../util.js';
 import { setText } from './patch.js';
@@ -55,7 +56,7 @@ class SprintWatch {
         <div class="ctrls"><span class="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div></div>
       </div><div class="race-load" id="race-load">Getting the track ready…</div>`;
     if (keep) $('.race-cv', this.root).replaceWith(keep);
-    if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', this.root).classList.add('hidden-sm');
+    setBoard(this.root);
     return race;
   }
   /** a heat on the screen */
@@ -75,7 +76,7 @@ class SprintWatch {
     this.root.addEventListener('click', (e) => {
       const b = hit(e, 'button'), row = hit(e, '[data-run]'); sound.unlock();
       if (row) { this.scene.follow = this.race.runners[Number(row.dataset.run)]; this.board(); return; }
-      if (b?.id === 'h-view') this.flip(); else if (b?.id === 'h-pause') this.pause(); else if (b?.id === 'h-board') $('#board', this.root).classList.toggle('hidden-sm');
+      if (b?.id === 'h-view') this.flip(); else if (b?.id === 'h-pause') this.pause(); else if (b?.id === 'h-board') turnBoard(this.root);
       else if (b?.dataset.sp) { kept.speed = Number(b.dataset.sp); this.speeds(); } else if (b?.dataset.o === 'next') this.nextHeat(); else if (b?.dataset.o === 'done') { this.close(); this.onDone(); } else if (b?.dataset.o === 'again') this.again();
     }, { signal });
     window.addEventListener('keydown', (e) => {

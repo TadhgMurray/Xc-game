@@ -13,9 +13,9 @@ const FAST = 8;
 const NEAR = 10, LOW = 0.2, HOME = 330;
 /** the least it runs before the reserve, already low, or a rival, already near, stops it again (race seconds) */ const APART = 30;
 
-/** (a phone on its side has room for the first word) */ const NAME = 'Next<span> choice</span>';
-/** the button, by the speeds and (a phone, where they fill the row) by Push @param {'d' | 'p'} at */
-export const nextButton = (at) => `<button class="cbtn nextc nextc-${at}" data-nextc="1" title="Run on at 8× until the race needs you (B)">${NAME}</button>`;
+/** (on a small phone on its side, the first word only) */ const NAME = 'Next<span> choice</span>';
+/** the button; a jump to time takes its place for the last strides (raceSheet.js playerCtrls) */
+export const nextButton = () => `<button class="cbtn nextc" data-nextc="1" title="Run on at 8× until the race needs you (B)">${NAME}</button>`;
 
 export class NextChoice {
   /** @param {{ race: Race, root: HTMLElement, state: { speed: number }, setSpeed: (s: number, user?: boolean) => void, rival: { r: Runner } | null }} v */

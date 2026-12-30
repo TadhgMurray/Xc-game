@@ -25,6 +25,8 @@ import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
 import { setRows, setText } from './patch.js';
+import { setBoard, turnBoard } from './raceBoard.js';
+import { HudNotes } from './hudNotes.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { NextChoice } from './nextChoice.js';
 import { Preview } from './coursePreview.js';
@@ -107,7 +109,7 @@ export function barHeight(race) {
   if (root.classList.contains('on')) return 0;
   root.dataset.assist = store.get('harrier.assist') ?? 'full';
   root.style.visibility = 'hidden';
-  root.innerHTML = raceHtml(race, race.course.country === 'USA' ? 'mi' : 'km', MODE_CTRLS.player(/** @type {any} */ ({ race })));
+  root.innerHTML = raceHtml(race, race.course.country === 'USA' ? 'mi' : 'km', MODE_CTRLS.player(/** @type {any} */ ({ race })), true);
   root.classList.add('on');
   const h = $('#console', root).offsetHeight;
   root.classList.remove('on'); root.innerHTML = ''; root.style.visibility = '';
@@ -182,12 +184,13 @@ export class RaceView {
     if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);
     /** @type {CoachDesk | null} */
     this.desk = mode === 'manager' && race.onCourse ? new CoachDesk(this) : null;
-    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this), offersMoments(race, mode, this.mp))
+    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this), mode === 'player' && !this.mp?.consoleHtml)
       + '<div class="race-load" id="race-load" hidden>Loading course\u2026</div>';
     const th = race.course.theme;
     this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a');
     this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
     this.root.classList.remove('drawn');
+    this.notesUp = new HudNotes(this.root);
     app.show('race');
     // (the view made while the page before was up, if it is this race's: aheadView.js)
     const alone = mode === 'player' && (!this.mp || !!this.mp.oneView);
@@ -302,14 +305,14 @@ export class RaceView {
     root.onpointercancel = this.onPointerUp;
     root.onclick = (e) => this.onClick(e);
     for (const k of ['touchmove', 'wheel']) $('#board', root).addEventListener(k, this.onBoard, { passive: true });
-    if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
+    setBoard(root);
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
   setView(v, pick = false) {
     showView(this.scene, v, pick && !FILM);
     if (pick) store.set('harrier.viewPick', v);
     const b = $('#h-view', this.root);
-    b.textContent = VIEW_NAME[NEXT_VIEW[v]]; // (what a press brings)
+    b.textContent = window.innerWidth <= 760 && NEXT_VIEW[v] === 'side' ? 'Side' : VIEW_NAME[NEXT_VIEW[v]]; // (what a press brings)
     b.classList.toggle('on', v !== 'side');
     this.mp?.onView?.(v);
   }
@@ -438,7 +441,7 @@ export class RaceView {
     if (b.id === 'h-pause') this.togglePause();
     if (d.o2 === 'res') this.finishNow();
     if (b.id === 'h-view') this.flipView();
-    if (b.id === 'h-board') $('#board', this.root).classList.toggle('hidden-sm');
+    if (b.id === 'h-board') turnBoard(this.root);
     if (d.t) this.pickTab(b, d.t);
     this.boardClick(e, b);
   }
@@ -656,6 +659,8 @@ export class RaceView {
     this.card.clear();
     const c = $opt('.console .ctrls', this.root);
     if (c) c.outerHTML = watchCtrls(this.race, this.myTeam ?? this.P?.teamId);
+    // (the gauges go with the race you ran, and the pace, with a name now, to its place by the speeds)
+    $('.console', this.root).classList.remove('run'); $opt('.gauges', this.root)?.remove(); $('.prof-box .lbl', this.root).prepend(this.el.pace);
     this.setSpeed(4); this.setView('side'); this.setCam('dir');
   };
 
@@ -827,8 +832,10 @@ export class RaceView {
   /** @param {HTMLElement} wx */
   wxChip(wx) {
     const { state } = this, c = this.race.weather?.chip();
-    if (!c || c.text === state.wxText) return;
+    if (!c) return;
     const sky = (/** @type {string} */ t) => t.split(' · ')[0];
+    this.notesUp.weather(wx, this.race.t > 0 ? sky(c.text) : '', performance.now());
+    if (c.text === state.wxText) return;
     const changed = state.wxText != null && sky(c.text) !== sky(state.wxText);
     state.wxText = c.text;
     wx.textContent = c.text.replace(/ · /g, ', ');
@@ -849,8 +856,11 @@ export class RaceView {
       this.where(focus);
       this.setTxt('clock', el.clock, fmtTime(race.t, 0));
       const pf = state.spectating && P ? P : focus;
-      this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
-      this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
+      const at = String(pf.done ? pf.place : pf.curPlace), mine = this.mode === 'player' && !state.spectating && !this.mp?.consoleHtml;
+      if (el.place.dataset.n !== String(at.length)) el.place.dataset.n = String(at.length); // (raceday.css: as big as its place on the bib has room for)
+      this.setTxt('place', el.place, at);
+      if (mine) this.setTxt('pace', el.pace, focus.done ? fmtTime(focus.time) : this.pace(focus.v));
+      else this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
     }
     if (this.mode === 'player' && P && !state.spectating) {
       if (this.mp?.hud) this.mp.hud(dt, words); else this.playerHud(P, words);
@@ -888,7 +898,7 @@ export class RaceView {
     if (race.course.track) { this.lapHud(focus, s, sec.name, fin); return; }
     this.setTxt('sec', el.sec, sec.name);
     const nx = /** @type {{ name: string, start: number } | null} */ (race.track.nextSection(s));
-    this.setTxt('next', el.next, fin ?? (nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`));
+    this.setTxt('next', el.next, fin ?? (nx ? `${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`));
     this.setTxt('rem', el.rem, ((race.D - s) / (this.unit === 'mi' ? 1609.344 : 1000)).toFixed(2));
   }
   /** @param {Runner} focus @param {number} s @param {string} secName @param {string | null} fin */
@@ -938,6 +948,7 @@ export class RaceView {
     if (k === 2 && el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan: this.plan?.flags });
     if (k < 3) return;
     if (el.wx) this.wxChip(el.wx);
+    this.notesUp.music(performance.now());
     if (mode === 'manager' || mode === 'coach') this.teamList();
     if (this.state.spectating) this.spectateHud();
   }

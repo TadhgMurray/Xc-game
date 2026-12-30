@@ -63,7 +63,7 @@ function shortStatus(race, P, assist) {
   if (P.out) return `Out at cut ${P.out.cut.k}, ${ordinal(P.place)}`;
   if (P.done) return `Finished ${ordinal(P.place)}, ${fmtTime(P.time)}`;
   if (P.fall) return 'Down, getting back up';
-  if (P.bonk) return 'Blown up: ease off';
+  if (P.bonk) return 'Blown up, ease off';
   const cut = race.cuts ? cutShort(race, P) : '';
   if (cut) return cut;
   if (assist !== 'none' && race.D - P.s < 25 && P.dipAt == null
@@ -73,7 +73,7 @@ function shortStatus(race, P, assist) {
 }
 /** @param {Race} race @param {Runner} P @param {string} assist */
 function paceStatus(race, P, assist) {
-  if (steady(P, 'blocked', P.blocked, race.t)) return 'Boxed in: move out';
+  if (steady(P, 'blocked', P.blocked, race.t)) return 'Boxed in, move out';
   if (!ctrlOf(P).touched && P.s < 150) return 'Start sprint';
   const cs = race.csNow(P), m = Math.round((P.w / (P.vEq - cs)) * P.v);
   if (assist !== 'none' && P.vEq > cs * 1.002 && !reserveLasts(P, m, race.D - P.s)) {

@@ -29,6 +29,9 @@ import { $, $$, ctrlOf } from './screenTypes.js';
 /** @typedef {{ race: Race, state: Memo, assist: Assist, first?: boolean, ghost?: import('../game/ghost.js').Ghost | null,
  *   rival?: import('../game/raceRival.js').Rival | null, targets?: import('../game/targets.js').Targets | null }} Ctx */
 
+/** what is happening to you, and after it what that does or what to do @param {string} cls @param {string} what @param {string} how */
+const say = (cls, what, how) => `<span class="${cls}">${what}${how ? ` <small>${how}</small>` : ''}</span>`;
+
 // The climb or descent you're on: how steep, and how far to the top or bottom.
 /** @param {Race['track']} tr @param {number} s */
 function hillAhead(tr, s) {
@@ -40,7 +43,7 @@ function hillAhead(tr, s) {
   let end = s + 25;
   while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
   const dist = Math.round((end - s) / 10) * 10, pct = Math.round(Math.abs(g) * 100);
-  return { up, text: up ? `Uphill ${pct}%, ${dist} m to the top` : `Downhill ${pct}%, ${dist} m` };
+  return { up, what: `${up ? 'Uphill' : 'Downhill'} ${pct}%`, how: up ? `${dist} m to the top` : `${dist} m` };
 }
 
 /** the speed the dial asks for @param {Runner} P @param {number} ref */
@@ -83,7 +86,7 @@ export function playerHud(c, P, root, words = true) {
   const st = $('#c-status', root), m = memo.get(st) ?? /** @type {Record<string, string>} */ (memo.set(st, {}).get(st)), put = (/** @type {string} */ k, /** @type {string} */ v, /** @type {(v: string) => void} */ f) => {
     if (m[k] !== v) { m[k] = v; f(v); } };
   // (the number is the white of the bar: as the kick comes in both gain just what the green was)
-  const all = wholeReserve(P), g = P.w / all, bars = barsOf(st.parentElement ?? root), { tank } = bars;
+  const all = wholeReserve(P), g = P.w / all, bars = barsOf($('#console', root)), { tank } = bars;
   bars.set(pos(eff), pos(sus), clamp(P.w / all, 0, 1));
   const mark = kickMark(P), joined = !!m.kick && !mark; // (the number in the same frame as the bar)
   put('kick', mark, (v) => { showKick(tank, v); });
@@ -93,7 +96,7 @@ export function playerHud(c, P, root, words = true) {
   m.cue = cue ? '1' : ''; // (and once more when it has gone)
   put('eff', effPct(eff), (v) => { setText($('#c-eff', root), v); });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
-  put('name', kickOn(P) ? 'Kick' : 'Reserve', (v) => { tank.classList.toggle('kick', v === 'Kick'); if (tank.previousElementSibling) setText(/** @type {HTMLElement} */ (tank.previousElementSibling), v); });
+  put('name', kickOn(P) ? 'Kick' : 'Reserve', (v) => { tank.classList.toggle('kick', v === 'Kick'); setText($('#c-res', root), v); });
   put('gas', Math.round(g * 100) + '%', (v) => { setText($('#c-gas', root), v); });
   groundButton(root, cue, race, P, c.state.speed);
   callButtons(root, race, P);
@@ -122,20 +125,20 @@ function status(c, P, cs) {
   if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
   const called = callSaid(c.race, P);
   if (called) st.push(`<span class="call${called.news ? ' news' : ''}">${called.text}</span>`);
-  if (c.rival && !autoStart) st.push(`<span class="rival">${esc(c.rival.text(P))}</span>`);
-  if (c.ghost) st.push(`<span class="ghost">${c.ghost.text(P.s)}</span>`);
+  if (c.rival && !autoStart) st.push(`<span class="sm rival">${esc(c.rival.text(P))}</span>`);
+  if (c.ghost) st.push(`<span class="sm ghost">${c.ghost.text(P.s)}</span>`);
   closing(c, P, st, autoStart, cs);
   ahead(c, P, st);
   // the rivals around you
   for (const [o, gap] of rivalsNear(c.race, P)) {
     if (o === c.rival?.r) continue; // (there already, with the gap)
     const k = c.race.condition(o);
-    st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
+    st.push(`<span class="sm riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
   }
   jumpOrTarget(c, P, st);
   if (c.race.cuts && !autoStart) cutStatus(c.race, P, st);
-  if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
-  if (ctrlOf(P).follow) st.push('<span>Following</span>');
+  if (ctrlOf(P).auto) st.push('<span class="sm">Auto-pace</span>');
+  if (ctrlOf(P).follow) st.push('<span class="sm">Following</span>');
   // a moment answered (sim/moments.js): the move you went with, the kick
   if (P.cover && !ctrlOf(P).auto) {
     const nm = esc(shortName(P.cover.who.ath));
@@ -169,7 +172,7 @@ function jumpOrTarget(c, P, st) {
 function trouble(c, P, autoStart) {
   const { state } = c, st = [];
   if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
-  else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push(`<span class="warn">Tight in here, find room${c.first ? helpWith('steer') : ''}</span>`);
+  else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push(say('warn', 'Tight in here', c.first ? `find room${helpWith('steer')}` : 'bumping slows you'));
   if (autoStart && !startOver(c, P)) st.push(`<span class="kick">Get out fast${c.first ? helpWith('push') : ''}</span>`);
   return st;
 }
@@ -202,34 +205,34 @@ function closing(c, P, st, autoStart, cs) {
   const { race, assist } = c;
   // (where the race asks the player to kick, its card says so, and once is enough: sim/moments.js; auto pace isn't asked)
   const asked = race.moments && !ctrlOf(P).auto;
-  if (assist === 'full' && !asked && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push(`<span class="kick">Kick now${c.first ? helpWith('surge') : ''}</span>`);
+  if (assist === 'full' && !asked && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push(say('kick', 'Kick now', c.first ? helpWith('surge') : 'Surge'));
   if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
-    st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
+    st.push(say('kick', 'It\'s close', 'tap Dip a stride out'));
   }
   if (autoStart) return; // the start sprint eases off by itself at 150 m: no reserve forecast yet
   if (assist !== 'none' && steady(P, 'spending', P.vEq > cs * 1.002, race.t, c.state.speed)) st.push(reserveLine(race, P, cs));
-  else if (lasting(c, 'refill', P.w / P.ph.dprime < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');
+  else if (lasting(c, 'refill', P.w / P.ph.dprime < 0.98 && !P.bonk, 20)) st.push('<span class="sm">Reserve refilling</span>');
 }
 
 /** how far the reserve lasts at this effort @param {Race} race @param {Runner} P @param {number} cs */
 function reserveLine(race, P, cs) {
   const sec = P.vEq > cs ? P.w / (P.vEq - cs) : 1e5, m = Math.round(sec * P.v), left = race.legEnd(P) - P.s;
   const leg = P.relay?.k, toExchange = !!race.relay && leg !== undefined && leg < race.relay.legs.length - 1;
-  if (reserveLasts(P, m, left)) return `<span>Reserve lasts to the ${toExchange ? 'exchange' : 'finish'}</span>`;
+  if (reserveLasts(P, m, left)) return `<span class="sm">Reserve lasts to the ${toExchange ? 'exchange' : 'finish'}</span>`;
   const n = Math.min(m, left), far = n >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Math.round(n)} m`;
-  return `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${far} at this effort</span>`;
+  return say(sec < 40 ? 'warn' : 'spend', 'Reserve', `empty in ${far}`);
 }
 
 /** the hill, the barrier, the bend and the wind @param {Ctx} c @param {Runner} P @param {string[]} st */
 function ahead(c, P, st) {
   const { race, assist } = c;
   const h = hillAhead(race.track, P.s);
-  if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`);
+  if (h) st.unshift(say(h.up ? 'hill' : 'hill down', h.what, h.how));
   const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up, and none to one just jumped)
   if (j && !tapSaid(race, P, c.state.speed) && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
-  if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push('<span>Drafting</span>');
-  if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push(`<span class="warn">Boxed in${c.first ? helpWith('steer') : ''}</span>`);
-  if (P.bonk) st.push(`<span class="warn">Blown up, ease off${c.first ? helpWith('ease') : ''}</span>`);
+  if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push(say('good', 'Drafting', 'easier behind someone'));
+  if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push(say('warn', 'Boxed in', c.first ? `slowed, move${helpWith('steer')}` : 'slowed, move ◀ ▶'));
+  if (P.bonk) st.push(say('warn', 'Blown up', `ease off${c.first ? helpWith('ease') : ''}`));
   // on a track every bend is the same, so the reminder stops after the first two laps
   if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) bend(race, P, st);
   wind(c, P, st);
@@ -238,10 +241,9 @@ function ahead(c, P, st) {
 function wind({ race, assist, state, first }, P, st) {
   const draft = steady(P, 'draft', P.draft, race.t, state.speed);
   const w = /** @type {Float32Array} */ (race.track.head)[race.track.idx(P.s)];
-  let tuck = assist !== 'none' ? ', tuck in' : '';
-  if (draft) tuck = ', tucked in';
-  if (w > 1.2) st.push(`<span class="${draft ? '' : 'warn'}">Headwind${tuck}${first && !draft && tuck ? helpWith('follow') : ''}</span>`);
-  else if (w < -1.2) st.push('<span>Tailwind</span>');
+  if (w > 1.2 && draft) st.push('<span class="sm">Headwind, tucked in</span>');
+  else if (w > 1.2) st.push(say('warn', 'Headwind', assist === 'none' ? 'harder' : `harder, tuck in${first ? helpWith('follow') : ''}`));
+  else if (w < -1.2) st.push(say('good', 'Tailwind', 'easier'));
 }
 
 /** @param {Race} race @param {Runner} P @param {string[]} st */
@@ -249,8 +251,8 @@ function bend(race, P, st) {
   const b = /** @type {Float32Array} */ (race.track.bendAhead)[race.track.idx(P.s)];
   // a muddy bend whose inside the field has cut up: the firmer line is wider (mudLines.js)
   const cue = Math.abs(b) > 0.003 && mudCue(race, P);
-  if (cue) st.unshift(`<span class="hill">${esc(cue)}</span>`);
-  else if (Math.abs(b) > 0.006) st.push(`<span>${b > 0 ? 'Left' : 'Right'} bend</span>`);
+  if (cue) st.unshift(cue === 'wide' ? '<span class="sm">Out wide, on firmer ground</span>' : say('hill', 'Mud on the inside', 'go wide'));
+  else if (Math.abs(b) > 0.006) st.push(`<span class="sm">${b > 0 ? 'Left' : 'Right'} bend</span>`);
 }
 
 // the nearest rival ahead (within 40 m) and behind (within 20 m), not counting teammates

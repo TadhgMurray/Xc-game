@@ -2,6 +2,7 @@
 // the other races' (raceScreen.js: the clock, the lanes on the board, the console, the start sheet and the pause), run at 1x only. The
 // running itself is sim/sprintRace.js and the meet it is part of game/sprintMeet.js; the runners' own poses come with render/sprintDraw.js.
 
+import { setBoard, turnBoard } from './raceBoard.js';
 import { $, $$, $opt } from './screenTypes.js';
 import { clamp, esc, store } from '../util.js';
 import { setText } from './patch.js';
@@ -67,7 +68,7 @@ class SprintView {
     scene.setRace(/** @type {any} */ (race)); scene.follow = me;
     this.warm = false; this.showView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase'); scene.snapCamera();
     sound.begin(race); this.board(); gauge(this.root, race, false, 0);
-    if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', this.root).classList.add('hidden-sm');
+    setBoard(this.root);
   }
   get ready() { return this.state === 'marks' || this.state === 'set' || this.state === 'race'; }
 
@@ -173,7 +174,7 @@ class SprintView {
     root.oncontextmenu = (e) => { if (this.ready) e.preventDefault(); };
     root.onclick = (e) => {
       const b = hit(e, 'button');
-      if (b?.id === 'h-view') this.flipView(); else if (b?.id === 'h-pause') this.pause(); else if (b?.id === 'h-board') $('#board', root).classList.toggle('hidden-sm');
+      if (b?.id === 'h-view') this.flipView(); else if (b?.id === 'h-pause') this.pause(); else if (b?.id === 'h-board') turnBoard(root);
       b?.blur(); // (or the space bar would press it again)
     };
   }

@@ -106,7 +106,7 @@ span.mp-name { font-weight: 700; }
 .mp-side.r .mp-btns { direction: rtl; } /* mirrored: the same buttons, the other way around */
 .mp-touch .hud-top { left: var(--sw); right: var(--sw); }
 .mp-touch .console { left: var(--sw); right: var(--sw); grid-template-columns: minmax(0, 1fr); padding: 4px 8px; gap: 4px; }
-.mp-touch .console .pl-place, .mp-touch .console .mini, .mp-touch .console .mp-panels { display: none; }
+.mp-touch .console .pl-place, .mp-touch .console .mini-box, .mp-touch .console .mp-panels { display: none; }
 .mp-touch .console .prof { height: 30px; }
 .mp-touch .ticker { left: calc(var(--sw) + 8px); max-width: calc(100vw - 2 * var(--sw) - 16px); }
 .mp-touch .board { right: var(--sw); }

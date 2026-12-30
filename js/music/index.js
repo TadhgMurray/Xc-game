@@ -154,7 +154,10 @@ function nowText() {
   return '';
 }
 const SRC_LABEL = /** @type {Record<Src, string>} */ ({ off: 'Off', game: 'Harrier', files: 'Your files', spotify: 'Spotify' });
-const ICON = { play: '&#9654;', pause: '&#10074;&#10074;', next: '&#9197;', prev: '&#9198;' };
+// (small pictures of our own: the signs for these two are color emoji on a phone)
+const pix = (/** @type {string} */ d) => `<svg viewBox="0 0 12 12" width="16" height="16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+const QUAVERS = pix('M4 1h7v7h-1v1H8V8H7V6h1V5h2V3H5v7H4v1H2v-1H1V8h1V7h2z');
+const ICON = { play: '&#9654;', pause: '&#10074;&#10074;', next: pix('M1 2h1v1h1v1h1v1h1V2h1v1h1v1h1v1h1V2h2v8H9V7H8v1H7v1H6v1H5V7H4v1H3v1H2v1H1z'), prev: pix('M11 2h-1v1H9v1H8v1H7V2H6v1H5v1H4v1H3V2H1v8h2V7h1v1h1v1h1v1h1V7h1v1h1v1h1v1h1z') };
 const btn = (/** @type {string} */ act, /** @type {string} */ label, /** @type {string} */ icon, cls = 'mus-b') => `<button class="${cls}" data-mus="${act}" aria-label="${label}" title="${label}">${icon}</button>`;
 function transport() {
   if (P.src === 'off') return '';
@@ -167,10 +170,10 @@ const volRow = () => `<label class="mus-vol"><span class="label">Volume</span><i
 /** the game's own songs: all of them in turn, or the one you like */
 const songSeg = () => (BAND.on && P.src === 'game' ? `<div class="seg mus-src">${[['', 'All'], ...Object.entries(NAMES)].map(([id, l]) => `<button data-mus="song" data-v="${id}" class="${P.song === id ? 'on' : ''}" aria-pressed="${P.song === id}">${l}</button>`).join('')}</div>` : '');
 
-/** the race HUD's line: what's on and a skip */
+/** the race HUD's line: what's on. The skip is in the pause (panelHtml), and N */
 function hudHtml() {
   const t = P.src === 'off' || !playing() ? '' : nowText();
-  return t ? `<span class="mus-np-t">&#9835; ${esc(t)}</span>${P.src === 'game' && BAND.on && P.song ? '' : btn('next', 'Next (N)', ICON.next, 'mus-b mus-sm')}` : '';
+  return t ? `${QUAVERS}<span class="mus-np-t">${esc(t)}</span>` : '';
 }
 /** a race's settings: the source, play and skip, volume; the rest is on the Music page */
 /** in a race: its own sound, or the music */

@@ -93,9 +93,9 @@ test('mud lines: the player is told on a cut-up bend', () => {
   let deep = null;
   for (let s = tr.D - Math.round(tr.lap); s < tr.D - 60; s += 10) { const L = bendLines(tr, s, 0.17); if (L && L.gain > (deep?.L.gain ?? 0)) deep = { s, L }; }
   const P = { s: deep.s, l: tr.widthAt(deep.s) / 2 + deep.L.inO, ph: { mudK: 0.17 } };
-  assert.match(mudCue(R, P), /cut up/);
+  assert.equal(mudCue(R, P), 'inside');
   P.l = tr.widthAt(deep.s) / 2 + deep.L.best.o;
-  assert.match(mudCue(R, P), /firmer/);
+  assert.equal(mudCue(R, P), 'wide');
   assert.equal(mudCue(build('mtsac', 'hsB', 2), { s: 1200, l: 3, ph: { mudK: 0.17 } }), null);
 });
 

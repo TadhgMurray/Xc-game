@@ -189,13 +189,13 @@ export function chooseMudLine(race, r) {
   if (sVal < share) r.mudO = b.best.o;
 }
 
-/** The player's cue on a bend coming up: a line for the HUD, or null. @param {Race} race @param {Runner} P */
+/** The player's cue on a bend coming up whose inside is cut up: out on the firmer ground already, or still in the mud (or null). @param {Race} race @param {Runner} P */
 export function mudCue(race, P) {
   const L = bendLines(race.track, P.s, P.ph.mudK);
   if (!L || L.gain < 0.006) return null;
   const o = P.l - race.track.widthAt(P.s) / 2;
   const wide = Math.abs(o - L.inO) > Math.abs(L.best.o - L.inO) * 0.6;
-  return wide ? 'You\'re out wide on the firmer ground' : 'Inside\'s cut up, wider is firmer';
+  return wide ? 'wide' : 'inside';
 }
 
 /** For drawing: where the churned line runs at race meter i. @param {Track} tr @param {number} i

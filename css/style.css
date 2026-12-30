@@ -464,13 +464,11 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .ctrls:has(.calls) { position: relative; }
 .calls { position: absolute; right: 0; bottom: 0; display: flex; gap: 5px; z-index: 1; }
 .calls .cbtn { padding-left: 8px; padding-right: 8px; } .calls kbd { margin-left: 4px; }
-.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 186px; } .btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 268px; } .btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 86px; }
 /* a narrow desktop or a tablet: tighter buttons and more of the width for them, so they keep to one row and the status line its room */
 @media (min-width: 1001px) and (max-width: 1240px) and (min-height: 521px) {
   .console:has(.btns) { grid-template-columns: auto minmax(0, 2.1fr) minmax(0, 1fr) 128px; }
   .btns .cbtn { padding-left: 7px; padding-right: 7px; font-size: 14px; font-variation-settings: "wdth" 76; } .btns .cbtn kbd { margin-left: 3px; font-size: 12px; }
-  .btns [data-act=left], .btns [data-act=right] { min-width: 40px; } .btns .calls kbd { display: none; }
-  .btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 126px; } .btns.btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 182px; } .btns.btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 58px; }
+  
 }
 .cbtn.surge { background: var(--flag); border-color: #e0583f; box-shadow: inset 0 -4px 0 0 var(--flag2); }
 .cbtn.surge kbd { color: rgba(255, 255, 255, .85); }
@@ -502,9 +500,6 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .prof { width: 100%; height: 78px; display: block; }
 .mini { width: 128px; height: 112px; display: block; }
 .speed { display: flex; gap: 0; flex-wrap: nowrap; }
-.nextc { white-space: nowrap; } .nextc-p, .nextc[hidden] { display: none; } .speed .nextc { margin-right: 8px; }
-@media (max-width: 760px), (max-height: 520px) { .nextc-d { display: none; } .nextc-p:not([hidden]) { display: block; } .btns.btns .nextc-p.nextc-p { order: 0; } }
-@media (max-height: 520px) { .nextc-p span { display: none; } }
 .speed .cbtn { min-width: 38px; min-height: 34px; padding: 4px 7px 6px; font-size: 14px; margin-left: -2px; }
 .team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 14px; max-height: 184px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a94b8 var(--board2); }
 /* a scroll bar you can see, so a runner below the edge is not lost */
@@ -721,7 +716,6 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .hud:has(.board:not(.hidden-sm)) .ticker { display: none; }
-  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; } .calls kbd { display: none; }
   .btns.team > *, .btns.team .cbtn { order: 3; padding-left: 9px; padding-right: 9px; } .btns.team [data-act=down], .btns.team [data-act=up] { order: 0; } .btns.team .c-up { order: 1; } .btns.team .surge, .btns.team [data-act=follow] { order: 2; } .btns.team .c-go { order: 2; }
   .hud:has(.moment) .ticker { display: none; }
   .moment { left: 12px; right: 12px; width: auto; }
@@ -741,8 +735,6 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
   .hud-where .c { display: none; }
   .hud-where .s { font-size: 20px; margin-top: 0; }
   .hud-top .iconbtn { padding: 0 5px; margin-left: 2px; font-size: 14px; }
-  /* (the sound button doesn't fit beside the clock: under the others at the right, not in front of the place's name) */
-  .hud-top .iconbtn.snd { order: 10; margin: 2px 0 0 auto; }
   .gauge-row { grid-template-columns: 4.4em minmax(0, 1fr) 2.6em; gap: 8px; }
   .band { padding-bottom: calc(18px + 26px); }
   .band::before { height: 18px; -webkit-mask-size: 192px 18px; mask-size: 192px 18px; }
@@ -838,7 +830,7 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .status .now { font-size: 15px; }
   .console .pl-place { grid-column: 1; grid-row: 1; align-self: stretch; }
   .console .ctrls { grid-column: 2; grid-row: 1 / span 2; }
-  .console .mini { display: block; grid-column: 1; grid-row: 2; width: 68px; height: 68px; align-self: start; justify-self: center; }
+  .console .mini-box { grid-column: 1; grid-row: 2; align-self: start; justify-self: center; } .console .mini { width: 68px; height: 68px; }
   .console .prof-box { grid-row: 3; }
   .console .prof { height: 52px; }
   .cbtn { min-height: 44px; }
@@ -871,7 +863,7 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .status { grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: auto; min-height: 22px; gap: 0; }
   .status .now { font-size: 14px; max-width: 26em; }
   .status .more { font-size: 13px; padding-left: 10px; }
-  .console .mini { display: none; }
+  .console .mini, .mini-box:not(:has(.pace)) { display: none; }
   .console .ctrls, .console .pl-place, .console .prof-box { grid-row: auto; grid-column: auto; }
 }
 /* Phones held sideways: a slim console so the race gets most of the screen. */
@@ -1029,10 +1021,8 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .title-wrap::before { height: 6px; }
   .console { grid-template-columns: auto minmax(0, 2.3fr) minmax(0, 1fr); }
   .btns { flex-wrap: nowrap; }
-  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
   .ctrls .btns .cbtn { white-space: nowrap; }
-  .ctrls .btns:has(.nextc:not([hidden])) .cbtn { min-width: min-content; padding-inline: 3px; font-variation-settings: "wdth" 66; } .ctrls .btns .cbtn:is([data-act=left], [data-act=right]) { min-width: 34px; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); flex: none; }
   .prof-box .lbl > span:first-child { overflow-wrap: anywhere; }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }

@@ -10,7 +10,6 @@ import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { recordText } from '../data/courseRecords.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
-import { raceDiv } from '../data/courses.js';
 import { hourText } from '../data/hours.js';
 import { distLabel } from './results.js';
 import { factsRow } from './facts.js';
@@ -27,19 +26,17 @@ import { tempoWord } from '../sim/easyRace.js';
 
 export const SPEEDS = [1, 2, 4, 8, 16, 32];
 
-/** @param {Race} race @param {string} unit @param {string} ctrls the console's controls @param {boolean} [next] with a button to run on to the next choice (nextChoice.js) */
-export function raceHtml(race, unit, ctrls, next = false) {
-  /** @type {string} */
-  const meet = race.meetName;
+/** @param {Race} race @param {string} unit @param {string} ctrls the console's controls @param {boolean} [run] yours to run (playerCtrls): the gauges on your bib, your pace under the map */
+export function raceHtml(race, unit, ctrls, run = false) {
+  const of = `<b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span>`, pace = '<span class="pace" id="c-pace"></span>';
   return `
     <canvas class="race-cv"></canvas>
     <div class="hud">
       <div class="hud-top">
         <div class="hud-where">
-          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(raceDiv(race.div))} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
-          ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
+          ${race.weather ? '<div class="wx" id="h-wx" hidden></div>' : ''}
           ${music.hud()}
         </div>
         <div class="timer"><div class="clock num" id="h-clock">0:00</div>
@@ -55,17 +52,23 @@ export function raceHtml(race, unit, ctrls, next = false) {
         <div class="rows" id="board-rows"></div>
       </div>
       <div class="ticker" id="ticker"></div>
-      <div class="console" id="console">
-        <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
+      <div class="console${run ? ' run' : ''}" id="console">
+        <div class="pl-place">${run ? `<div class="pn">${of}</div>${GAUGES}` : of}</div>
         ${ctrls}
         <div class="prof-box">
-          <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${next ? nextButton('d') : ''}${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
+          <div class="lbl">${run ? '' : pace}<span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
         </div>
-        <canvas class="mini" id="mini"></canvas>
+        <div class="mini-box"><canvas class="mini" id="mini"></canvas>${run ? pace : ''}</div>
       </div>
     </div>`;
 }
+
+/** your effort and your reserve, on the bib */
+const GAUGES = `<div class="gauges">
+    <div class="gauge-row"><span>Effort</span><span class="v" id="c-eff">100%</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div></div>
+    <div class="gauge-row"><span id="c-res">Reserve</span><span class="v" id="c-gas">100%</span><div class="tank" title="Reserve, with your kick on the end"><i></i><b hidden></b></div></div>
+  </div>`;
 
 /** a coach's or a manager's console @param {string} label */
 export const teamCtrls = (label) => `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">${label}</div><div class="team-list" id="team-list"></div></div>`;
@@ -130,18 +133,16 @@ const key = (k, p) => `<kbd><i class="k">${k}</i><i class="p">${p}</i></kbd>`;
 /** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) @param {boolean} [next] nextChoice.js */
 export function playerCtrls(jumps = false, team = false, next = false) {
   return `<div class="ctrls">
-    <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
-    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve, with your kick on the end"><i></i><b hidden></b></div><span class="v" id="c-gas">100%</span></div>
-    <div class="btns${team ? ' team' : ''}">
+    <div class="btns">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
-      <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>${next ? nextButton('p') : ''}
+      <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
       <button class="cbtn surge" data-act="surge">Surge${key('Space', 'A')}</button>
       <button class="cbtn" data-act="follow">Follow${key('F', 'X')}</button>
+      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>
       <button class="cbtn" data-act="auto">Auto${key('A', 'Y')}</button>
-      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps || team ? `
-      <span class="calls">${jumps ? `<button class="cbtn off c-jump" data-act="jump">Jump${key('J', 'B')}</button>` : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up${key('T', 'LB')}</button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go${key('G', 'RB')}</button>` : ''}</span>` : ''}
+      ${next ? nextButton() : ''}${jumps ? `<button class="cbtn off c-jump" data-act="jump">Jump${key('J', 'B')}</button>` : ''}
     </div>
-    <div class="status" id="c-status"></div>
+    <div class="say"><div class="status" id="c-status"></div>${team ? `<span class="calls"><button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up${key('T', 'LB')}</button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go${key('G', 'RB')}</button></span>` : ''}</div>
   </div>`;
 }
 
@@ -205,7 +206,7 @@ export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lc
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */
-export const pauseHtml = (race, controls, steer = null, showFps = false, ghost = null) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
+export const pauseHtml = (race, controls, steer = null, showFps = false, ghost = null) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Meet', race.meetName === race.course.name ? '' : race.meetName], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name], ['Weather', race.weather?.chip().text.replace(/ · /g, ', ')]])}</div>
         <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${speedPicker()}${sound.panel()}${music.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
