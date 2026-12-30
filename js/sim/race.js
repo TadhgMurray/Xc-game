@@ -3,6 +3,7 @@
 // Hills, mud, heat and drafting change the metabolic cost of a given speed (track.js).
 // Narrow sections physically box runners in, so position matters.
 
+import { chance, restSide } from './afterLine.js';
 import { startOf } from './startWidth.js';
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
@@ -82,7 +83,9 @@ export function meetForecast(course, seed, key = '', month = null, was = false) 
 // Falls. Every shoulder-to-shoulder contact and every clipped heel carries a small chance
 // of going down, per second of contact. Calibrated so a big championship field loses a
 // few runners, mostly in the start crush, and a quiet track race almost never does.
-const FALL_RATE = 0.0004, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
+/** slips a second on the steepest wet ground (slipRisk), and how much of that each kind of ground gives @type {Record<string, number>} */
+const GRIP = { grass: 1, woods: 1, dirt: 0.9, mud: 1.2, sand: 0.3, gravel: 0.5, paved: 0.2, track: 0.08 }, SLIP = 0.0007;
+const FALL_RATE = 0.0007, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 /** @type {Record<import('./types.js').Tactic, number>} how hard each style goes out */
 const START_PUSH = { front: 1.05, kick: 0.97, pack: 1, even: 1 };
 /** @type {Record<import('./types.js').Tactic, number>} the part of the tank each style has left for the kick */
@@ -227,6 +230,7 @@ export class Race {
     /** @type {import('./easyRace.js').EasyRace|null|undefined} who is taking it easy (easyRace.js) */ this.easy = cfg.easy ? undefined : null;
     this.talk = talkState();
     this._pendingFin = 0;
+    /** how slick the ground is, 0 to 1 */ this._slick = 0;
     this._lo = 0;
     this._hi = 0;
     // (and what else a step's parts tell each other: a number given to one of them or got back was an object made, eleven of them for
@@ -642,6 +646,7 @@ export class Race {
   step(dt) {
     if (this.done) return;
     this.weather?.step(dt);
+    { const W = this.weather, x = W ? clamp(W.rain * 0.6 + Math.max(0, this.track.wet) * 0.55, 0, 1) : 0; this._slick = x * x * (3 - 2 * x); } // (light rain on firm ground is next to nothing)
     // keep runners ordered by distance (insertion sort: nearly sorted)
     const o = this.order, n = o.length;
     for (let i = 1; i < n; i++) {
@@ -900,12 +905,29 @@ export class Race {
     // the inside line: a bend coming up pulls runners toward its inside, the sharper the
     // bend and the better their racecraft, the more
     if (r.tuckOn && !r.tuckOn.done) { r.lt = lerp(r.lt, r.tuckOn.l, 0.8); return; } // tucked in: right behind them
-    const bend = this.track.bendAhead[this.track.idx(r.s)];
-    const ab = bend < 0 ? -bend : bend;
-    if (ab <= 0.003 || r.s <= 200) return;
-    r.lt = lerp(r.lt, bend > 0 ? lo + 0.3 : hi - 0.3,
-        clamp((ab - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
+    const oval = !!this.course.track, bend = this.track.bendAhead[this.track.idx(r.s)], ab = bend < 0 ? -bend : bend;
+    // how much they want it: on the track all the time once the field has broken for the curb, else as a bend comes up
+    const want = oval ? smooth(clamp((r.s - 20) / 110, 0, 1))
+      : r.s > 200 ? clamp((ab - 0.003) * 170, 0, 1) * (0.72 + 0.28 * (r.ath.a.iq || 50) / 100) : 0;
+    if (want > 0) r.lt = lerp(r.lt, clamp(this.insideOf(r, oval || bend > 0 ? 1 : -1), lo, hi), want);
     if (r.mudO != null) r.lt = lerp(r.lt, w * 0.5 + r.mudO, 0.85); // mud lines: the firmer outside
+  }
+
+  /**
+   * The nearest place to the inside with nobody in it: the curb or the rope, or the shoulder of whoever is there. (Everyone had a place of
+   * their own and kept to it, with the inside empty beside them.) @param {Runner} r @param {1 | -1} d which way is out from the inside @returns {number}
+   */
+  insideOf(r, d) {
+    const S = this._soaS, L = this._soaL, n = S.length, rs = r.s, rl = r.l;
+    let at = d > 0 ? this._lo + 0.08 + 0.1 * r.laneBias : this._hi - 0.08 - 0.1 * r.laneBias, i0 = 0, i1 = n;
+    while (i0 < i1) { const m = (i0 + i1) >> 1; if (S[m] > rs + 1) i0 = m + 1; else i1 = m; } // (the first of those near them: they are in order, the leader first)
+    for (let t = 0; t < 4; t++) {
+      let by = NaN;
+      for (let j = i0; j < n && S[j] > rs - 0.8; j++) if ((L[j] - rl) * d < 0 && Math.abs(L[j] - at) < 0.55) by = L[j];
+      if (Number.isNaN(by)) break;
+      at = by + d * 0.6;
+    }
+    return at;
   }
 
   /**
@@ -946,6 +968,7 @@ export class Race {
     else if ((contact > 0 || pile > 0) && rs > 3 && this.D - rs > 2) {
       if (this.rng.next() < this.fallRisk(r, contact, pile, w) * dt) this.fallDown(r);
     }
+    if (this._slick > 0 && !r.fall && rs > 3 && this.D - rs > 2 && this.rng.next() < this.slipRisk(r, w) * dt) this.fallDown(r, 'slip');
     const latV = rl < lo || rl > hi ? 2.2 : 1.0; // hurry in when the course is closing
     let w1 = (r.lt - rl) * 1.5;
     if (w1 < -latV) w1 = -latV; else if (w1 > latV) w1 = latV;
@@ -995,6 +1018,17 @@ export class Race {
   }
 
   /**
+   * The chance per second of the feet going from under them on wet ground, with nobody near: most of it on the way down a steep hill, then in a
+   * sharp bend, worse in the mud and the faster they take it. (Hayward High's hill in the rain takes several.) @param {Runner} r @param {number} w
+   */
+  slipRisk(r, w) {
+    const tr = this.track, ix = tr.idx(r.s), g = tr.grade[ix], c = tr.curv[ix], grip = GRIP[tr.terr[ix]] ?? 1;
+    const down = clamp((-g - 0.03) / 0.09, 0, 1.8) ** 1.6, turn = clamp(((c < 0 ? -c : c) - 0.02) / 0.08, 0, 1), hard = r.v / Math.max(1, r.ph.cs);
+    return SLIP * this._slick * grip * (0.025 + down * (1 + turn) + 0.25 * turn) * (1 + 1.2 * mudAtO(tr, ix, r.l - w / 2)) * clamp(hard * hard * hard, 0.3, 2.5)
+      * clamp(1.45 - (r.ath.a.iq || 50) / 100, 0.6, 1.2) * (r.bonk ? 1.5 : 1);
+  }
+
+  /**
    * The dip: in a close finish, throw the chest at the line. Too early and you run the last
    * meters off balance; too late and you're still upright when the torso crosses.
    * @param {Runner} r @param {number} v
@@ -1040,7 +1074,7 @@ export class Race {
     if (r.tally) r.tally.wEnd = r.w / r.ph.dprime;
     if (r.dive) r.fall = { t0: r.time, dur: 2.6, side: this.rng.next() < 0.5 ? -1 : 1 };
     r.s = D + 0.01;
-    r.lt = 2 + this.rng.next() * 3;
+    r.lt = 0.7 + restSide(r, this.rng.next()) * Math.max(0, this.track.widthAt(D) - 1.4); // (spread over the ground past the line, those who go down at its sides)
     this.finishers.push(r);
     this._pendingFin++;
   }
@@ -1072,7 +1106,7 @@ export class Race {
 
   /**
    * Down: a spill in the pack, or (why) a steeplechase barrier or the water jump.
-   * @param {Runner} r @param {'water'|'barrier'|null} why
+   * @param {Runner} r @param {'water'|'barrier'|'slip'|null} why
    */
   fallDown(r, why = null) {
     const hard = this.rng.next();
@@ -1085,11 +1119,12 @@ export class Race {
     r.lv = 0; r.lt = r.l;
     this.fallLog(r, why);
   }
-  /** @param {Runner} r @param {'water'|'barrier'|null} why */
+  /** @param {Runner} r @param {'water'|'barrier'|'slip'|null} why */
   fallLog(r, why) {
     const where = onStretch(this.track.sectionAt(Math.max(0, r.s)).name), P = this.player, name = shortName(r.ath);
     if (r.isPlayer) {
-      if (why) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
+      if (why === 'slip') this.log(`${name} slips ${where}.`, 'move', r);
+    else if (why) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
       else this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` ${where}`}.`, 'player', r);
       return;
     }
@@ -1101,7 +1136,7 @@ export class Race {
   /** Past the line: slow down and drift aside. @param {Runner} r @param {number} dt */
   coast(r, dt) {
     if (r.v <= 0.6) { r.v = 0; return; }
-    r.v = Math.max(0, r.v - 0.9 * dt);
+    r.v = Math.max(0, r.v - (0.65 + 0.6 * chance(r, 9)) * dt); // (not all of them stopping in one heap)
     r.s += r.v * dt;
     r.l += clamp(r.lt - r.l, -0.6 * dt, 0.6 * dt);
   }

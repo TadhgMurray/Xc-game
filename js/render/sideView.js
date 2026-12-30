@@ -2,6 +2,7 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { drawRest, restNow, tallAt } from './afterLine.js';
 import { sideSnow, ropeHex } from './snow.js';
 import { underRoof } from './barn.js';
 import { sprintArt } from './sprintArt.js';
@@ -823,9 +824,18 @@ function motion(sc, r, dt) {
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */
 function runner(sc, ctx, r, dt) {
   // (put down where the one followed lands on a whole art pixel: steadyPeople.js)
-  const st = sc.steady, dep = r.dep ?? 0, x0 = sc.sx(r.s), y0 = sc.ly(r.s, dep), [x, y] = st.place(r, x0, y0);
+  const rest = r.done && r.v <= 0 ? restNow(sc, r, 3) : null;
+  const st = sc.steady, dep = r.dep ?? 0, x0 = sc.sx(r.s + (rest?.u ?? 0)), y0 = sc.ly(r.s, dep), [x, y] = st.place(r, x0, y0);
   const race = sc.race, look = r.ath.look;
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
+  if (rest) {
+    if (rest.gone) return;
+    ring(sc, ctx, r, [x, y], kpx);
+    if (rest.wide > 0.4) { ctx.fillStyle = 'rgba(15,20,10,0.16)'; ctx.beginPath(); ctx.ellipse(x, y, rest.wide * kpx, 0.1 * kpx, 0, 0, TAU); ctx.fill(); }
+    drawRest(sc, ctx, r, rest, [x, y, kpx], wearOf(race, r));
+    st.add(x, y, kpx); r._sx = x0; r._sy = y0 - (look.height * tallAt(rest.what) + 0.25) * kpx;
+    return;
+  }
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
   const pose = (/** @type {number | undefined} */ run = undefined) => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, run, lean,

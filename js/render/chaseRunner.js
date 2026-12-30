@@ -4,6 +4,7 @@
 import { underRoof, barnLight } from './barn.js';
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
+import { drawRest, restNow, tallAt } from './afterLine.js';
 import { wearOf } from './clothes.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { STEADY_K } from './steadyPeople.js';
@@ -46,7 +47,7 @@ const OVAL = { sun: -1, col: '' };
  * @param {View} v @param {Frame} F @param {Runner} r @param {{ s: number }} at
  */
 export function drawRunner(v, F, r, { s }) {
-  const sc = v.sc, q = SPOT, off = v.laneOf(r);
+  const sc = v.sc, q = SPOT, hw = v.hw(s), lane = v.laneOf(r), rest = r.done && r.v <= 0 ? restNow(sc, r, Math.max(0, hw - Math.abs(lane) - 0.3)) : null, off = lane + (rest?.u ?? 0);
   if (sc.eyes && r === v.lastF) return; // (it is through their eyes)
   q.a = v.at(s); q.z = v.zOn(s); q.s = s;
   const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
@@ -65,6 +66,14 @@ export function drawRunner(v, F, r, { s }) {
   if (!focus && p.d < (sc.eyes ? EYES_NEAR : LENS_D)) { coming(v, r, p, q.a); return; }
   // (where their head is, all the same, for their name)
   if (!focus && r !== sc.ghost && unseen(v, F, r, p)) { r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * p.k; return; }
+  if (rest) {
+    if (rest.gone) return;
+    if (p.k > 4.5) { const o = SHADOW; o.sun = 0; o.x = p.x; o.y = p.y; o.k = p.k; o.fade = 1; shadow(sc, F.ctx, r, o); if (rest.wide > 0.4) { F.ctx.fillStyle = ovalCol(0); F.ctx.beginPath(); F.ctx.ellipse(p.x, p.y, rest.wide * p.k, 0.08 * p.k, 0, 0, TAU); F.ctx.fill(); } }
+    drawRest(sc, F.ctx, r, rest, [p.x, p.y, p.k], wearOf(sc.race, r));
+    if (st) { st.add(p.x, p.y, p.k, 0, 0); }
+    r._sx = p.x + hx; r._sy = p.y + hy - (r.ath.look.height * tallAt(rest.what) + 0.2) * p.k;
+    return;
+  }
   let fade = focus ? 1 : fadeFor(v.focusP, p);
   const roof = underRoof(sc.track.features, r.s);
   if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
