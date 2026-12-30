@@ -147,7 +147,7 @@ function weekTab(d) {
   if (meet) { title = esc(meet.name); line = [meet.venue?.name, meet.venue?.place].filter(Boolean).map((x) => esc(String(x))).join(', '); }
   const avg = (/** @type {'fitness' | 'fatigue'} */ k) => (u ? u.kids.reduce((s, x) => s + x[k], 0) / u.kids.length : 0);
   const plan = u ? `${U.length > 1 ? `<div class="seg" style="margin:8px 0 4px">${U.map((x) => `<button class="${x.k === u.k ? 'on' : ''}" data-unit="${x.k}">${esc(x.label)}, ${x.kids.length}</button>`).join('')}</div>` : ''}
-    ${planHtml({ g: /** @type {import('../game/tfGroups.js').Grp} */ (u.g), plan: d.plans[u.k] ?? C.usual(d, u), evs: [...new Set(u.kids.flatMap((k) => k.evs))].slice(0, 4), tier: d.tier, fall, fit: `<p class="wk-fit">Fit <b>${pc(avg('fitness'))}</b>, tired <b>${pc(avg('fatigue'))}</b>.</p>`, auto: 'Usual plan' })}` : '';
+    ${planHtml({ g: /** @type {import('../game/tfGroups.js').Grp} */ (u.g), plan: d.plans[u.k] ?? C.usual(d, u), evs: [...new Set(u.kids.flatMap((k) => k.evs))].slice(0, 4), tier: d.tier, fall, fit: `<p class="wk-fit">Fit <b>${pc(avg('fitness'))}</b>, tired <b>${pc(avg('fatigue'))}</b>.</p>`, auto: 'Usual plan' })}` : `<p style="margin:6px 0 0">The coach of each group runs its week. You can take one over.</p><div class="bd-links" style="border:0;padding:0">${lk('data-tab="staff"', 'Coaches')}</div>`;
   // (the days, then what changes them put away)
   const [days, edit] = plan.split('<div class="tplan">'), talk = talkNow(d) || !fall ? talkRow(d) : '';
   const needs = `${out.map((k) => row1(esc(fullName(k)), `${plural(k.injury, 'week')} out.${k.hurt ? ` ${esc(C.hurtText(k.hurt))}` : ''}`)).join('')}${talk}`;

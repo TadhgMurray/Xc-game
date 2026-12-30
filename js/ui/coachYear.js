@@ -13,7 +13,8 @@ import { programById, PHILOSOPHY, scholLabel } from '../game/programs.js';
 import { runRace } from './raceScreen.js';
 import * as TR from './training.js';
 import * as CR from '../game/careerRelay.js';
-import { onPage, lineHtml, logHtml, plural, BIG, or, bandPage, panel } from './pageKit.js';
+import { onPage, lineHtml, logHtml, plural, BIG, or, footBar, panel } from './pageKit.js';
+import { board, cols, pin, pins } from './board.js';
 import { sgn } from './careerPanels.js';
 import { results } from './results.js';
 import { runOut } from './runOut.js';
@@ -53,12 +54,13 @@ function firstPlan(e) {
 }
 /** @param {Plan} plan @param {Rival[]} watch */
 function plansHtml(plan, watch) {
-  const fol = plan.k === 'follow', none = fol && !plan.who ? 'disabled' : '';
+  const fol = plan.k === 'follow';
   const who = fol && plan.who ? `Follow ${esc(watch.find((w) => w.id === plan.who)?.name ?? '')}` : 'Follow a runner';
   return `<div class="plan-grid kc-plans">${['even', 'pack', 'front', 'kick'].map((k) => `<button class="plan ${plan.k === k ? 'on' : ''}" data-plan="${k}"><b>${esc(PLANS[k].label)}</b><span>${esc(PLANS[k].tip)}</span></button>`).join('')}
-    <button class="plan ${fol ? 'on' : ''}" data-plan="follow"><b>${who}</b><span>${esc(PLANS.follow.tip)}</span></button></div>
-    <div class="btn-row"><button class="btn go" data-go="watch" ${BIG} ${none}>Watch the race</button><button class="btn" data-go="sim" ${none}>Simulate it</button></div>`;
+    <button class="plan ${fol ? 'on' : ''}" data-plan="follow"><b>${who}</b><span>${esc(PLANS.follow.tip)}</span></button></div>`;
 }
+/** @param {Plan} plan */
+const goBtns = (plan) => { const none = plan.k === 'follow' && !plan.who ? 'disabled' : ''; return `<button class="btn go" data-go="watch" ${BIG} ${none}>Watch the race</button><button class="btn" data-go="sim" ${none}>Simulate it</button>`; };
 /** @param {App} app @param {Coach} g @param {import("../game/coach.js").Job} job @param {Nav} nav */
 function raceDay(app, g, job, nav) {
   const e = C.jobAthlete(g, job), c = e.c, race = C.buildJob(g, job);
@@ -71,12 +73,10 @@ function raceDay(app, g, job, nav) {
   /** @type {(import('./facts.js').Fact | false)[]} */
   const facts = [['Runner', `${fullName(c.ath)}, ${c.team.name}`], ['Course', race.course.name], ['Race', race.course.track ? eventName(race.ev ?? race.D) : xcDist(race.D)], ['Starters', race.runners.length], left > 1 && ['Still to race', `${left - 1} more this week`]];
   const watchRow = (/** @type {Rival} */ w) => `<li><span class="wk">${w.rating}</span><span class="t">${esc(w.name)}<small>${esc(w.team)}, ${esc(TACT[w.tactic]?.label ?? '')}</small></span><span class="rs"><button class="btn small ${plan.k === 'follow' && plan.who === w.id ? 'dark' : 'ghost'}" data-follow="${esc(w.id)}">Follow</button></span></li>`;
-  const render = () => bandPage(app, {
-    crumbs: '<span class="tag">Race day</span>', title: esc(meet.name), head: factsRow(facts), style: 'display:grid;gap:20px', screen: 'coach-raceday',
-    body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:16px">
-      ${panel(`${esc(shortName(c.ath))} today`, `<p style="margin:0">On paper they're about <b>${ordinal(pv.exp)}</b> of ${pv.of}. Form <b>${sgn(f)}</b> (${esc(formLabel(f).label)}).</p><p class="muted" style="margin:6px 0 0;font-size:14px">${esc(C.trustWord(e.trust))}. They follow the plan ${Math.round(C.planChance(e) * 100)}% of the time and answer ${Math.round(C.callChance(e) * 100)}% of calls.</p>`)}
-      ${panel('Watch for', `<ul class="sched">${pv.watch.map(watchRow).join('')}</ul>`)}</div>
-      <div style="display:grid;gap:12px"><span class="label" style="margin:0">The race plan</span>${plansHtml(plan, pv.watch)}</div></div>`,
+  const render = () => board(app, {
+    crumbs: '<span class="tag">Race day</span>', title: esc(meet.name), head: factsRow(facts), screen: 'coach-raceday',
+    body: cols('c-2', [`${pins(panel(`${esc(shortName(c.ath))} today`, `<p style="margin:0">On paper they're about <b>${ordinal(pv.exp)}</b> of ${pv.of}. Form <b>${sgn(f)}</b> (${esc(formLabel(f).label)}).</p><p class="muted" style="margin:6px 0 0;font-size:14px">${esc(C.trustWord(e.trust))}. They follow the plan ${Math.round(C.planChance(e) * 100)}% of the time and answer ${Math.round(C.callChance(e) * 100)}% of calls.</p>`))}${pin('Watch for', `<ul class="sched">${pv.watch.map(watchRow).join('')}</ul>`, { c: 'b' })}`, pin('The race plan', plansHtml(plan, pv.watch))]),
+    foot: footBar('', '', goBtns(plan)),
   });
   render();
   onPage({ click: (b) => {
@@ -98,12 +98,12 @@ function go(app, g, { race, e, plan, watch }, nav) {
 /** @param {App} app @param {Coach} g @param {{ job: import('../game/coach.js').Job, race: CoachRace }} o @param {Nav} nav */
 function relayDay(app, g, { job, race }, nav) {
   const c = C.jobAthlete(g, job).c, meet = K.meetNow(c), pick = T.meetInProgress(c, meet)?.relay, after = () => afterRace(app, g, race, nav);
-  bandPage(app, {
+  board(app, {
     crumbs: '<span class="tag">Race day</span>', title: esc(meet.name),
     head: factsRow([['Runner', `${fullName(c.ath)}, ${c.team.name}`], ['Race', CR.relayName(String(job.ev))], ['Teams', race.runners.length]]),
-    style: 'display:grid;gap:20px;max-width:900px', screen: 'coach-raceday',
-    body: `${panel('The relay', `<p style="margin:0">${esc(shortName(c.ath))} runs ${esc(or(C.themify(c, CR.relayLine(pick)), 'a leg'))} for ${esc(stop(c.team.name))} The school's coach picked the four and the order, so there is no race plan to give.</p>`)}
-      <div class="btn-row"><button class="btn go" data-go="watch" ${BIG}>Watch the relay</button><button class="btn" data-go="sim">Simulate it</button></div>`,
+    screen: 'coach-raceday',
+    body: `${panel('The relay', `<p style="margin:0">${esc(shortName(c.ath))} runs ${esc(or(C.themify(c, CR.relayLine(pick)), 'a leg'))} for ${esc(stop(c.team.name))} The school's coach picked the four and the order, so there is no race plan to give.</p>`)}`,
+    foot: footBar('', '', `<button class="btn go" data-go="watch" ${BIG}>Watch the relay</button><button class="btn" data-go="sim">Simulate it</button>`),
   });
   onPage({ sel: '[data-go]', click: (b) => {
     if (b.dataset.go === 'watch') runRace(app, { race, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { void runOut(app, race).then(after); } });
@@ -139,10 +139,10 @@ function finishWeek(app, g, nav) {
     for (const t of r.news ?? []) L.push({ t: th(t), k: /offered|committed|qualif/i.test(t) ? 'good' : '' });
     return panel('', `<div class="fc-h"><h3>${esc(r.name)}</h3><span class="muted">Week ${r.week}${e ? `, trust ${Math.round(e.trust)}` : ''}</span></div><div class="log">${L.map(lineHtml).join('') || '<p>A quiet week.</p>'}</div>`);
   });
-  bandPage(app, {
+  board(app, {
     crumbs: `<span class="tag">Year ${g.year}</span><span style="opacity:.85">Reputation ${Math.round(g.rep)}</span>`, title: 'The week',
-    style: 'display:grid;gap:18px;max-width:900px', screen: 'coach-report',
-    body: `${cards.join('') || '<p>Nothing happened.</p>'}<div class="btn-row"><button class="btn go" data-x="on" ${BIG}>${C.yearOver(g) ? 'To the end of the year' : 'Back to the office'}</button></div>`,
+    screen: 'coach-report', body: cards.join('') || '<p>Nothing happened.</p>',
+    foot: footBar('', '', `<button class="btn go" data-x="on" ${BIG}>${C.yearOver(g) ? 'To the end of the year' : 'Back to the office'}</button>`),
   });
   onPage({ sel: '[data-x]', click: () => nav.office() });
 }
@@ -184,10 +184,11 @@ export function yearEnd(app, g, nav) {
     const plans = rs.filter((r) => r.plan), kept = plans.filter((r) => r.followed).length;
     return `<li><span class="wk">${Math.round(e.trust)}</span><span class="t">${esc(fullName(e.c.ath))}<small>${plural(rs.length, 'race')}${best ? `, best ${ordinal(best.place)} at the ${esc(best.meet)}` : ''}${plans.length ? `, kept to ${kept} of ${plans.length} plans` : ''}</small></span><span class="rs">${ovr(e.c.ath.a)} OVR</span></li>`;
   }).join('');
-  bandPage(app, {
+  board(app, {
     crumbs: `<span class="tag">End of year ${year}</span>`, title: 'The year', head: `<p class="lead">Reputation ${Math.round(g.rep)}.</p>`,
-    style: 'display:grid;gap:18px;max-width:900px', screen: 'coach-year',
-    body: `${panel('The year', `${logHtml(ye.lines)}${rows ? `<span class="label" style="margin-top:12px">Your runners</span><ul class="sched">${rows}</ul>` : ''}`)}${ye.decisions.map((d) => decisionCard(g, d)).join('')}<div class="btn-row"><button class="btn go" data-x="next" ${BIG} ${C.yearDecisionsDone(g) ? '' : 'disabled'}>Start year ${year + 1}</button></div>`,
+    screen: 'coach-year',
+    body: `${panel('The year', `${logHtml(ye.lines)}${rows ? `<span class="label" style="margin-top:12px">Your runners</span><ul class="sched">${rows}</ul>` : ''}`)}${ye.decisions.map((d) => decisionCard(g, d)).join('')}`,
+    foot: footBar('', '', `<button class="btn go" data-x="next" ${BIG} ${C.yearDecisionsDone(g) ? '' : 'disabled'}>Start year ${year + 1}</button>`),
   });
   onPage({ click: (b) => {
     const k = Object.keys(DECIDE).find((x) => b.dataset[x]);

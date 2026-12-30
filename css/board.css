@@ -11,7 +11,7 @@
 .bd-head .crumbs :is(.tag, .tag:not(.red)) { background: none; border: 0; padding: 0; color: inherit; font: 600 15px/1.2 var(--text); }
 .bd-head .crumbs .btn { background: none; box-shadow: none; margin: 0 0 2px -8px; padding: 0 8px; min-height: 40px; color: #ffffffe0; font: 700 15px/1.2 var(--text); font-variation-settings: normal; }
 .bd-head .crumbs .btn:hover { color: #fff; text-decoration: underline; }
-.bd-head .sst b { color: #fff; } .bd-head .sst i { color: #ffffff80; } .bd-head .sst::before { color: #ffffff38; } .bd-head .sst-q { color: #fff; }
+.bd .bd-head .sst b { color: #fff; } .bd .bd-head .sst i { color: #ffffff80; } .bd .bd-head .sst::before { color: #ffffff38; } .bd .bd-head .sst-q { color: #fff; }
 .bd-head .facts-row { margin: 6px 0 0; } .bd-head .facts-row > div { border-color: #ffffff50; } .bd-head .facts-row dt { color: #ffffffd0; font-size: 14px; }
 .bd .pc { display: none; }
 
@@ -51,6 +51,8 @@
 .bd-r > .t, .bd .sched li > .t { flex: 1; min-width: 0; font-weight: 500; } .bd-r .t b, .bd .sched .t b { font-weight: 700; }
 .bd-r .t small, .bd .sched .t small { display: block; line-height: 1.3; font-weight: 500; }
 .bd-r .n { min-width: 1em; }
+.bd .ent { border-top: 1px solid var(--line); padding: 8px 0; margin: 0; } .bd .ent:first-child { border-top: 0; }
+.bd .cj-was, .bd details.roster-peek { font-size: 14px; } .bd :is(.fold, details:not(.mail, .frow)) > summary { min-height: 40px; align-content: center; }
 .bd-kv { margin: 0; } .bd-kv > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
 .bd-kv dt { font-weight: 700; font-size: 15px; color: var(--mute); } .bd-kv dd { margin: 0; } .bd-kv dd small { display: block; } .bd-kv dd .tag { margin-left: 4px; } .bd .sst { white-space: nowrap; }
 .bd-kv select { width: auto; max-width: 100%; margin: -8px 0; }
@@ -59,7 +61,7 @@
 .bd .log { background: none; box-shadow: none; font-size: 16px; } .bd .log p { border: 0; border-top: 1px solid var(--line); padding: 10px 0; } .bd .log p.bad { color: var(--bad); font-weight: 500; }
 .bd-main > .log { background: var(--sheet); box-shadow: 0 0 0 2px var(--wood), 5px 7px 0 #0003; padding-inline: 14px; }
 .bd-bar { display: block; height: 10px; background: #ddd5c4; margin: 2px 0 10px; } .bd-bar i { display: block; height: 100%; background: var(--grn); }
-.bd .tag { border: 0; background: none; padding: 0; font: 700 14px/1.2 var(--text); color: var(--mute); vertical-align: 0; } .bd .tag.green { background: none; color: var(--grn); } .bd .tag.red { background: none; color: var(--bad); }
+.bd .tag { border: 0; background: none; padding: 0; font: 700 14px/1.2 var(--text) !important; color: var(--mute); vertical-align: 0; } .bd .tag.green { background: none; color: var(--grn); } .bd .tag.red { background: none; color: var(--bad); }
 
 /* what needs you, and any other question: its answers are lines beside a green rule */
 .bd .decide { background: none; border: 0; padding: 0; margin: 0; } .bd .decide p { font-size: 16px; margin: 0 0 8px; }
@@ -111,6 +113,7 @@
 .bd table:is(.res, .tw, .bd-t) { width: 100%; border-collapse: collapse; background: none; font: 500 15px/1.3 var(--text); font-variant-numeric: tabular-nums; }
 .bd table:is(.res, .tw, .bd-t) th { background: none; border: 0; font: 600 14px/1.2 var(--text); text-transform: none; letter-spacing: 0; color: var(--mute); padding: 6px 6px 7px; text-align: left; } .bd table th.r, .bd table td.r { text-align: right; }
 .bd table:is(.res, .tw, .bd-t) td { border: 0; border-top: 1px solid var(--line); padding: 8px 6px; vertical-align: middle; } .bd table.res td.pl { font: 700 15px/1.2 var(--text); width: 2em; text-align: left; } .bd .num { font: inherit; font-variant-numeric: tabular-nums; font-weight: 600; }
+.bd td.pl { background: none; box-shadow: none; margin: 0; } .bd table tr:is(.me, .mine) td.pl { background: var(--hi); } .bd :is(td, dd) .swatch { margin-right: 8px; }
 .bd td.nth { width: 2em; font-weight: 700; } .bd .num, .bd table.res td:is(.r, .num, .sc) { font: 600 15px/1.3 var(--text); } .bd .sched .wk .swatch { width: 12px; } .bd .sched .wk:has(.swatch) { min-width: 14px; }
 .bd table tr.me td { background: var(--hi); } .bd table tr.mine td { background: #e9f0dc; }
 .bd table.res small { font-size: 14px; }
@@ -125,6 +128,10 @@
 .bd-plan { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; border-top: 1px solid var(--line); padding: 12px 0; } .bd-plan > label { display: inline-flex; align-items: center; gap: 6px; } .bd-plan :is(select, input[type=number]) { width: auto; } .bd-plan input[type=number] { width: 5em; }
 .bd-wide .tbl-wrap { overflow-x: auto; }
 .bd table.roster td { white-space: nowrap; }
+
+/* a coach with a few runners of their own (js/ui/coach.js) */
+.bd .kc-tabs button { border: 0; background: none; color: var(--ink); min-height: 48px; padding: 6px 10px; } .bd .kc-tabs button.on { background: var(--grn); color: #fff; } .bd .kc-tabs small, .bd .kc-group small { font-size: 14px; } .bd .kc-tabs .on small, .bd .kc-ovr small { color: #fff; }
+.bd .kc-group { gap: 0; } .bd .kc-group button { border: 0; border-top: 1px solid var(--line); background: none; } .bd .kc-group li.on button { background: #e9f0dc; } .bd :is(.kc-meet, .kc-card, .kc-form) { border: 0; box-shadow: none; padding-inline: 0; } .bd .kc-card { background: var(--sheet); box-shadow: 0 0 0 2px var(--wood), 5px 7px 0 #0003; padding: 14px; } .bd .kc-offers { display: grid; }
 
 /* controls */
 .bd :is(select, input[type=text], input[type=number]) { border: 2px solid var(--ink); box-shadow: none; background: #fff; min-height: 40px; padding: 4px 8px; font: 500 16px/1.2 var(--text); color: var(--ink); }
@@ -144,7 +151,7 @@
 .bd .cj-rows li { border: 0; border-top: 1px solid var(--line); } .bd .cj-rows .n { font: 700 16px/1 var(--text); } .bd .cj-rows .btn { min-width: 50px; }
 .bd .cj-cols, .bd .cj-side, .bd .tf-bd { gap: 24px; }
 .bd-main .cj-side > .btn-row { box-shadow: none; background: none; padding: 0; } .bd-main .cj-side > p.muted, .bd-main > p { background: var(--sheet); box-shadow: 0 0 0 2px var(--wood); padding: 10px 14px; margin: 0; }
-.bd .mt-races li.up { background: #e9f0dc; margin-inline: -8px; padding-inline: 8px; } .bd .sched .t small small { display: inline; } .bd .sched.mt-races li .wk { min-width: 66px; } .bd .mt-runners small, .bd .mt-races small { font-size: 14px; }
+.bd .mt-races li.up { background: #e9f0dc; margin-inline: -8px; padding-inline: 8px; } .bd .sched .t small small { display: inline; } .bd .sched.mt-races li .wk { min-width: 66px; } .bd .mt-runners small, .bd .sched.mt-races li small { font-size: 14px; }
 .bd .mt-races li { flex-wrap: wrap; } .bd .mt-races li .rs { max-width: none; } .bd .mt-races .wk { min-width: 5.6em; } .bd .mt-races .up .rs { display: flex; gap: 8px; }
 .bd .portrait { float: right; width: 104px; height: 150px; margin: 0 0 6px 12px; } .bd .portrait canvas { width: 100%; height: 100%; display: block; }
 .bd-kit { height: 260px; display: flex; flex-direction: column; color: #fff; margin: -14px -14px -10px; } .bd-kit > div:first-child { padding: 18px 18px 0; text-shadow: 0 1px 6px #0006; } .bd-kit b { display: block; font: 400 36px/1 var(--lcd); } .bd-kit > div:last-child { flex: 1; min-height: 0; position: relative; } .bd-kit canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -170,7 +177,8 @@ body:has(#scr-page.on .bd) .modal .card { background: #fffdf4; color: var(--ink)
 body:has(#scr-page.on .bd) .modal .btn.ghost, body:has(#scr-page.on .bd) .modal .btn-row .btn:not(.go, .dark) { background: none; color: #8c2f1b; text-decoration: underline; text-underline-offset: 3px; }
 body:has(#scr-page.on .bd) .modal .plan { background: none; border: 0; border-top: 1px solid #ddd5c4; box-shadow: none; } body:has(#scr-page.on .bd) .modal .plan b { font-variation-settings: normal; } body:has(#scr-page.on .bd) .modal .plan.on { background: #1f5f3a; }
 
-@media (max-width: 480px) { .bd table.res :is(td, th) { padding-inline: 4px; } }
+@media (max-width: 899px) { .bd .sched.mt-races li .wk { width: 82px; white-space: normal; } .bd .sched.mt-races .up .rs { flex-basis: 100%; } .bd .sched.mt-races .up .rs .btn { flex: 1; } .bd-kit { margin: 8px -14px -18px; } body:has(#scr-page.on .bd.has-nav .foot-b .btn + .btn) .toast { bottom: 178px; } }
+@media (max-width: 480px) { .bd table.res :is(td, th) { padding-inline: 4px; } .bd table.res td:has(> .swatch) { padding-left: 22px; } }
 @media (min-width: 560px) and (max-width: 899px) { .bd-main { padding: 26px 24px 32px; } .bd .pin .wgrid + * { margin-top: 10px; } .bd-cols, .bd-main > .panel { padding: 18px 20px 12px; } }
 
 /* ---------- a computer ---------- */
@@ -191,8 +199,10 @@ body:has(#scr-page.on .bd) .modal .plan { background: none; border: 0; border-to
   .bd-cols .pin.b::before { background: #2f6fc4; box-shadow: 0 0 0 2px var(--wood), inset -5px -5px 0 #1a4688; } .bd-cols .pin.y, .bd-cols .pin.y.week-card { background: #fff2a6; --line: #e0d08a; --mute: #60573f; } .bd-cols .pin.y::before { background: #ffd84a; box-shadow: 0 0 0 2px var(--wood), inset -5px -5px 0 #b98f10; }
   .bd-main > :is(.panel, .week-card, .decide, .frows, .paper), .bd-main :is(.cj-cols, .cj-side, .tf-bd, .market, .grid2, .cols) > :is(.panel, .decide, .frows) { padding: 18px 22px 14px; } .bd-kit { margin: -18px -22px -14px; height: 340px; }
   .c-week { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } .c-ros { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } .c-sch { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .c-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .c-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .c-1 { grid-template-columns: minmax(0, 1fr); }
+  .c-rec { grid-template-columns: minmax(0, 1fr); } .c-rec > .bd-col:has(> .pin + .pin):nth-child(2) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); align-items: start; }
   .bd .week-card > h3 { padding-right: 160px; } .bd .fold[data-fold=team] > summary { right: 16px; top: 12px; }
-  .bd .wgrid { display: grid; gap: 8px; border: 0; } .bd .wd { display: block; height: auto; min-height: 134px; padding: 11px 9px; border: 2px solid #d9cfb8; } .bd .wd.key { border-color: var(--grn); } .bd .wd.race { border-color: #b8301c; } .bd .wd .d { display: block; font: 500 16px/1.2 var(--text); } .bd .wd b { display: block; font: 400 25px/1 var(--lcd); margin: 9px 0 5px; overflow-wrap: normal; } .bd .wd small { font-size: 14px; }
+  .bd table.ros .linkish { white-space: nowrap; } .bd-cols:has(.stay) { align-items: stretch; } .stay { position: sticky !important; top: 26px; }
+  .bd .wgrid { display: grid; gap: 8px; border: 0; } .bd .wd { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; height: auto; min-height: 134px; padding: 11px 9px; border: 2px solid #d9cfb8; } .bd .wd.key { border-color: var(--grn); } .bd .wd.race { border-color: #b8301c; } .bd .wd .d { display: block; font: 500 16px/1.2 var(--text); } .bd .wd b { display: block; font: 400 25px/1 var(--lcd); margin: 9px 0 5px; overflow-wrap: normal; } .bd .wd small { font-size: 14px; }
   .mt-entries .mt-runners { columns: 2; column-gap: 30px; } .mt-entries .mt-runners li { break-inside: avoid; } .bd-tw .grps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; align-items: start; }
   .bd-seven > .two { columns: 2; column-gap: 34px; } .bd-seven .bd-r { break-inside: avoid; }
   .bd table.ros td { height: 38px; } .bd-t.ros .linkish, .bd-t.ros .tk1 { min-height: 34px; padding-block: 4px; }

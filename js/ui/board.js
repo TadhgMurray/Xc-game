@@ -24,6 +24,8 @@ export const pin = (title, body, { act = '', c = '', part = '', cls = '', attrs 
 export const line = (t, sub = '', end = '', n = '') => `<div class="bd-r">${n ? `<b class="n">${n}</b>` : ''}<span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${end}</div>`;
 /** What there is to know, a word and what it is. @param {(readonly [string, string, string?] | null | undefined | false | '')[]} rows */
 export const kv = (rows) => `<dl class="bd-kv">${rows.map((r) => (r ? `<div><dt>${r[0]}</dt><dd>${r[1]}${r[2] ? `<small>${r[2]}</small>` : ''}</dd></div>` : '')).join('')}</dl>`;
+/** Panels as papers. @param {string} html */
+export const pins = (html) => html.replace(/class="(?:panel|(?=week-card))/g, (m) => (m.endsWith('panel') ? 'class="pin' : 'class="pin '));
 /** The columns the papers hang in. @param {string} cls how wide each is (css/board.css) @param {string[]} cols */
 export const cols = (cls, cols) => `<div class="bd-cols ${cls}">${cols.map((c) => `<div class="bd-col">${c}</div>`).join('')}</div>`;
 

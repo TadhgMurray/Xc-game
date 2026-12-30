@@ -16,7 +16,8 @@ import * as C from '../game/coach.js';
 import { PHILOSOPHY, scholLabel } from '../game/programs.js';
 import * as TR from './training.js';
 import { rivalsPanel, honorsPanel } from './rivals.js';
-import { onPage, ask, q, flashHtml, stars, segButtons, plural, BIG, bandPage, panel } from './pageKit.js';
+import { onPage, ask, q, flashHtml, stars, segButtons, plural, BIG, footBar, panel } from './pageKit.js';
+import { board, cols, lk, pin, pins } from './board.js';
 import { meter } from './careerPanels.js';
 import * as CY from './coachYear.js';
 import { runSteps, runShare } from './runOut.js';
@@ -68,14 +69,13 @@ function repBar(g) {
 /** @param {App} app */
 function create(app) {
   const st = { name: 'Coach Morgan', region: 'Northeast' };
-  const render = () => bandPage(app, {
+  const render = () => board(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Coach',
-    head: '<p class="lead">Your own runners, high school to the pros.</p>', style: 'display:grid;gap:22px;max-width:760px', screen: 'coach-create',
-    body: `<div class="form-grid"><div class="full"><label class="label" for="k-name">Your name</label><input type="text" id="k-name" value="${esc(st.name)}" maxlength="24"></div>
+    head: '<p class="lead">Your own runners, high school to the pros.</p>', screen: 'coach-create',
+    body: cols('c-2', [pin('', `<div class="form-grid"><div class="full"><label class="label" for="k-name">Your name</label><input type="text" id="k-name" value="${esc(st.name)}" maxlength="24"></div>
       <div class="full"><span class="label">Where you coach</span><div class="seg" data-k="region">${segButtons(Object.keys(REGIONS).map((r) => [r, r]), st.region)}</div>
-        <p class="muted" style="font-size:14px;margin:6px 0 0">${['Northeast', 'Midwest'].includes(st.region) ? "There's an indoor season in the winter." : "There's no indoor season here."}</p></div></div>
-      ${panel('How it works', '<div class="log"><p>You start with one freshman. If you win, more runners come to you, up to four at a time.</p><p>You set their training and their race plans, and in a race you get two calls from the side.</p><p>If they stop trusting you, they stop listening.</p></div>')}
-      <div class="btn-row"><button class="btn go" id="k-go" style="font-size:22px;min-height:54px">Meet the runners</button></div>`,
+        <p class="muted" style="font-size:14px;margin:6px 0 0">${['Northeast', 'Midwest'].includes(st.region) ? "There's an indoor season in the winter." : "There's no indoor season here."}</p></div></div>`), pins(panel('How it works', '<div class="log"><p>You start with one freshman. If you win, more runners come to you, up to four at a time.</p><p>You set their training and their race plans, and in a race you get two calls from the side.</p><p>If they stop trusting you, they stop listening.</p></div>'))]),
+    foot: footBar('', '', '<button class="btn go" id="k-go">Meet the runners</button>'),
   });
   render();
   onPage({
@@ -107,10 +107,11 @@ function prospects(app, g, first = false) {
   const room = g.squad.length < C.capacity(g);
   let lead = room ? 'Pick one, or none.' : 'Your group is full.';
   if (first) lead = 'Pick one.';
-  bandPage(app, {
+  board(app, {
     crumbs: `<button class="btn ghost small" data-nav="${first ? 'home' : 'office'}">← ${first ? 'Menu' : 'Back'}</button><span class="tag">Year ${g.year}</span>`,
-    title: first ? 'Your first runner' : 'Runners who want you', head: `<p class="lead">${lead}</p>`, style: 'display:grid;gap:20px', screen: 'coach-prospects',
-    body: `${room ? `<div class="kc-grid">${g.prospects.map(prospectCard).join('')}</div>` : ''}${first ? '' : '<div class="btn-row"><button class="btn" data-nav="office">Not now</button></div>'}`,
+    title: first ? 'Your first runner' : 'Runners who want you', head: `<p class="lead">${lead}</p>`, screen: 'coach-prospects',
+    body: `${room ? `<div class="kc-grid">${g.prospects.map(prospectCard).join('')}</div>` : ''}`,
+    foot: first ? '' : footBar('', '', '<button class="btn ghost" data-nav="office">Not now</button>'),
   });
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') return app.home();
@@ -309,11 +310,15 @@ const racing = (act) => act.filter((x) => { const ev = K.weekNow(x.c); return ev
 function runPanel(g, act, over) {
   const blocked = act.filter(pendingFor), waiting = g.squad.filter((/** @type {Ath} */ x) => ['winter', 'spring'].includes(C.stage(x.c)));
   const run = `<button class="btn go" data-act="week" ${BIG} ${act.length && !blocked.length ? '' : 'disabled'}>${racing(act) ? 'Run the week: race day' : 'Run the week'}</button>`;
-  return `<div class="kc-run">${blocked.length ? `<p class="selline out">${blocked.map((x) => `${esc(shortName(x.c.ath))}: ${pendingFor(x) === 'rehab' ? 'pick a rehab plan' : 'decide about the niggle'}`).join('. ')}.</p>` : ''}${!over && !act.length && waiting.length ? `<p class="selline">${waiting.map((x) => esc(shortName(x.c.ath))).join(' and ')}: choose what's next.</p>` : ''}<div class="btn-row">${over ? `<button class="btn go" data-act="year" ${BIG}>End the year</button>` : run}</div></div>`;
+  let say = blocked.map((x) => `${esc(shortName(x.c.ath))}: ${pendingFor(x) === 'rehab' ? 'pick a rehab plan' : 'decide about the niggle'}`).join('. ');
+  if (!say && !over && !act.length && waiting.length) say = `${waiting.map((x) => esc(shortName(x.c.ath))).join(' and ')}: choose what's next`;
+  return footBar(say, '', over ? `<button class="btn go" data-act="year" ${BIG}>End the year</button>` : run);
 }
 /** @param {Ath} e */
 const athPanels = (e) => `${e.c.coachRest !== e.c.season ? schedPanel(e) : ''}${recruitPanel(e)}${C.stage(e.c) === 'season' ? TR.workoutPanel(e.c) : ''}${recordsPanel(e)}${C.themify(e.c, rivalsPanel(e.c, ''))}${honorsPanel(e.c)}`;
 
+/** Papers under a phone's tab. @param {string} h @param {string} k */
+const part = (h, k) => pins(h).replace(/class="pin/g, `data-part="${k}" class="pin`);
 /** @param {App} app @param {Coach} g @param {Flash | null} [flash] */
 export function office(app, g, flash) {
   const squad = g.squad;
@@ -325,14 +330,16 @@ export function office(app, g, flash) {
   if (act.length && rN) lead = `${rN} racing this week.`;
   if (over) lead = 'Year over.';
   const diary = /** @type {{ kind: string, text: string, y: number }[]} */ (g.log.slice(0, 8));
-  bandPage(app, {
+  board(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Year ${g.year}</span><span>${esc(g.region)}, ${plural(squad.length, 'runner')}</span>`,
-    title: esc(g.name), head: `<p class="lead">Reputation ${Math.round(g.rep)}. ${lead}</p>`, pageCls: 'hub', screen: 'coach-office',
-    body: `<div style="display:grid;gap:20px;align-content:start">${flash ? flashHtml(flash, ' id="flash" style="border-color:var(--ink)"') : ''}
-        ${squad.length > 1 ? `<div class="kc-tabs" role="tablist">${squad.map((x) => `<button role="tab" aria-selected="${x.id === sel}" class="${x.id === sel ? 'on' : ''}" data-sel="${x.id}"><b>${esc(shortName(x.c.ath))}</b><small>${esc(athStatus(x))}</small></button>`).join('')}</div>` : ''}
-        ${e ? athCard(e) : ''}${runPanel(g, act, over)}
-        <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${diary.map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">Y${l.y}</span></p>`).join('')}</div></div></div>
-      <div style="display:grid;gap:20px;align-content:start">${groupPanel(g)}${e ? athPanels(e) : ''}${alumniPanel(g)}<div class="btn-row"><button class="btn small ghost" data-act="quit">Stop coaching</button></div></div>`,
+    title: esc(g.name), head: `<p class="lead">Reputation ${Math.round(g.rep)}. ${lead}</p>`, screen: 'coach-office',
+    parts: [['now', 'Now'], ['group', 'Group'], ...(e ? [/** @type {const} */ (['more', 'More'])] : []), ['notes', 'Notes']], start: !!flash,
+    body: cols('c-week', [`${flash ? pins(flashHtml(flash, ' id="flash"')) : ''}
+        ${squad.length > 1 ? pin('', `<div class="kc-tabs" role="tablist">${squad.map((x) => `<button role="tab" aria-selected="${x.id === sel}" class="${x.id === sel ? 'on' : ''}" data-sel="${x.id}"><b>${esc(shortName(x.c.ath))}</b><small>${esc(athStatus(x))}</small></button>`).join('')}</div>`, { part: 'now' }) : ''}
+        ${e ? part(athCard(e), 'now') : ''}${part(alumniPanel(g), 'group')}`,
+      `${pin('Diary', `<div class="log">${diary.map((l) => `<p class="${l.kind}">${esc(l.text)} <small>Y${l.y}</small></p>`).join('')}</div>`, { part: 'notes', c: 'y' })}
+      ${part(groupPanel(g), 'group')}${e ? part(athPanels(e), 'more') : ''}<div class="pin" data-part="group">${lk('data-act="quit"', 'Stop coaching')}</div>`]),
+    foot: runPanel(g, act, over),
   });
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
   officeHandlers(app, g, e);

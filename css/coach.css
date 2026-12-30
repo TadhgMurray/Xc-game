@@ -53,8 +53,6 @@
 .kc-form { font-size: 15px; margin: 0 0 14px; padding: 4px 0 4px 12px; border-left: 4px solid var(--mute); }
 .kc-form.good { border-left-color: var(--good); }
 .kc-form.bad { border-left-color: var(--flag); }
-.kc-run { display: grid; gap: 10px; }
-.kc-run .selline { margin: 0; }
 .kc-skip { min-height: 28px; padding: 2px 8px; font-size: 14px; margin-left: 6px; vertical-align: 1px; }
 
 /* ---------- race day ---------- */
