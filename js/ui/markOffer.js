@@ -18,9 +18,10 @@ export function nameIn(box) {
 }
 /** @param {HTMLElement} el an empty box on the results @param {Ran} ran */
 export async function offerMark(el, { race, o, l, day, same }) {
+  if (race.course.own && !(await import('../net/courses.js')).sharedId(race.course.id)) return; // (one that isn't up for everyone has no board)
   const key = same ?? (day == null ? keyOfRace(race) : dayKey(day)), m = mine();
   if (m.on === false) return;
-  const wx = same || day != null || race.course.track ? null : wxOf(race), wk = wx ? wxKey(key, wx) : '';
+  const wx = same || day != null || race.course.track || race.course.own ? null : wxOf(race), wk = wx ? wxKey(key, wx) : '';
   const [b, wb] = await Promise.all([board(key), wk ? board(wk) : null]);
   /** where it comes, among all and among those in its weather @param {number} all @param {number} in_ */
   const said = (all, in_) => [all ? `${ordinal(all)} of all players${same ? ', same runner' : ''}` : '', in_ && wx ? `${ordinal(in_)} ${all ? '' : 'of all players '}${IN_WX[wx]}` : ''].filter(Boolean).join(', ');

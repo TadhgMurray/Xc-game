@@ -1,0 +1,25 @@
+/* Everyone's courses (js/ui/community.js): the list, a course's page, and sharing one. */
+.page-in.cx { display: block; max-width: 1180px; }
+.cx [hidden] { display: none; }
+.cx .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 34px; padding: 6px 14px; }
+.cx .set { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .cx .set > span { font-weight: 700; color: var(--head); margin-right: 6px; font-size: 15px; }
+.cx .w, .cx-ask .w { appearance: none; font: 600 16px/1.2 var(--text); min-height: 40px; padding: 9px 10px; background: none; border: 0; color: inherit; cursor: pointer; } .cx .w:hover, .cx-ask .w:hover { background: #0000000f; } .cx .w.on, .cx-ask .w.on { background: #2a6a2c; color: #fff; }
+.cx .w:focus-visible, .cx-ask .w:focus-visible, .cx .card:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+.cx .bar input, .cx .in { font: 600 16px var(--text); min-height: 40px; padding: 8px 2px; border: 0; border-bottom: 2px solid var(--head); border-radius: 0; box-shadow: none; appearance: none; background: none; width: 190px; color: #22293a; } .cx .bar input { margin-left: auto; }
+.cx .bar input::placeholder { color: #6b6250; opacity: 1; }
+.cx .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; } .cx .mp { position: relative; aspect-ratio: 1.75; display: block; background: #6c8a40; } .cx .mp canvas, .cx .hill canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cx .card { appearance: none; display: block; width: 100%; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .cx .card:hover .tx { background: #0000000a; }
+.cx .tx { display: block; padding: 11px 14px 13px; border-top: 3px solid var(--edge); } .cx .tx b { display: block; font-size: 18px; line-height: 1.25; color: var(--head); overflow-wrap: anywhere; } .cx .tx small, .cx .sm { display: block; font-size: 14.5px; line-height: 1.4; color: #5c5240; }
+.cx .wk { display: grid; grid-template-columns: 1.5fr 1fr; } .cx .wk .mp { aspect-ratio: 2.35; } .cx .wk .tx { border-top: 0; border-left: 3px solid var(--edge); padding: 18px 20px; display: flex; flex-direction: column; }
+.cx .wk .acts { margin-top: auto; } .cx .wk h3 { margin: 2px 0 6px; font: 400 40px/1 var(--lcd); color: var(--head); overflow-wrap: anywhere; } .cx .wkt { font-weight: 700; color: #2f5a2b; }
+.cx .two { display: grid; grid-template-columns: 1.55fr 1fr; gap: 0 26px; align-items: start; } .cx .mpb .mp { aspect-ratio: 1.45; } .cx .hill { position: relative; height: 104px; background: #141a2c; border-top: 3px solid var(--edge); }
+.cx .pad { padding: 14px 16px 16px; } .cx .pl-h + .pad { padding-top: 0; } .cx .pad p { margin: 0 0 10px; } .cx .pad .cx-far { font-weight: 700; font-size: 18px; } .cx .no { color: var(--flag2); font-weight: 600; } .cx p.no:empty { display: none; } .cx .out { margin: 0 -10px 6px; }
+.cx table { width: 100%; border-collapse: collapse; font-size: 16px; } .cx td { padding: 7px 0; border-top: 1px dashed var(--rule); overflow-wrap: anywhere; } .cx tr:first-child td { border-top: 0; } .cx td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: normal; } .cx td:first-child { width: 34px; color: #5c5240; }
+.cx tr.me td { background: #2a6a2c; color: #fff; } .cx tr.me td:first-child { padding-left: 8px; width: 42px; } .cx tr.me td:last-child { padding-right: 8px; }
+.cx .acts { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin-top: 6px; }
+.cx label.ag { display: flex; gap: 16px; font-size: 16px; line-height: 1.4; margin: 14px 0; padding: 4px 0; cursor: pointer; } .cx label.ag input { width: 22px; height: 22px; accent-color: #2a6a2c; flex: none; margin: 0; }
+.cx-ask { display: grid; justify-items: start; gap: 2px; margin: 0 -10px 16px; }
+@media (max-width: 800px) {
+  .cx .grid, .cx .two, .cx .wk { grid-template-columns: minmax(0, 1fr); } .cx .wk .tx { border-left: 0; border-top: 3px solid var(--edge); padding: 12px 14px 14px; } .cx .wk .acts { margin-top: 12px; }
+  .cx .bar { display: block; padding: 4px; } .cx .bar .set > span { min-width: 62px; padding-left: 8px; margin: 0; } .cx .w { padding: 9px 8px; } .cx .bar input { margin: 6px 10px 10px; width: calc(100% - 20px); }
+}

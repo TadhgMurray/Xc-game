@@ -172,3 +172,15 @@ test('the game\'s own courses can all be raced, and no two are the same', () => 
   }
   assert.equal(ids.size, STARTERS.length); assert.equal(races.size, STARTERS.length);
 });
+
+test('a room on a made course: everyone builds the same one from its code, and the open list doesn\'t say its name', async () => {
+  const [P, { cleanListing }, { CHECKS, buildMpRace, raceCheck }] = await Promise.all([import('../js/net/protocol.js'), import('../js/net/directory.js'), import('../js/ui/quickMulti.js')]);
+  const doc = made(4), own = encodeCourse(doc), setup = P.cleanSetup({ kind: 'xc', place: 'vcp', own, div: 'hsB', ev: 0, field: 'dual', seed: 5 }, CHECKS), id = lend(doc).id;
+  assert.equal(setup?.place, id); assert.equal(setup?.own, own); assert.deepEqual(P.cleanSetup(setup, CHECKS), setup);
+  assert.equal(P.cleanSetup({ ...setup, own: 'junk', place: 'nowhere' }, CHECKS), null); assert.equal(P.cleanSetup({ ...setup, own: undefined }, CHECKS), null, 'its id alone is not enough');
+  const pl = ['a', 'b'].map((x) => ({ pid: `p${x}`, name: x, kit: 'red', level: 'star', str: 'allround', ready: true, host: x === 'a' }));
+  const [r1, r2] = [0, 1].map((i) => buildMpRace(setup, pl, pl[i].pid));
+  assert.equal(raceCheck(r1), raceCheck(r2)); assert.equal(r1.course.id, id); assert.equal(r1.D, factsOf(doc).D);
+  const x = { v: P.PROTO, pid: 'pa', code: 'ABCD', nm: '', host: 'A', kind: 'xc', place: P.MADE, div: 'hsB', ev: 0, field: 'dual', n: 1, max: 9, ph: 'lobby', s: 1 };
+  assert.equal(cleanListing(x, CHECKS)?.place, P.MADE); assert.equal(cleanListing({ ...x, place: id }, CHECKS), null);
+});

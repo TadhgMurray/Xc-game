@@ -120,6 +120,8 @@ export function marksApi({ dir, numbers, made = { up: () => null, landed() {} },
   // --- the calls ------------------------------------------------------------------------------------
   /** the best on a course somebody made, in any division @param {string} race @param {number} D */
   const best = (race, D) => Object.keys(DIVISIONS).reduce((t, d) => Math.min(t, boards.get(`o|${race}|${d}|${D}`)?.rows[0]?.t ?? Infinity), Infinity);
+  /** the divisions with times on it @param {string} race @param {number} D */
+  const divs = (race, D) => Object.keys(DIVISIONS).filter((d) => boards.get(`o|${race}|${d}|${D}`)?.rows.length);
   /** and all of its boards taken away @param {string} race */
   function drop(race) {
     for (const B of [...boards.values()]) if (raceOn(B.key) === race) { boards.delete(B.key); kin.delete(anyRoute(B.key)); gone(at('boards', sha(B.key).slice(0, 32) + '.json')); }
@@ -173,7 +175,7 @@ export function marksApi({ dir, numbers, made = { up: () => null, landed() {} },
   }
   void work();
   return {
-    queued, best, drop,
+    queued, best, divs, drop,
     /** @returns {[number, object] | null} */
     route(p, M, url, b, ip, uid) {
       const q = (k) => url.searchParams.get(k);

@@ -476,6 +476,7 @@ export function showResults(app, race, o = {}) {
   if (o.chute) chuteClicks(o.chute);
   if (o.press) pressClicks(race, o.press);
   const { ran } = o;
+  if (race.course.own && race.player?.time != null) void import('../net/courses.js').then((m) => m.raced(race, ran ?? null)).catch(() => {});
   if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };
   if (awards) {

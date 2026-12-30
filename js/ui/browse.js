@@ -28,7 +28,7 @@ const LOOKING = '<p class="pl-row"><span class="mp-spin"></span>Looking for race
 function describe(x) {
   const c = courseById(x.place), D = DIVISIONS[x.div], trk = x.kind === 'track';
   const field = onlineFields(D.tier, trk, c).find((f) => f.k === x.field)?.label ?? '';
-  return { title: x.nm || `${x.host}'s race`, host: x.host, where: c?.name ?? '', race: `${D.label}${trk ? `, ${eventName(x.ev)}` : ''}`,
+  return { title: x.nm || `${x.host}'s race`, host: x.host, where: c?.name ?? 'A course a player made', race: `${D.label}${trk ? `, ${eventName(x.ev)}` : ''}`,
     short: D.short, field };
 }
 /** @param {Listing} x @param {string} q */

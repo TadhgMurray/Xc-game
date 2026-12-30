@@ -104,7 +104,7 @@ export function coursesApi({ dir, now, limited, log = () => {}, changed = () => 
   }
   /** @param {any} b @param {string[]} ids @param {string} ip @returns {Said} */
   function share(b, ids, ip) {
-    if (b.agree !== true) return [400, { error: 'Tick the box first.' }];
+    if (b.agree !== true) return [400, { error: 'Check the box first.' }];
     const by = shownName(b.by);
     if (!by || !okName(by)) return [400, { error: 'Pick another name.' }];
     const got = typeof b.code === 'string' && b.code.length <= LONGEST ? decodeCourse(b.code) : { bad: 'That isn\'t a course code.' };
@@ -136,7 +136,7 @@ export function coursesApi({ dir, now, limited, log = () => {}, changed = () => 
   /** @param {Rec} r @param {string[]} ids @param {any} b @param {string} ip @param {string} what @returns {Said | null} */
   function touch(r, ids, b, ip, what) {
     const mine = ids.includes(r.owner), liked = r.likes.some((x) => ids.includes(x));
-    if (what === 'see') return [200, { ...fast(r), mine, liked, ...(r.state ? { hidden: true } : {}) }];
+    if (what === 'see') return [200, { ...fast(r), divs: marks?.divs(r.race, r.D) ?? [], mine, liked, ...(r.state ? { hidden: true } : {}) }];
     if (what === 'down') {
       if (!mine) return [403, { error: 'That course isn\'t yours.' }];
       // (one with reports against it can't be put up afresh to be rid of them)

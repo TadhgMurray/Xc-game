@@ -7,6 +7,9 @@ import { pickedDistance } from '../sim/distances.js';
 import { routeVersion } from '../sim/route.js';
 import { esc, RNG, clamp, hashStr } from '../util.js';
 import { DIVISIONS, TRACK_EVENTS, courseById } from '../data/courses.js';
+import { decodeCourse } from '../game/ownCode.js';
+import { canRace } from '../game/ownCheck.js';
+import { lend } from '../game/ownStore.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
@@ -45,7 +48,9 @@ export const PEOPLE_FIELD = { k: /** @type {const} */ ('people'), label: 'Only p
 /** @typedef {Field | typeof PEOPLE_FIELD} OnlineField */
 /** @param {Tier} tier @param {boolean} trk @param {Course | null | undefined} c @returns {OnlineField[]} */
 export const onlineFields = (tier, trk, c) => [...fieldsFor(tier, trk, c), PEOPLE_FIELD];
-export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor });
+/** a made course from its code, known from then on by its id @param {string} code */
+const ownIn = (code) => { const r = decodeCourse(code); return 'doc' in r && canRace(r.doc) ? lend(r.doc).id : ''; };
+export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor, own: ownIn });
 
 /**
  * a fair runner for the level: ratings set, not rolled, then the chosen strength (as quick.js)

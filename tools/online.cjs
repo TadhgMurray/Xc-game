@@ -1,12 +1,12 @@
 // An online race between real tabs, over the local relay with a slow link put in its way, or straight from tab to tab with messages lost:
 // the same results in every tab, and how evenly each is shown it.
 //
-//   node tools/online.cjs [--speed 8] [--delay 100] [--jitter 40] [--lose 0.02] [--net relay|local] [--tabs 3] [--ev 0] [--place vcp] [--slow 0]
+//   node tools/online.cjs [--speed 8] [--delay 100] [--jitter 40] [--lose 0.02] [--net relay|local] [--tabs 3] [--ev 0] [--place vcp] [--made chapel-hill] [--slow 0]
 //                         [--full 1] [--cuts standard] [--wx random|rain|snow] [--shots dir] [--w 1280 --h 720] [--ask 0]
 //                         [--then leave|hide|late|host|alone|hostalone|reload|hostreload]
 //
 // delay: ms one way. lose: over the relay (TCP) a lost piece comes late and holds up those after it; tab to tab it is gone.
-// ev: a track event in meters (with --place hayward). slow: the last tab's thread this many times slower. ask: an open race where the
+// made: one of the game's own made courses, its code sent to the room. ev: a track event in meters (with --place hayward). slow: the last tab's thread this many times slower. ask: an open race where the
 // second tab asks for this speed on the way, and the others agree. then, once it is on: the last tab is
 // closed, or put in the background for 6 s, or one more comes in late, or the host's tab is closed,
 // or every tab but the last (or but the host's) is closed, or the last tab's (or the host's) page is loaded again and has its runner back. No GPU here: what is drawn is counted, not made (tools/perf.cjs).
@@ -34,7 +34,8 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
   const relay = await startRelay({ port: 0, host: '127.0.0.1' }), pipe = await slowPipe(relay.port, delay, jitter, lose), S = await serve(opt('root', '.'));
   const b = await chromium.launch(), cx = await b.newContext({ viewport: { width: N('w', 1280), height: N('h', 720) } });
   await cx.route(/googleapis|gstatic/, (x) => x.abort());
-  const ev = N('ev', 0), setup = { kind: ev ? 'track' : 'xc', place: opt('place', ev ? 'hayward' : 'vcp'), div: 'hsB', ev, field: opt('field', 'inv'), weather: 'live', ...(opt('wx', '') ? { wx: opt('wx') } : {}), seed: 1, speed, ...(opt('cuts', '') ? { cuts: opt('cuts', '') } : {}), ...(N('full', 1) ? { full: true } : {}) };
+  const made = opt('made', '') && (await import(path.resolve(__dirname, '../js/data/starterCourses.js'))).STARTERS.find((x) => x.id === opt('made')).code;
+  const ev = N('ev', 0), setup = { ...(made ? { own: made } : {}), kind: ev ? 'track' : 'xc', place: opt('place', ev ? 'hayward' : 'vcp'), div: 'hsB', ev, field: opt('field', 'inv'), weather: 'live', ...(opt('wx', '') ? { wx: opt('wx') } : {}), seed: 1, speed, ...(opt('cuts', '') ? { cuts: opt('cuts', '') } : {}), ...(N('full', 1) ? { full: true } : {}) };
   await cx.addInitScript(patch, [1, !shots]);
   // (a tab put away gets no frames, and its timers once a second)
   await cx.addInitScript(() => {

@@ -5,6 +5,8 @@
 import { esc, store } from '../util.js';
 import { COURSES, TRACKS, DIVISIONS, courseById, eventName, xcDist } from '../data/courses.js';
 import { evMeters, evShort } from '../data/events.js';
+import { encodeCourse } from '../game/ownCode.js';
+import { ownCourses } from '../game/ownStore.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { WEATHERS, wxAt, wxChoices } from '../sim/forecast.js';
 import { HOURS, PICKS, clockText, hourOfSetup, startTime } from '../data/hours.js';
@@ -315,6 +317,12 @@ async function hostRace(app, me, { pub = false } = {}) {
   if (!S.lobby.setup) S.setSetup(defaultSetup());
   goLobby(app, S);
 }
+/** A race of your own on this course, from its page (community.js). @param {App} app @param {string} id */
+export function hostOn(app, id) {
+  const s = newSetup(mine().setup ?? defaultSetup(), 'kind', 'xc');
+  store.set(MY, { ...mine(), setup: newSetup(s, 'place', id) });
+  void hostRace(app, myself());
+}
 /** @param {App} app @param {Me} me @param {string} code @param {{ quick?: string[] | null, pid?: string, key?: string }} [o] */
 async function joinRace(app, me, code, { quick = null, pid, key } = {}) {
   saveMe(me);
@@ -463,11 +471,18 @@ function foundCourses(find) {
 const speedOf = (S) => speedRow(setupOf(S.lobby), S.list(), fieldSize(setupOf(S.lobby), /** @type {Player[]} */ (S.list())));
 /** the weather it is set to: settled, random, or one picked (random again on a course where that never comes) @param {Setup} s */
 const wxShown = (s) => (s.weather === 'settled' ? 'settled' : wxAt({ id: s.place }, s.wx) ?? 'random');
+/** @param {import('./screenTypes.js').Course[]} L @param {string} on */
+const options = (L, on) => L.map((x) => `<option value="${x.id}" ${x.id === on ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+/** your own courses, and one of everyone's when the race is on it, above the rest @param {Setup} s */
+function ownPart(s) {
+  const own = ownCourses(), at = courseById(s.place), L = at?.own && !own.includes(at) ? [at, ...own] : own;
+  return L.length ? `<optgroup label="Players' courses">${options(L, s.place)}</optgroup>` : '';
+}
 /** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
   const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => setRow(k, label, opts.find((o) => o[0] === on)?.[1] ?? '', `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`, setupRow);
-  const place = `${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="seg" data-s="place" id="lb-found"></div>`}<label class="pl-row sel"><b>${trk ? 'All stadiums' : 'All courses'}</b><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+  const place = `${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="seg" data-s="place" id="lb-found"></div>`}<label class="pl-row sel"><b>${trk ? 'All stadiums' : 'All courses'}</b><select id="lb-place">${trk ? '' : ownPart(s)}${options(trk ? TRACKS : COURSES, s.place)}</select></label>`;
   const name = or(S.lobby.name, `${meOf(S).name}'s race`);
   return `<div class="mp-set">
     ${seg('kind', 'Sport', [['xc', 'Cross country'], ['track', 'Track']], trk ? 'track' : 'xc')}
@@ -495,6 +510,8 @@ function newSetup(cur, k, v) {
   else if (k === 'wx') Object.assign(s, v === 'settled' ? { weather: 'settled', wx: 'random' } : { weather: 'live', wx: v });
   else if (k === 'rules') { if (v === 'cuts') s.cuts = 'standard'; else delete s.cuts; }
   else Object.assign(s, { [k]: v });
+  const made = s.kind === 'track' ? null : courseById(s.place)?.own;
+  if (made) s.own = encodeCourse(made); else delete s.own;
   if (s.kind !== 'track') { const c = courseById(s.place); s.ev = 0; if (!c || !s.dist || !distancesOf(c).includes(s.dist)) delete s.dist; }
   else {
     delete s.dist;
