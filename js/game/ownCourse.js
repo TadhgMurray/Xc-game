@@ -55,7 +55,7 @@ export const PROPS = [{ label: 'Fans', k: 'fans', r: 3, set: 'race' }, { label: 
   { label: 'Boulder', k: 'rock', r: 1.8, set: 'park' }, { label: 'Picnic table', k: 'table', r: 1.2, set: 'park' }, { label: 'Lamp', k: 'l', r: 0.5, set: 'park' }, { label: 'Playground', k: 'Y', r: 7, set: 'park' }, { label: 'Soccer goal', k: 'K', r: 4, set: 'park' }, { label: 'Fountain', k: 'fountain', r: 3, set: 'park' }];
 /** what the land itself can be off the line. lay: how it is laid (render/mapped.js), col: its color
  * @type {{ label: string, lay: number, col: string }[]} */
-export const AREAS = [{ label: 'Mowed', lay: 2, col: '#79a848' }, { label: 'Long grass', lay: 2, col: '#a59a55' }, { label: 'Dirt', lay: 1, col: '#96714a' }, { label: 'Sand', lay: 1, col: '#dcc48c' }, { label: 'Gravel', lay: 1, col: '#a9a294' }, { label: 'Paved', lay: 0, col: '#6d6f73' }, { label: 'Plowed', lay: 1, col: '#6b4c33' }, { label: 'Flowers', lay: 2, col: '#b98fae' }];
+export const AREAS = [{ label: 'Mowed', lay: 2, col: '#79a848' }, { label: 'Long grass', lay: 2, col: '#a59a55' }, { label: 'Dirt', lay: 1, col: '#96714a' }, { label: 'Sand', lay: 1, col: '#dcc48c' }, { label: 'Gravel', lay: 1, col: '#a9a294' }, { label: 'Paved', lay: 0, col: '#6d6f73' }, { label: 'Plowed', lay: 1, col: '#6b4c33' }, { label: 'Flowers', lay: 2, col: '#7f9a4c' }];
 export const GOING = [{ label: 'Firm', mud: 0.05 }, { label: 'Normal', mud: 0.25 }, { label: 'Soft', mud: 0.5 }, { label: 'Heavy', mud: 0.85 }];
 export const ROLLS = ['Flat', 'Gentle', 'Rolling', 'Hilly'];
 /** the most of each; race and lap in meters */

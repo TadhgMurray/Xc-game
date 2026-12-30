@@ -18,7 +18,7 @@
  * @property {string} [roof]
  */
 /** @typedef {import('../sim/types.js').Course} SceneCourse */
-/** @typedef {{ type: string, at: number, len?: number }} SceneFeature */
+/** @typedef {{ type: string, at: number, len?: number, log?: boolean, leap?: boolean }} SceneFeature */
 /** @typedef {import('../sim/track.js').Track} SceneTrack */
 /**
  * @typedef {object} WeatherState

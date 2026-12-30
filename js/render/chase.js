@@ -24,7 +24,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { ropeHex } from './snow.js';
-import { spectator, standing, drawHall, hay, mill, trackFinish, clockAt, raceClock, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
+import { spectator, standing, drawHall, hay, log, mill, trackFinish, clockAt, raceClock, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
 import { aimFly } from './flyCam.js';
@@ -2738,7 +2738,7 @@ export class ChaseView {
       case 'rope': return rope(this, ctx, it, F.fog);
       case 'km': return kmPost(this, ctx, it.s, it.n);
       case 'lamp': return lamp(this, ctx, it.s, it.side);
-      case 'hay': return hay(this, ctx, it.f.at, F.fog);
+      case 'hay': return it.f.log ? log(this, ctx, it.f.at, F.fog) : hay(this, ctx, it.f.at, F.fog);
       case 'mill': return mill(this, ctx, it.f, F.fog);
       case 'sprint': sprintArt.thing?.(this, ctx, it, F.fog); return;
       case 'mast': case 'board': case 'cage': case 'wbar': case 'steeple': return prop(this, ctx, it, F.fog);

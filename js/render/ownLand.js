@@ -3,7 +3,7 @@
 // the same hills, with woods here and there.
 
 import { clamp, RNG } from '../util.js';
-import { BUILDINGS, FENCES, LAND, cornersOf, fromHouse, fromShore, heightOf, inWoods, lineOf, shoreOf } from '../game/ownCourse.js';
+import { AREAS, BUILDINGS, FENCES, PROPS, LAND, cornersOf, fromHouse, fromShore, heightOf, inWoods, lineOf, shoreOf } from '../game/ownCourse.js';
 import { LOOKS } from '../game/ownLooks.js';
 import { buildPlan } from '../sim/plan.js';
 import { Track } from '../sim/track.js';
@@ -35,11 +35,22 @@ export function landOf(course) {
   const O = {
     roads: [], blds: doc.blds.map((b) => { const B = BUILDINGS[b[2]]; return [B.h, ...flat(cornersOf(b)), B.look]; }),
     water: doc.ponds.map((p) => { const s = flat(shoreOf(p)); return [1, s.length / 2, ...s]; }),
-    fences: doc.fences.map((f) => { const F = FENCES[f[4]]; return [F.k, F.h, ...flat([[f[0], f[1]], [f[2], f[3]]])]; }),
+    fences: [...doc.fences.map((f) => { const F = FENCES[f[4]]; return [F.k, F.h, ...flat([[f[0], f[1]], [f[2], f[3]]])]; }),
+      // (its degrees go around as the doc's do, y down: the world's y is up. A lone letter's third number is how tall it is, the others' how much room it needs)
+      ...doc.props.filter((p) => PROPS[p[2]].k !== 'fans').map((p) => { const { k: kind, r } = PROPS[p[2]]; return [kind, (360 - p[3]) % 360, ...flat([[p[0], p[1]]]), ...(kind.length > 1 ? [r * 0.7] : [])]; })],
+    ...(doc.areas.length ? { mapped: { WAYS: [], LINES: [], THINGS: [], AREAS: doc.areas.flatMap((a) => { const A = AREAS[a[3]]; return [[A.lay, A.col, 0, ...flat(shoreOf([a[0], a[1], a[2], 1, 0], 1, 28))], ...(A.label === 'Flowers' ? bedsOf(a).map((b) => [A.lay, b.col, 0, ...flat(b.p)]) : [])]; }) } } : null),
   };
   return { L: { x0, y0, z0: look.alt + z0, step: CELL, nx, ny, nt: T.length / 9, box: [x0, y0, x0 + nx * CELL, y0 + ny * CELL] }, D, T, O, B: null };
 }
 
+/** flowers, in little beds of a color each @param {number[]} a @returns {{ col: string, p: [number, number][] }[]} */
+function bedsOf([x, y, r]) {
+  const g = new RNG(x * 131 + y), n = Math.round(clamp(r * r * 0.12, 14, 120));
+  return Array.from({ length: n }, () => {
+    const t = g.range(0, 6.283), q = r * 0.86 * Math.sqrt(g.next()), s = g.range(0.3, 0.9), cx = x + Math.cos(t) * q, cy = y + Math.sin(t) * q;
+    return { col: g.pick(['#d4567f', '#e3b93a', '#8d62b5', '#e8e2d0', '#cf4a3a']), p: Array.from({ length: 7 }, (_, i) => /** @type {[number, number]} */ ([cx + Math.cos((i / 7) * 6.283) * s * g.range(0.7, 1.3), cy + Math.sin((i / 7) * 6.283) * s * g.range(0.7, 1.3)])) };
+  });
+}
 /** The trees: the woods' own, those set down alone, and the country's past the land drawn on. @param {OwnDoc} doc @param {import('../game/ownLooks.js').Look} look
  * @param {{ x0: number, x1: number, y0: number, y1: number }} box in the doc's meters @param {(x: number) => number} wx @param {(y: number) => number} wy @returns {Int16Array} */
 function treesOf(doc, look, box, wx, wy) {

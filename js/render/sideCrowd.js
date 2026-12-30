@@ -2,6 +2,7 @@
 // tape, distance boards, banners on the tapes near the start and finish, the starter's stand and
 // the team flags behind the start boxes. All are items the scene sorts with the runners.
 
+import { ownFans } from './ownFans.js';
 import { clamp, mix } from '../util.js';
 import { TALL, across, drawLetters, fitting, lettersOf } from './pixelLetters.js';
 import { drawSpectator, drawSpectatorFront } from './spectators.js';
@@ -45,9 +46,11 @@ function modeOf(umb, cheer) {
  */
 export function sideCrowd(sc, s0, s1, items) {
   const tr = sc.track, D = tr.D, st = sc.race.weather?.state();
+  const mine = sc.course?.own && sc.chase ? ownFans(sc.chase) : null;
   const raining = st ? st.rain > 0.12 : !!sc.wet, nearest = nearestRunner(sc, s0, s1);
   for (let m = Math.floor(s0) - 2; m < s1 + 2; m++) {
     if (m < -30 || m > D + 40 || sc.onBridge(m, 3)) continue;
+    for (const f of mine?.get(m) ?? []) { const d = tr.widthAt(m) + f.off, h = (/** @type {number} */ q) => hash(f.m, q), up = nearest(f.s) < 16 ? 0.42 + 0.5 * h(617) : h(614) * 0.6; if (f.side > 0 && sc.vd(m, d) <= sc.topDepth) items.push({ type: 'fan', s: f.s, d, pi: FAN_KIDS + Math.floor(h(613) * (FAN_PROTOS - FAN_KIDS)), mode: modeOf(-1, up), umb: -1, ph: h(618) * TAU, flag: null, draw: drawFan }); }
     const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
     const steep = tr.grade[tr.idx(s0m)] > 0.04, hot = (m < 150 || D - m < 350 ? 1 : 0) + (steep ? 0.8 * crowdLevel(sc.race) : 0) + (sc.press?.crowd ?? 0);
     const here = crowdHere(sc.race, tr.placeOf(Math.round(s0m)), { busy: false, steep: false, woods });

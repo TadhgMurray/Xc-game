@@ -335,6 +335,17 @@ export function hay(v, ctx, at, fog) {
     baleDetail(ctx, i, bilinear([f00, f10, f01, f11]), bilinear([f01, f11, b01, b11]), Math.abs(f10.x - f00.x));
   }
 }
+/** A log across the course, bark along it and its cut end where you can see one. @param {View} v @param {Ctx} ctx @param {number} at @param {Fog} fog */
+export function log(v, ctx, at, fog) {
+  const R = 0.26, hw = v.hw(at) + 0.5, K = 7, N = 6, Q = Array.from({ length: K + 1 }, (_, i) => { const t = (i / K) * Math.PI, s = at - Math.cos(t) * R; return { q: { a: v.at(s), z: v.z(s), s }, h: 0.04 + Math.sin(t) * R * 1.85 }; });
+  const pc = v.proj(...v.edge(Q[0].q, v.lat, 0)); if (!pc) return;
+  const C = ['#4a3827', '#5c4631', '#6f573d', '#806648', '#77603f', '#67513a', '#54402d'];
+  for (let i = K - 1; i >= 0; i--) for (let j = 0; j < N; j++) {
+    const u = -hw + (2 * hw * j) / N, w = u + (2 * hw) / N, a = Q[i], b = Q[i + 1];
+    v.poly(ctx, [v.edge(a.q, u, a.h), v.edge(a.q, w, a.h), v.edge(b.q, w, b.h), v.edge(b.q, u, b.h)], fog(C[(i + ((j * 5) % 3 === 0 ? 1 : 0)) % K], pc.d));
+  }
+  for (const s of [-1, 1]) if (s * v.lat < -0.1 * hw || Math.abs(v.lat) > hw) v.poly(ctx, Q.map(({ q, h }) => v.edge(q, s * hw, h)), fog('#c9a775', pc.d));
+}
 /**
  * One bale's shading, straw and twine: fr maps the front face, tp the top; wpx is its width on screen.
  * @param {Ctx} ctx @param {number} i @param {(u: number, v: number) => [number, number]} fr

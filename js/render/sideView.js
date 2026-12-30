@@ -17,6 +17,7 @@ import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './
 import { placeLandmarks } from './landmarks.js';
 import { misty, mistOn } from './mist.js';
 import { drawSun, sunSky } from './sunLight.js';
+import { ownFans } from './ownFans.js';
 import { crowdHere } from '../sim/crowd.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
@@ -806,6 +807,7 @@ function balesIn(sc, s0, s1) {
   const bales = [];
   for (const f of tr.features) {
     if (f.type !== 'hay' || f.at < s0 - 3 || f.at > s1 + 3) continue;
+    if (f.log) { bales.push({ s: f.at, dep: tr.widthAt(f.at) / 2, draw: (/** @type {Ctx} */ ctx) => sideLog(sc, ctx, f.at) }); continue; }
     for (let l = tr.widthAt(f.at) - 1.1, i = 0; l > -0.5; l -= 1.22, i++) {
       bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
     }
@@ -816,6 +818,13 @@ function balesIn(sc, s0, s1) {
   return bales.sort((a, b) => b.dep - a.dep);
 }
 
+/** a log across it, end on @param {Scene} sc @param {Ctx} ctx @param {number} at */
+function sideLog(sc, ctx, at) {
+  const w = sc.track.widthAt(at), R = 0.27, E = [w + 0.4, -0.4].map((d) => { const k = sc.depthScale(sc.vd(at, d)) * sc.ppm; return { x: sc.sx(at), y: sc.ly(at, d) - R * k, r: R * k }; }), [f, n] = E;
+  poly(ctx, 'rgba(30,25,10,0.28)', f.x - f.r, f.y + f.r, f.x + f.r - sc.sunDir * f.r, f.y + f.r, n.x + n.r - sc.sunDir * n.r, n.y + n.r, n.x - n.r, n.y + n.r);
+  poly(ctx, '#5f4933', f.x - f.r, f.y, f.x + f.r, f.y, n.x + n.r, n.y, n.x - n.r, n.y); poly(ctx, '#7a6046', f.x - f.r * 0.6, f.y - f.r * 0.8, f.x + f.r * 0.6, f.y - f.r * 0.8, n.x + n.r * 0.8, n.y - n.r * 0.5, n.x - n.r * 0.8, n.y - n.r * 0.5);
+  for (const [r, c] of /** @type {[number, string][]} */ ([[1, '#5f4933'], [0.86, '#c9a775'], [0.5, '#b8935f'], [0.2, '#a27d4d']])) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * r, 0, TAU); ctx.fill(); }
+}
 /** a hay bale across the course @param {Scene} sc @param {Ctx} ctx @param {Bale} b */
 function bale(sc, ctx, b) {
   if (b.draw) { b.draw(ctx); return; }
@@ -967,6 +976,8 @@ function nearItems(sc, s0, s1) {
         H1(m, 98) >= 0.32 * sc.theme.crowd * crowdHere(sc.race, c, { busy: false, steep: false, woods: false })) continue;
     items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: sc.fan(m + 5000) });
   }
+  const mine = sc.course.own && sc.chase ? ownFans(sc.chase) : null;
+  if (mine) for (let m = Math.max(0, Math.floor(s0) - 3); m < s1 + 3; m++) for (const f of mine.get(m) ?? []) if (f.side < 0 && f.off < 6) items.push({ k: 'fan', s: f.s, d: -Math.max(1.2, f.off), sp: sc.fan(f.m) });
   return items.sort((a, b) => b.d - a.d);
 }
 

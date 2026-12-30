@@ -4,6 +4,7 @@
 //
 // A lap run again has other people at the same place: there is whoever the lens passes next, so nobody changes but behind it.
 
+import { ownFans } from './ownFans.js';
 import { clamp } from '../util.js';
 import { barrier, standing, tentPeople } from './chaseProps.js';
 import { job, restWorkers, wait } from './buildPool.js';
@@ -73,13 +74,14 @@ export function* standSteps(v) {
   const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
   const put = (it, at, r, when) => { if (it.k !== 'mill' && it.k !== 'hay' && it.k !== 'lamp') it.on = at; L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
-  const same = yield* sameGround(v);
+  const same = yield* sameGround(v), mine = ownFans(v);
   yield;
   for (let m = 0; m <= D + 40; m++) {
     if (m % 50 === 49) yield; // (a couple of milliseconds: what the workers send back meanwhile waits on it)
     const one = /** @type {any[]} */ ([]);
     v.alongAt(one, m, bridges);
     if (scn && m >= 1 && m < D + 30) one.push(...scn.crowdAt(m));
+    if (mine) for (const f of mine.get(m) ?? []) if (f.once) one.push({ k: 'fan', s: f.s, m: f.m, side: f.side, off: f.off, kept: true });
     if (!one.length) continue;
     const when = turns(same, m);
     for (const it of one) {

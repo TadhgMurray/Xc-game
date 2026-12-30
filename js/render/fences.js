@@ -2,6 +2,7 @@
 // standing on the ground as drawn, open wherever the race goes through.
 
 import { rgbOf } from './solids.js';
+import { isOwn, ownThing } from './ownProps.js';
 import { bleachers, yardClear, playPiece, yardLine, yardThing } from './yard.js';
 
 /** @typedef {import('./solids.js').P3} P3 */
@@ -27,6 +28,7 @@ export function* fenceSteps(S, list, land, clear) {
     if (kind === 'L') { const [x, y, l, w] = c; if ([-1, -0.5, 0, 0.5, 1].every((t) => clear(x + Math.cos((h * Math.PI) / 180) * l * t, y + Math.sin((h * Math.PI) / 180) * l * t, w + 0.8))) bleachers(S, (h * Math.PI) / 180, [x, y, 0], l, w, land, i, false); continue; }
     if ('vxXBG'.includes(kind)) { yardLine(S, kind, h, c, land, clear, i); yield; continue; }
     if (kind === 'y') { playPiece(S, h, c, land, clear, i); if (!(++n % 8)) yield; continue; }
+    if (kind.length > 1) { if (isOwn(kind) && clear(c[0], c[1], c[2] ?? 1)) ownThing(S, kind, h, c[0], c[1], land, i); if (!(++n % 12)) yield; continue; }
     if (kind in YARD && c.length < 4) { if (yardClear(kind, (h * Math.PI) / 180, c[0], c[1], clear)) {
       yardThing(S, kind, (h * Math.PI) / 180, [c[0], c[1], land(c[0], c[1])], i, land, c[2]);
       if (LOW.has(kind)) for (const f of S.cur.faces) f.fine = true; // (a few pixels past half a kilometer: drawn no further than the rails are)
