@@ -128,7 +128,7 @@ const CONTINUE = [
 // older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
   ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'High school or college'],
-  ['quick', 'Quick race', 'Pick a course and go'], ['track', 'Track and field', 'Sprints, hurdles, jumps and throws'],
+  ['quick', 'Quick race', 'Pick a course and go'], ['track', 'Track and field', 'Sprints, jumps and throws'],
   ['multi', 'Race friends', 'One screen or online'], ['creator', 'Course creator', 'Draw your own and race it'],
   ['atlas', 'Course atlas', 'Maps of every course'], ['records', 'Records', 'Your PRs and top 10s'],
 ];
@@ -343,8 +343,8 @@ const attract = {
     // off at the waist; the panel's height changes with the screen and with what the menu holds
     const wrap = $('.title-wrap');
     const fit = () => {
-      scene.insetBottom = wrap ? Math.min(window.innerHeight * 0.8,
-        wrap.getBoundingClientRect().height + 6) : window.innerHeight * 0.3;
+      const h = wrap?.getBoundingClientRect().height ?? window.innerHeight * 0.3;
+      scene.insetBottom = h >= window.innerHeight ? 0 : Math.min(window.innerHeight * 0.8, h + 6); // (0: a sidebar, css/home.css)
     };
     fit();
     if (!this.ro && wrap) { this.ro = new ResizeObserver(fit); this.ro.observe(wrap); }
