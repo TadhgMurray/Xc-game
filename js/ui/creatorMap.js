@@ -2,15 +2,15 @@
 // mouse does there with each tool (creator.js says what comes of it).
 
 import { clamp } from '../util.js';
-import { LAND, SURFACES, alongOf, lineOf, nearestOn, placeAt, raceOf } from '../game/ownCourse.js';
-import { dressLand, groundOf } from '../render/ownPicture.js';
+import { LAND, PROPS, SURFACES, alongOf, cutsOf, lineOf, nearestOn, placeAt, raceOf } from '../game/ownCourse.js';
+import { dressLand, groundOf, jumpMark, propMark, wayAt } from '../render/ownPicture.js';
 
 /** @typedef {import('../game/ownCourse.js').OwnDoc} OwnDoc */
-/** what is picked: one of a list of the doc's, or the finish @typedef {{ k: 'pts' | 'hills' | 'trees' | 'ponds' | 'blds' | 'fences' | 'fin', i: number, end?: number }} Sel */
+/** what is picked: one of a list of the doc's, or the finish. end: which end or point of it @typedef {{ k: 'pts' | 'hills' | 'trees' | 'ponds' | 'blds' | 'fences' | 'jumps' | 'props' | 'cuts' | 'names' | 'fin', i: number, end?: number }} Sel */
 /** pt: the finger, in pixels of the page; x, y: in meters on the land
  * @typedef {{ x: number, y: number, near: number }} Spot near: how many meters a fingertip covers */
-/** what the page does with it. grab: something taken hold of, or true to have the drag as painting, or null to move the map
- * @typedef {{ doc: () => OwnDoc, tool: () => string, sel: () => Sel | null, brush: () => number, bad: () => [number, number][], grab: (s: Spot) => boolean, drag: (s: Spot, from: Spot) => void, drop: () => void, tap: (s: Spot) => void, undoLive: () => void }} Hands */
+/** what the page does with it. grab: something taken hold of, or true to have the drag as painting, or null to move the map; brush: how far out it goes (m), 0: none; draft: a way being drawn
+ * @typedef {{ doc: () => OwnDoc, tool: () => string, sel: () => Sel | null, brush: () => number, draft: () => number[][], bad: () => [number, number][], grab: (s: Spot) => boolean, drag: (s: Spot, from: Spot) => void, drop: () => void, tap: (s: Spot) => void, undoLive: () => void, stroke: () => boolean }} Hands */
 
 export class CreatorMap {
   /** @param {HTMLCanvasElement} cv @param {Hands} hands */
@@ -51,6 +51,8 @@ export class CreatorMap {
   }
   /** @param {number} x @param {number} y */
   show(x, y) { this.k = Math.max(this.k, 0.9); this.x = x; this.y = y; this.hold(); this.draw(); }
+  /** moved over only if it isn't in sight @param {number} x @param {number} y */
+  see(x, y) { const X = this.W / 2 + (x - this.x) * this.k, Y = this.H / 2 + (y - this.y) * this.k; if (X < 20 || Y < 60 || X > this.W - 20 || Y > this.H - 20) { this.x = x; this.y = y; this.hold(); this.draw(); } }
   /** @param {number} px @param {number} py @returns {[number, number]} */
   land(px, py) { return [this.x + (px - this.W / 2) / this.k, this.y + (py - this.H / 2) / this.k]; }
   /** @param {{ clientX: number, clientY: number, pointerType?: string }} e @returns {Spot & { px: number, py: number }} */
@@ -63,17 +65,18 @@ export class CreatorMap {
     cv.onpointerdown = (e) => {
       cv.setPointerCapture(e.pointerId); cv.focus({ preventScroll: true });
       const s = this.spot(e); down.set(e.pointerId, s);
-      if (down.size === 2) { if (g?.how === 'drag') { H.undoLive(); H.drop(); } g = { from: s, how: 'two', holds: false, x: this.x, y: this.y }; this.fine = true; return; }
+      if (down.size === 2) { if (g?.holds) { H.undoLive(); H.drop(); } this.over = null; g = { from: s, how: 'two', holds: false, x: this.x, y: this.y }; this.fine = true; return; }
       if (down.size > 2) return;
       const pan = e.button === 1 || e.button === 2;
       g = { from: s, how: pan ? 'pan' : 'wait', holds: !pan && H.grab(s), x: this.x, y: this.y };
-      if (pan) e.preventDefault();
+      if (pan) e.preventDefault(); this.over = s;
       this.draw();
     };
     cv.onpointermove = (e) => {
       const s = this.spot(e), was = down.get(e.pointerId);
-      if (e.pointerType !== 'touch') { this.over = s; if (!was) { this.draw(); return; } }
-      if (!was || !g) return;
+      if (e.pointerType !== 'touch' || was) this.over = s;
+      if (!was) { this.draw(); return; }
+      if (!g) return;
       if (g.how === 'two') {
         const [a, b] = [...down.values()], d0 = Math.hypot(a.px - b.px, a.py - b.py), m0 = [(a.px + b.px) / 2, (a.py + b.py) / 2];
         down.set(e.pointerId, s);
@@ -88,11 +91,11 @@ export class CreatorMap {
     };
     const up = (/** @type {PointerEvent} */ e) => {
       const s = down.get(e.pointerId); if (!s) return;
-      down.delete(e.pointerId);
+      down.delete(e.pointerId); if (e.pointerType === 'touch') this.over = null;
       if (!g) return;
       if (g.how === 'two') { g = down.size ? { ...g, how: 'none' } : null; return; }
       const { how } = g; g = null; this.fine = true;
-      if (e.type === 'pointercancel') { if (how === 'drag') H.undoLive(); H.drop(); } else if (how === 'wait') H.tap(s); else if (how === 'drag') H.drop();
+      if (e.type === 'pointercancel') { H.undoLive(); H.drop(); } else if (how === 'wait') H.tap(s); else if (how === 'drag') H.drop();
       this.draw();
     };
     cv.onpointerup = up; cv.onpointercancel = up;
@@ -109,8 +112,8 @@ export class CreatorMap {
     // the ground, and what stands on it: each kept till something of its own changes; coarse while a hill is on the move
     const gk = [doc.hills, doc.ponds, doc.roll, doc.seed, doc.look, doc.season, this.fine], same = (/** @type {any[]} */ a, /** @type {any[]} */ b) => a.length === b.length && a.every((v, i) => v === b[i]);
     if (!K.ground || !same(K.gk, gk)) { if (!(same(K.gk.slice(0, 6), gk.slice(0, 6)) && K.gk[6])) K.ground = groundOf(doc, this.fine ? 320 : 128); K.gk = gk; }
-    const dk = [doc.woods, doc.trees, doc.ponds, doc.blds, doc.fences, doc.look, doc.season];
-    if (!K.dress || !same(K.dk, dk)) { const c = K.dress ?? document.createElement('canvas'); c.width = c.height = 1600; dressLand(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')), doc, 1); K.dress = c; K.dk = dk; }
+    const dk = [doc.woods, doc.trees, doc.ponds, doc.blds, doc.fences, doc.areas, doc.look, doc.season];
+    if (!K.dress || !same(K.dk, dk)) { const c = K.dress ?? document.createElement('canvas'); c.width = c.height = 1600; dressLand(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')), { ...doc, props: [], jumps: [] }, 1); K.dress = c; K.dk = dk; }
     const ox = this.W / 2 - this.x * k, oy = this.H / 2 - this.y * k, X = (/** @type {number} */ v) => ox + v * k, Y = (/** @type {number} */ v) => oy + v * k;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = '#2b3350'; x.fillRect(0, 0, this.W, this.H);
     x.imageSmoothingEnabled = false;
@@ -128,18 +131,46 @@ export class CreatorMap {
       // which way it goes
       const gap = Math.max(70, 90 / k); x.fillStyle = '#151b2e';
       for (let d = gap * 0.5; d < l.len; d += gap) { const [a, b] = placeAt(l, d), [c, e] = placeAt(l, d + 4), t = Math.atan2(e - b, c - a), r = 5; x.save(); x.translate(X(a), Y(b)); x.rotate(t); x.beginPath(); x.moveTo(r, 0); x.lineTo(-r * 0.7, -r * 0.8); x.lineTo(-r * 0.7, r * 0.8); x.closePath(); x.fill(); x.restore(); }
-      if (race) this.gates(x, l, race, X, Y, sel);
     }
+    this.others(x, doc, sel, X, Y);
+    for (const p of doc.props) propMark(x, p, X(p[0]), Y(p[1]), k, tool === 'things' ? 7 : 4);
+    if (l) for (const j of doc.jumps) { const { i, off } = nearestOn(l, j[0], j[1]); if (off < 25) jumpMark(x, j[2], { x: X(l.X[i]), y: Y(l.Y[i]), a: wayAt(l, i), w: Math.max(l.w[i], 9 / k), k, least: 7 }); }
+    if (l && race) this.gates(x, l, race, X, Y, sel);
     if (tool === 'route' || tool === 'ground') doc.pts.forEach((p, i) => {
       const on = sel?.k === 'pts' && sel.i === i, first = !i && !doc.loop && doc.pts.length > 2, r = tool === 'ground' ? 4 : on ? 9 : first ? 9 : 6.5;
       x.beginPath(); x.arc(X(p[0]), Y(p[1]), r, 0, 7); x.fillStyle = on ? '#c4361f' : first ? '#ffd23f' : '#fffbef'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#151b2e'; x.stroke();
     });
+    this.named(x, doc, sel, X, Y);
     if (tool === 'things' && sel) this.boxed(x, doc, sel, X, Y);
-    if (tool === 'woods' && this.over) { x.beginPath(); x.arc(X(this.over.x), Y(this.over.y), this.hands.brush() * k, 0, 7); x.lineWidth = 2; x.strokeStyle = '#fffbef'; x.stroke(); }
+    const draft = this.hands.draft();
+    if (draft.length) {
+      const P = this.over && draft.length < 400 && !this.hands.stroke() ? [...draft, [this.over.x, this.over.y]] : draft;
+      for (const [w, c, dash] of /** @type {[number, string, number[]][]} */ ([[8, '#151b2e', []], [4, '#ffd23f', [9, 7]]])) { x.beginPath(); for (const p of P) x.lineTo(X(p[0]), Y(p[1])); x.lineWidth = w; x.strokeStyle = c; x.setLineDash(dash); x.stroke(); } x.setLineDash([]);
+    }
+    if (this.hands.brush() && this.over) { x.beginPath(); x.arc(X(this.over.x), Y(this.over.y), this.hands.brush() * k, 0, 7); x.lineWidth = 2; x.strokeStyle = '#fffbef'; x.stroke(); }
     if (this.mark != null && l) { const [a, b] = placeAt(l, this.mark); x.beginPath(); x.arc(X(a), Y(b), 8, 0, 7); x.fillStyle = '#ffd23f'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#151b2e'; x.stroke(); }
     for (const [a, b] of this.hands.bad()) { x.beginPath(); x.arc(X(a), Y(b), 17, 0, 7); x.lineWidth = 6; x.strokeStyle = '#fffbef'; x.stroke(); x.lineWidth = 3; x.strokeStyle = '#c4361f'; x.stroke(); }
     // how far a hundred meters is
     const m = [50, 100, 200, 400].find((q) => q * k > 46) ?? 400; x.fillStyle = 'rgba(21,27,46,.8)'; x.fillRect(8, this.H - 26, m * k + 12, 18); x.fillStyle = '#fffbef'; x.fillRect(14, this.H - 13, m * k, 2); x.font = '700 11px Archivo, sans-serif'; x.textBaseline = 'alphabetic'; x.fillText(`${m} m`, 14, this.H - 16);
+  }
+  /** the other ways around a lap, and the picked one's points @param {CanvasRenderingContext2D} x @param {OwnDoc} doc @param {Sel | null} sel @param {(v: number) => number} X @param {(v: number) => number} Y */
+  others(x, doc, sel, X, Y) {
+    const route = this.hands.tool() === 'route';
+    cutsOf(doc).forEach((c, i) => {
+      const raw = doc.cuts[i], on = sel?.k === 'cuts' && sel.i === i, w = Math.max(5, (c?.w ?? 6) * this.k), go = () => { x.beginPath(); if (c) for (let q = 0; q < c.X.length; q += 2) x.lineTo(X(c.X[q]), Y(c.Y[q])); else for (let q = 2; q < raw.length; q += 2) x.lineTo(X(raw[q]), Y(raw[q + 1])); };
+      for (const [m, col] of /** @type {[number, string][]} */ ([[5, on ? '#c4361f' : 'rgba(21,27,46,.8)'], [2.6, '#fffbef'], [0, SURFACES[raw[0]].col]])) { go(); x.lineWidth = w + m; x.strokeStyle = col; x.stroke(); }
+      go(); x.setLineDash([2, 12]); x.lineWidth = 2.5; x.strokeStyle = '#151b2e'; x.stroke(); x.setLineDash([]);
+      if (route) for (let q = 2; q < raw.length; q += 2) { const it = on && sel?.end === (q - 2) / 2; x.beginPath(); x.arc(X(raw[q]), Y(raw[q + 1]), it ? 8 : on ? 6.5 : 4.5, 0, 7); x.fillStyle = it ? '#c4361f' : '#fffbef'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#151b2e'; x.stroke(); }
+    });
+  }
+  /** what the maker calls places on the line @param {CanvasRenderingContext2D} x @param {OwnDoc} doc @param {Sel | null} sel @param {(v: number) => number} X @param {(v: number) => number} Y */
+  named(x, doc, sel, X, Y) {
+    x.font = '700 12px Archivo, sans-serif'; x.textBaseline = 'middle';
+    doc.names.forEach(([a, b, t], i) => {
+      const on = sel?.k === 'names' && sel.i === i, w = x.measureText(t).width + 12, px = X(a), py = Y(b);
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px - 5, py - 9); x.lineTo(px + 5, py - 9); x.closePath(); x.fillStyle = on ? '#c4361f' : '#fffbef'; x.fill();
+      x.fillRect(px - w / 2, py - 27, w, 19); x.fillStyle = on ? '#fff' : '#151b2e'; x.fillText(t, px - w / 2 + 6, py - 17);
+    });
   }
   /** the hills' rings, and the picked one's handles @param {CanvasRenderingContext2D} x @param {OwnDoc} doc @param {Sel | null} sel @param {(v: number) => number} X @param {(v: number) => number} Y */
   rings(x, doc, sel, X, Y) {
@@ -165,11 +196,11 @@ export class CreatorMap {
   }
   /** a ring around what's picked @param {CanvasRenderingContext2D} x @param {OwnDoc} doc @param {Sel} sel @param {(v: number) => number} X @param {(v: number) => number} Y */
   boxed(x, doc, sel, X, Y) {
-    if (sel.k === 'fin' || sel.k === 'pts' || sel.k === 'hills') return;
+    if (sel.k === 'fin' || sel.k === 'pts' || sel.k === 'hills' || sel.k === 'cuts' || sel.k === 'names') return;
     const o = doc[sel.k][sel.i]; if (!o) return;
     x.lineWidth = 3; x.strokeStyle = '#c4361f';
     if (sel.k === 'fences') { for (const [a, b] of [[o[0], o[1]], [o[2], o[3]]]) { x.beginPath(); x.arc(X(a), Y(b), 8, 0, 7); x.fillStyle = '#fffbef'; x.fill(); x.stroke(); } return; }
-    const r = sel.k === 'ponds' ? o[2] * Math.sqrt(o[3]) * 1.2 : sel.k === 'blds' ? [16, 10, 33, 16, 7][o[2]] : 8;
+    const r = sel.k === 'ponds' ? o[2] * Math.sqrt(o[3]) * 1.2 : sel.k === 'blds' ? [16, 10, 33, 16, 7][o[2]] : sel.k === 'props' ? PROPS[o[2]].r : 8;
     x.beginPath(); x.arc(X(o[0]), Y(o[1]), Math.max(12, r * this.k + 5), 0, 7); x.stroke();
   }
   gone() { this.sizes?.disconnect(); cancelAnimationFrame(this.asked); }

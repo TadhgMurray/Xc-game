@@ -11,7 +11,7 @@ import { sunInto, underRoof } from './barn.js';
 /** the way is taken as the middle of so many meters of it to each side: a hairpin is a wide swing, not a jerk */ const EASE = 14, STEPS = 7;
 
 /** the middle of the course around s, and its height @param {View} v @param {number} s @returns {[number, number, number]} */
-function around(v, s) {
+export function around(v, s) {
   let x = 0, y = 0, z = 0, n = 0;
   for (let i = -STEPS; i <= STEPS; i++) {
     const u = i / STEPS, w = 1 + Math.cos(u * Math.PI), at = s + u * EASE, a = v.at(at);
