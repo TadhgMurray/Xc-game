@@ -72,7 +72,7 @@ export function* standSteps(v) {
   const tr = v.sc.track, D = tr.D, bridges = v.bridgesOf(), scn = v.scn;
   const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
-  const put = (it, at, r, when) => { L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
+  const put = (it, at, r, when) => { if (it.k !== 'mill' && it.k !== 'hay' && it.k !== 'lamp') it.on = at; L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
   const same = yield* sameGround(v);
   yield;
   for (let m = 0; m <= D + 40; m++) {
@@ -104,7 +104,8 @@ export function* standSteps(v) {
   }
   for (const b of v.ropes?.bars ?? []) {
     const it = (/** @type {boolean} */ faces) => /** @type {any} */ ({ s: b.m, k: 'scn', ...(faces ? { faces } : {}), ...(b.late ? { late: true } : {}), draw: (/** @type {any} */ ctx, /** @type {any} */ fog, /** @type {any} */ _i, w = v) => barrier(w, ctx, b, fog) });
-    put({ ...it(false), afar: it(true) }, standing(v, b.m, b.side * b.o), 2.5, [-Infinity, Infinity]);
+    const at = standing(v, b.m, b.side * b.o);
+    put({ ...it(false), afar: { ...it(true), on: at } }, at, 2.5, [-Infinity, Infinity]);
   }
   if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
   return { of, far: null, args: [F, v.sc.sunDir ?? 1], baking: null, B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };

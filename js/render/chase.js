@@ -24,7 +24,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { ropeHex } from './snow.js';
-import { spectator, drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
+import { spectator, standing, drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
 import { aimFly } from './flyCam.js';
@@ -98,7 +98,8 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean, b0?: number, grown?: boolean, way?: number[] | null } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * on: where it stands (x, y, z), if that is known beforehand (standers.js)
+ * @typedef {{ kept?: boolean, on?: ArrayLike<number>, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -1869,7 +1870,11 @@ export class ChaseView {
     if (FAR_AT.length < n) FAR_AT = new Float64Array(n * 2);
     const DD = FAR_AT;
     for (let i = 0; i < n; i++) {
-      const it = items[i];
+      const it = items[i], on = it.on;
+      // (where it stands, not the middle of the course at its meter: beside a wide start or in a bend that was up to 17 m
+      // farther off, and the ground in front of there hid people to the neck)
+      if (on) { DD[i] = this.csz(on[0], on[1], on[2]); continue; }
+      if (it.k === 'fan') { const at = standing(this, it.s, it.side * (this.hw(it.s) + it.off)); DD[i] = this.csz(at[0], at[1], at[2]); continue; }
       if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
       if (it.kept) { const A = placed(this, it); DD[i] = this.csz(A[0], A[1], A[2]); continue; } // (it stands where it stood)
       const r = it.k === 'runner' ? it.r : null, s = r ? r.s : it.s, a = this.atNow(s);
