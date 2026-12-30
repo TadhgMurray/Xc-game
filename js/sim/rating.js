@@ -368,7 +368,7 @@ export function courseRating(c, D) {
     const obstacles = (parts.obstacles = part({ noObst: true })), bends = (parts.bends = part({ noLine: true }));
     parts.surface = k - 1 - hills - mud - obstacles - bends; // grass and trail against a track
   }
-  return { k, sec5k: Math.round((k - 1) * REF5K), pct: (k - 1) * 100, parts, D: p.D };
+  return { k, sec5k: Math.round((k - 1) * REF5K) || 0, pct: (k - 1) * 100, parts, D: p.D };
 }
 
 /**
