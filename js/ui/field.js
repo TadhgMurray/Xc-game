@@ -11,7 +11,8 @@ import { partsOf } from '../sim/meetEvent.js';
 import { noteEvent, recordEvent } from '../game/eventBook.js';
 import { eventsFor, fieldN, quickMeet } from '../game/fieldMeet.js';
 import { say } from '../field/base.js';
-import { bandPage, footBar, lineHtml, onPage, segButtons, tableHtml, val } from './pageKit.js';
+import { bandPage, footBar, onPage, segButtons, tableHtml, val } from './pageKit.js';
+import { eventScene, heroHtml, newsHtml, pickNews, resBar, sceneRoom, secHead } from './resultBox.js';
 import { $opt, courseOf, DIVS } from './screenTypes.js';
 import { fieldsFor, LEVELS, paintCourseThumbs, quickRace, trackInside } from './quick.js';
 import { courseLook } from './look.js';
@@ -98,12 +99,13 @@ function sheet(meet, f) {
 export function fieldResults(app, meet, course, f, { again, fresh, done, label }) {
   const { meetName } = meet, r = f.rows.find((x) => x.i === meet.me), { tier } = divOf(f.divKey), lead = f.rows[0], v = r && markOf(f.ev, r), text = (/** @type {number | null | undefined} */ x) => { if (x == null) return 'No mark'; return isMulti(f.ev) ? `${x.toLocaleString('en-US')} points` : say(f.ev, x, tier); };
   
-  /** @type {import('./pageKit.js').Line[]} */
-  let lines = []; try { ({ lines } = recordEvent(f, { course, entrants: meet.setup.entrants, me: meet.me, meetName })); } catch (e) { console.warn('records', e); }
+  /** @type {import('../game/records.js').Recorded} */
+  let R = { lines: [] }; try { R = recordEvent(f, { course, entrants: meet.setup.entrants, me: meet.me, meetName }); } catch (e) { console.warn('records', e); }
   try { if (noteEvent(f, { i: meet.me, id: `${meet.setup.seed}:${f.ev}`, course, meetName })) void import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
   const lead2 = r?.place === 1 ? f.rows[1] : lead, other = lead2 && markOf(f.ev, lead2) != null ? `${r?.place === 1 ? 'Ahead of' : 'Won by'} ${fullName(meet.setup.entrants[lead2.i].ath)}, ${text(markOf(f.ev, lead2))}.` : '', place = r?.place ?? null;
-  bandPage(app, { crumbs: '<button class="btn ghost small" data-nav="done">← Back</button>', title: esc(meetName), head: `<p class="sub">${esc(`${DIVS[/** @type {DivKey} */ (f.divKey)].label} ${EVENTS[Number(f.ev)]?.name.toLowerCase()}`)}</p>`, screen: 'fieldres', style: 'display:grid;gap:24px', bandStyle: courseLook(course),
-    body: `<div class="res-hero"><div class="place">${place ?? '–'}<sup>${place ? ordinal(place).slice(String(place).length) : ''}</sup></div><div><div class="time">${text(v)}</div><p class="res-own">${esc(other)}</p></div><div class="btn-row">${again ? '<button class="btn go" data-nav="again">Same field again</button>' : ''}${fresh ? '<button class="btn" data-nav="fresh">New field</button>' : ''}<button class="btn${again ? '' : ' go'}" data-nav="done">${esc(label)}</button></div></div>
-      ${lines.length ? `<div class="rec-lines">${lines.map(lineHtml).join('')}</div>` : ''}${sheet(meet, f)}` });
+  const news = pickNews(R.lines), scene = eventScene(f.ev), wind = r?.wind != null && kindOf(f.ev) === 'jump' && !f.indoor ? `${windText(r.wind)} m/s` : null, at = meetName.includes(course.name) ? '' : `${esc(course.name)}<br>`;
+  bandPage(app, { look: { k: 'track', scene }, crumbs: '<button class="btn ghost small" data-nav="done">← Back</button>', title: esc(meetName), head: `<p class="lead">${at}${esc(`${DIVS[/** @type {DivKey} */ (f.divKey)].label} ${EVENTS[Number(f.ev)]?.name.toLowerCase()}, ${f.rows.length} athletes`)}</p>`, screen: 'fieldres', bandStyle: sceneRoom(scene),
+    body: `<div class="fld-top">${heroHtml(place ?? '–', place ? ordinal(place).slice(String(place).length) : '', text(v), esc(other), { figs: [['PR', R.best == null ? null : text(R.best)], ['Wind', wind]], pr: R.pb })}${newsHtml([...news.top, ...news.rest])}</div>${secHead('Results', sheet(meet, f))}`,
+    foot: resBar('', `${again ? '<button class="btn go" data-nav="again">Same field again</button>' : ''}${fresh ? '<button class="btn" data-nav="fresh">New field</button>' : ''}<button class="btn${again ? '' : ' go'}" data-nav="done">${esc(label)}</button>`) });
   onPage({ click: (b) => { const n = b.dataset.nav; if (n === 'again') again?.(); else if (n === 'fresh') fresh?.(); else if (n === 'done') done(); } }); window.scrollTo(0, 0);
 }

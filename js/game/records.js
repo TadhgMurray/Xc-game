@@ -8,7 +8,7 @@ import { compareMarks, markOf, markText } from '../data/marks.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
-import { fullName } from '../sim/athlete.js';
+import { fullName, shortName } from '../sim/athlete.js';
 import { rateRace, rate, usualDay } from '../sim/rating.js';
 import { wayKey } from '../sim/route.js';
 import { IN_WX, wxOf } from '../sim/forecast.js';
@@ -33,8 +33,8 @@ import { recordOwn } from './ownTimes.js';
  * @typedef {{ name: string, kind: 'career' | 'quick', sex: string, rows: Dict<PB>, wx?: Dict<PB>, best?: BestRating }} PBOwner
  * @typedef {{ v: 1, rv?: 1, marks: Dict<Mark[]>, wx?: Dict<Mark[]>, meets: Dict<MeetMark>, pbs: Dict<PBOwner>,
  *   venues: Dict<{ name: string, place: string, track: boolean }>, rated: Dict<RatedMark[]> }} Book
- * @typedef {{ t: string, k: '' | 'good' }} Line
- * @typedef {{ lines: Line[], record?: boolean, meetRecord?: boolean, pb?: boolean }} Recorded
+ * @typedef {{ t: string, k: '' | 'good', s?: string }} Line s: the same in few words, for the results ('': it has a place of its own there)
+ * @typedef {{ lines: Line[], record?: boolean, meetRecord?: boolean, pb?: boolean, best?: number }} Recorded best: your PR, this race with it
  */
 
 const KEY = 'harrier.records';
@@ -627,7 +627,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   }
   if (W.time < prev.t - 0.005) {
     const by = gapS(prev.t - W.time);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.`, s: `${brief(who, W)} set the ${label.toLowerCase()} by ${by}.` });
     out.record = true;
   }
   const P = yours(race);
@@ -635,7 +635,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   // ranked among the player's own times in the book (the fastest is the personal best's line)
   const mine = merged.filter((e) => e.me);
   const k = mine.findIndex((e) => e.t === t2(P.time ?? 0) && e.d === date && e.mt === mt);
-  if (k > 0) out.lines.push({ k: 'good', t: `Your ${ordinal(k + 1)} fastest time all-time at ${where}.` });
+  if (k > 0) out.lines.push({ k: 'good', t: `Your ${ordinal(k + 1)} fastest time all-time at ${where}.`, s: `Your ${ordinal(k + 1)} fastest time ever here.` });
 }
 
 /**
@@ -659,6 +659,8 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
 
 /** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes); 'their own' when whoever beat it had set it. @param {Race} race @param {{ n: string, me?: 0 | 1 }} m @param {import('../sim/types.js').Runner} [by] */
 const whose = (race, m, by) => { const P = yours(race); if (m.me && P && m.n === fullName(P.ath)) return 'your'; return by && m.n === fullName(by.ath) ? 'their own' : `${m.n}'s`; };
+/** who set it, in few letters @param {(r: import('../sim/types.js').Runner) => string} who @param {import('../sim/types.js').Runner} r */
+const brief = (who, r) => (who(r) === 'You' ? 'You' : shortName(r.ath));
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
@@ -667,7 +669,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm, W)} ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm, W)} ${fm(pm.t)}.`, s: `${brief(who, W)} set the meet record.` });
   out.meetRecord = true;
 }
 
@@ -698,12 +700,13 @@ function personalBest(x, P) {
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
     const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
-    out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
-  } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
+    out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.`, s: best ? `Your PR ${by}.` : `Your first ${trk ? eventIn(D) : 'race here'}, so it sets your PR.` });
+    out.best = P.time;
+  } else { out.lines.push({ k: '', t: `PR still ${fm(best.t)}.`, s: '' }); out.best = best.t; }
   if (wx) {
     const W = (o.wx ??= {}), k = `${wx}|${pk}`, had = W[k];
     if (!had || P.time < had.t - 0.005) W[k] = row;
-    if (had && best && P.time >= best.t - 0.005 && P.time < had.t - 0.005) out.lines.push({ k: 'good', t: `Your best here ${IN_WX[wx]}, ${fm(P.time)}, by ${gapS(had.t - P.time)}.` });
+    if (had && best && P.time >= best.t - 0.005 && P.time < had.t - 0.005) out.lines.push({ k: 'good', t: `Your best here ${IN_WX[wx]}, ${fm(P.time)}, by ${gapS(had.t - P.time)}.`, s: `Your best here ${IN_WX[wx]}, by ${gapS(had.t - P.time)}.` });
   }
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);

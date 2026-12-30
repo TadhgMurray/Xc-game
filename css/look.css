@@ -18,7 +18,7 @@
 /* the track's curb, between the picture and the ground */
 .lk-track > .curb { height: 16px; position: relative; z-index: 1; background: linear-gradient(180deg, #1a1f30 0 3px, #fffbef 3px 10px, #c9c2ad 10px 13px, #1a1f30 13px); box-shadow: 0 7px 0 #0003; }
 /* a list of plain rows: one box, thin rules, no boxes in it */
-.pl { background: var(--card, #fffbef); color: var(--ink); box-shadow: 0 0 0 3px var(--edge, #141a2c), 0 6px 0 3px #0004; margin: 0 0 26px; }
+:where(:not(td)).pl { background: var(--card, #fffbef); color: var(--ink); box-shadow: 0 0 0 3px var(--edge, #141a2c), 0 6px 0 3px #0004; margin: 0 0 26px; }
 .pl-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 14px; border: 0; border-top: 1px dashed var(--rule, #d9d1b8); background: none; color: inherit; font: inherit; font-size: 16.5px; line-height: 1.2; text-align: left; }
 .pl-row:first-child { border-top: 0; }
 .pl-row > b { color: var(--head, inherit); margin-right: auto; }

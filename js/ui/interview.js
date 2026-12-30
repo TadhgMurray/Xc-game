@@ -18,7 +18,7 @@ export function talkAfter(c, race, meet) {
   return { x, meet: meet.name, say: (said) => { const r = answered(c, x, said); saveCareer(c); return r; } };
 }
 /** on the results @param {Talk} t */
-export const pressHtml = (t) => `<div class="rp-offer" id="res-press"><p><b>Interview</b> ${esc(t.x.from)} would like a word.</p><button class="btn">Talk</button></div>`;
+export const pressHtml = (t) => `<div class="rp-offer" id="res-press"><p>${esc(t.x.from)} wants an interview.</p><button class="btn small">Talk</button></div>`;
 /** @param {Race} race @param {Talk} t */
 export function pressClicks(race, t) {
   const box = $('#res-press'), pg = $('#scr-page');

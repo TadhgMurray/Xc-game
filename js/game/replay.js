@@ -130,6 +130,15 @@ export function decidedText(T, W) {
   return `The last 200 m, to ${ordinal(F.place)}.`;
 }
 
+/** The same as the results say it, of whoever it is about. @param {Tape} T @param {NonNullable<ReturnType<typeof decided>>} W @param {string} who You, or their name */
+export function decidedLine(T, W, who) {
+  const F = /** @type {Runner} */ (T.F), n = (/** @type {number} */ k) => `${k} place${k === 1 ? '' : 's'}`;
+  const where = W.last ? 'in the last 200 m' : `with ${Math.max(200, Math.round((T.race.D - W.from) / 100) * 100)} m to go`;
+  if (W.won && W.lost) return `${who} gained ${n(W.won)} and lost ${W.lost} ${where}.`;
+  if (W.won || W.lost) return `${who} ${W.won ? 'gained' : 'lost'} ${n(W.won || W.lost)} ${where}.`;
+  return `${who} held ${ordinal(F.place)} over the last 200 m.`;
+}
+
 /** A stretch played back: race is what the scene is given, and to(t) moves everyone in it. */
 export class Replay {
   /** @param {Tape} T @param {{ from: number, to: number, last: boolean }} W */

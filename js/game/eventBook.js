@@ -69,12 +69,12 @@ export function recordEvent(f, o) {
   const W = got[0], key = `${venue}|${f.divKey}|${ev}`, list = book.marks[key] ?? [], was = list.at(0);
   book.marks[key] = [...list, ...got.slice(0, TOP).map(entry)].sort((a, b) => compareMarks(ev, a.t, b.t)).slice(0, TOP);
   if (!was) { out.lines.push({ k: '', t: `Stadium record. ${who(W.i)}, ${text(W.t)}, the first one in the book.` }); out.record = true; }
-  else if (isBetter(ev, W.t, was.t)) { out.lines.push({ k: 'good', t: `Stadium record. ${who(W.i)}, ${text(W.t)}, beating ${was.n}'s ${text(was.t)}.` }); out.record = true; }
+  else if (isBetter(ev, W.t, was.t)) { out.lines.push({ k: 'good', t: `Stadium record. ${who(W.i)}, ${text(W.t)}, beating ${was.n}'s ${text(was.t)}.`, s: `${who(W.i)} set the stadium record.` }); out.record = true; }
   if (mt) {
     const mk = `${mt}|${venue}|${f.divKey}|${ev}`, pm = book.meets[mk];
     if (!pm || isBetter(ev, W.t, pm.t)) {
       book.meets[mk] = { ...entry(W), venue, div: f.divKey, D: ev, meet: mt };
-      if (pm) { out.lines.push({ k: 'good', t: `Meet record. ${who(W.i)}, ${text(W.t)}, beating ${pm.n}'s ${text(pm.t)}.` }); out.meetRecord = true; }
+      if (pm) { out.lines.push({ k: 'good', t: `Meet record. ${who(W.i)}, ${text(W.t)}, beating ${pm.n}'s ${text(pm.t)}.`, s: `${who(W.i)} set the meet record.` }); out.meetRecord = true; }
     }
   }
   const P = got.find((g) => g.i === o.me);
@@ -89,11 +89,12 @@ export function recordEvent(f, o) {
     own.name = n;
     // (an implement's weight and a hurdle's height are the level's: a PR with the lighter shot isn't one with the heavier, so each level has its own)
     const pk = `trk|${f.divKey}|${ev}`, had = own.rows[pk];
-    if (had && !isBetter(ev, g.t, had.t)) { out.lines.push({ k: '', t: `PR still ${text(had.t)}.` }); return; }
+    if (had && !isBetter(ev, g.t, had.t)) { out.best = had.t; out.lines.push({ k: '', t: `PR still ${text(had.t)}.`, s: '' }); return; }
     const { d, y } = entry(g);
+    out.best = g.t;
     own.rows[pk] = { t: g.t, d, mt, y, venue, vn: o.course.name, pl: g.place, div: f.divKey, D: ev };
     out.pb = true;
-    out.lines.push({ k: 'good', t: `PR. ${text(g.t)} ${biggerWins(ev) ? 'in' : 'for'} the ${eventIn(ev)}, ${had ? `by ${gapText(ev, g.t, had.t, tier)}` : 'your first'}.` });
+    out.lines.push({ k: 'good', t: `PR. ${text(g.t)} ${biggerWins(ev) ? 'in' : 'for'} the ${eventIn(ev)}, ${had ? `by ${gapText(ev, g.t, had.t, tier)}` : 'your first'}.`, s: had ? `Your PR by ${gapText(ev, g.t, had.t, tier)}.` : `Your first ${eventIn(ev)}, so it sets your PR.` });
   }
 }
 

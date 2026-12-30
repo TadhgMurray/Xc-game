@@ -31,7 +31,6 @@ button.brow { appearance: none; border: 0; background: none; color: #fff; width:
 .sp-pop::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--flag); }
 .sp-card .st-note { margin: 0 0 8px; } .sp-also { margin: 6px 0 0; font-size: 14px; }
 .sp-res .sp-q { margin-left: 8px; font-size: 12px; padding: 2px 6px 3px; }
-.res-2 .full-res + .full-res { margin-top: 18px; }
 @media (max-width: 760px) { .sp-pop { font-size: 17px; padding: 2px 5px 3px; } .sp-pop::after { margin-left: -4px; border-width: 4px; } #scr-race.sp .hud-where { min-width: 60%; } }
 @media (max-width: 760px) and (min-height: 521px) { .sp-console:has(.sp-g) { grid-template-columns: minmax(0, 1fr); } .sp-console:has(.sp-g) .pl-place { display: none; } .sp-console .sp-g { grid-column: 1 / -1; } .sp-tap { grid-template-columns: 1fr 2.4fr 1fr; } .sp-tap > div { min-height: 84px !important; } .sp-word { font-size: 34px; height: 34px; } }
 @media (max-height: 520px) { .sp-word { font-size: 22px; height: 22px; } .sp-pop { font-size: 16px; padding: 1px 5px 2px; } }

@@ -99,14 +99,24 @@ export const or = (s, d) => (s ? String(s) : d);
 
 /** Standard band-header + page-body shell shared by menu/hub screens.
  * @param {App} app
- * @param {{ crumbs?: string, title: string, titleCls?: string, head?: string, body: string, pageCls?: string, screen?: string, style?: string, bandStyle?: string, keep?: string, foot?: string }} o keep: a part kept as it is (main.js page); foot: a bar that is always in sight (footBar) */
-export function bandPage(app, { crumbs = '', title, titleCls = '', head = '', body, pageCls = '', screen = '', style = '', bandStyle = '', keep = '', foot = '' }) {
+ * @param {{ look?: Look, crumbs?: string, title: string, titleCls?: string, head?: string, body: string, pageCls?: string, screen?: string, style?: string, bandStyle?: string, keep?: string, foot?: string }} o keep: a part kept as it is (main.js page); foot: a bar that is always in sight (footBar) */
+export function bandPage(app, { look, crumbs = '', title, titleCls = '', head = '', body, pageCls = '', screen = '', style = '', bandStyle = '', keep = '', foot = '' }) {
   app.page(`
     <div class="band"${bandStyle ? ` style="${bandStyle}"` : ''}><div class="band-in">
       ${crumbs ? `<div class="crumbs">${crumbs}</div>` : ''}
       <h2${titleCls ? ` class="${titleCls}"` : ''}>${title}</h2>${head}
-    </div></div>
+    </div></div>${look?.k === 'track' ? '<div class="curb"></div>' : ''}
     <div class="page"><div class="page-in${pageCls ? ' ' + pageCls : ''}"${style ? ` style="${style}"` : ''}>${body}</div></div>${foot}`, screen, keep);
+  if (look) wear(look);
+}
+/** @typedef {{ k: 'trail' | 'track' | 'plain', scene?: string, ground?: 'red' | 'lanes' | 'sand' | 'curve' | 'grass' }} Look how a page is dressed (css/look.css,
+ *   css/courses.css): on a trail sign, a scoreboard over the track, or plain lists; scene: the picture behind the sign (img/scene); ground: what the track's page lies on */
+/** The page dressed. (Its picture is fetched now, and only the one this screen's width shows. main.js undresses it as the next page is put up.) @param {Look} look */
+export function wear({ k, scene = '', ground = 'red' }) {
+  const p = /** @type {HTMLElement} */ (q('#scr-page')), url = (/** @type {string} */ f) => `url("${new URL(`img/scene/${f}.webp`, document.baseURI).href}")`;
+  for (const x of ['trail', 'track', 'plain']) p.classList.toggle(`lk-${x}`, x === k);
+  p.dataset.ground = ground;
+  if (scene) { p.style.setProperty('--sc', url(scene)); p.style.setProperty('--scw', url(`${scene}-w`)); }
 }
 /** the bar at the foot of the screen, in sight however far the page is scrolled: what the button is for, and the button (or two or three)
  * @param {string} title @param {string} line @param {string} button all of them markup */

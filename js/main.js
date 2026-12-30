@@ -48,6 +48,7 @@ const app = {
     const foot = !!document.activeElement?.closest('#scr-page .foot-bar'); // (pressed there: the next page's own button is ready for the next press)
     const kept = same && keep ? p.querySelector(keep) : null;
     if (!kept || !pageAround(p, kept, html, keep)) p.innerHTML = html;
+    if (!same) p.classList.remove('lk-trail', 'lk-track', 'lk-plain'); // (the last page's look: pageKit.js wear)
     this.pageKey = key;
     this.show('page');
     p.scrollTop = same ? top : 0;

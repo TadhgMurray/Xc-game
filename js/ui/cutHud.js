@@ -7,7 +7,6 @@ import { shortName } from '../sim/athlete.js';
 import { nth, roomFor, rulesText, whereCut } from '../sim/guillotine.js';
 import { cutsLived } from '../game/cutBook.js';
 import { drawPhotoFinish } from '../render/photofinish.js';
-import { factsRow } from './facts.js';
 import { $, $opt } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -111,7 +110,7 @@ export function outHtml(P, { skip = true, note = '' } = {}) {
 /** The top of the results when you went out: the facts under it, and what to run it again for. @param {Race} race @param {Runner} P */
 export function outHero(race, P) {
   const o = /** @type {import('../sim/guillotine.js').Out} */ (P.out), W = race.results()[0].r;
-  return { big: `<span class="out-at">Out at cut ${o.cut.k}</span>`, facts: factsRow([['Missed by', behind(o.gap)], ['Cuts survived', `${cutsLived(race, P)} of ${race.cuts?.length}`], ['Winner', shortName(W.ath)]]),
+  return { big: `<span class="out-at">Out at cut ${o.cut.k}</span>`, figs: /** @type {import('./resultBox.js').Fig[]} */ ([['Cuts survived', `${cutsLived(race, P)} of ${race.cuts?.length}`], ['Winner', shortName(W.ath)]]),
     note: `${behind(o.gap)} from going on. ` };
 }
 /** your race in the report @param {Race} race @param {Runner} P */

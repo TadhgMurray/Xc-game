@@ -396,18 +396,18 @@ function placesLine(race, r) {
   let best = 0, bi = -1;
   for (let i = 1; i < P.length; i++) if (Math.abs(P[i - 1] - P[i]) > Math.abs(best)) { best = P[i - 1] - P[i]; bi = i; }
   const net = kp[0] - r.place, tr = race.course.track;
-  if (Math.abs(net) < 3 && (bi < 0 || Math.abs(best) < 3)) return { t: `You were ${ordinal(kp[0])} at the first split and ${net ? '' : 'still '}${ordinal(r.place)} at the line.`, k: '' };
+  if (Math.abs(net) < 3 && (bi < 0 || Math.abs(best) < 3)) return { t: `You were ${ordinal(kp[0])} at the first split and ${net ? '' : 'still '}${ordinal(r.place)} at the line.`, k: '', h: 'Places', s: '' };
   if (bi < 0 || Math.abs(best) < 3) {
-    return net > 0 ? { t: `You moved up steadily, from ${ordinal(kp[0])} at the first split to ${ordinal(r.place)}.`, k: 'good' }
-      : { t: `You slipped back steadily, from ${ordinal(kp[0])} at the first split to ${ordinal(r.place)}.`, k: 'bad' };
+    return net > 0 ? { t: `You moved up steadily, from ${ordinal(kp[0])} at the first split to ${ordinal(r.place)}.`, k: 'good', h: 'Places', s: 'Moved up steadily' }
+      : { t: `You slipped back steadily, from ${ordinal(kp[0])} at the first split to ${ordinal(r.place)}.`, k: 'bad', h: 'Places', s: 'Slipped back steadily' };
   }
   // (a split at the line itself: the stretch before it is the last lap or km)
   const atLine = (race.splitAt[kp.length - 1] ?? 0) >= race.D - 1;
   const last = bi === P.length - 1 || (atLine && bi === P.length - 2);
   let where = tr ? `on lap ${bi + 1}` : `between ${bi} and ${bi + 1} km`;
   if (last) where = tr ? 'on the last lap' : 'from the last marker to the line';
-  return best > 0 ? { t: `You passed the most people ${where}: ${best} places.`, k: 'good' }
-    : { t: `You lost most ${where}: ${-best} places.`, k: 'bad' };
+  return best > 0 ? { t: `You passed the most people ${where}: ${best} places.`, k: 'good', h: 'Places', s: `Won ${best} ${where}` }
+    : { t: `You lost most ${where}: ${-best} places.`, k: 'bad', h: 'Places', s: `Lost ${-best} ${where}` };
 }
 
 /**
@@ -420,12 +420,12 @@ function kickLine(race, r, T) {
   const cs = race.csNow(r), per = Math.max(0.05, ((ph.vmax - cs) / ph.vmax) * ph.kickEff);
   const more = Math.round((left * ph.dprime) / per / 10) * 10;
   if (T.kickAt == null || T.kickAt < 30) { // (a lunge in the last strides isn't a kick)
-    return left > 0.15 ? { t: `You never kicked. You had ${pct}% of your reserve left, enough to sprint from about ${more} m out.`, k: 'bad' } : null;
+    return left > 0.15 ? { t: `You never kicked. You had ${pct}% of your reserve left, enough to sprint from about ${more} m out.`, k: 'bad', h: 'Kick', s: `Not used. ${pct}% left, enough to go from ${more} m out` } : null;
   }
   const from = Math.round(T.kickAt / 10) * 10;
-  if (T.dry != null && T.dry > 25) return { t: `You kicked from ${from} m and ran dry ${Math.round(T.dry)} m out. A little later would have lasted.`, k: 'bad' };
-  if (left > 0.15) return { t: `You kicked from ${from} m and had ${pct}% of your reserve left. You could have gone from about ${from + more} m.`, k: '' };
-  return { t: `Good kick: from ${from} m, with nothing left at the line.`, k: 'good' };
+  if (T.dry != null && T.dry > 25) return { t: `You kicked from ${from} m and ran dry ${Math.round(T.dry)} m out. A little later would have lasted.`, k: 'bad', h: 'Kick', s: `From ${from} m, dry ${Math.round(T.dry)} m out. A little later would have lasted` };
+  if (left > 0.15) return { t: `You kicked from ${from} m and had ${pct}% of your reserve left. You could have gone from about ${from + more} m.`, k: '', h: 'Kick', s: `From ${from} m, with ${pct}% left. Enough to go from ${from + more} m` };
+  return { t: `Good kick: from ${from} m, with nothing left at the line.`, k: 'good', h: 'Kick', s: `From ${from} m, with nothing left at the line` };
 }
 
 /**
@@ -435,10 +435,10 @@ function kickLine(race, r, T) {
 function kickHad(r, T) {
   if (!r.ph.kick || !r.kickOpen) return null;
   const k = r.kickLeft / r.ph.kick;
-  if (k > 0.9) return T.kickAt != null || !T.wEnd || T.wEnd < 0.15 ? { t: `You had all of your kick for the last ${r.ph.kickM} m.`, k: 'good' } : null;
+  if (k > 0.9) return T.kickAt != null || !T.wEnd || T.wEnd < 0.15 ? { t: `You had all of your kick for the last ${r.ph.kickM} m.`, k: 'good', h: 'Kick', s: `All of it there for the last ${r.ph.kickM} m` } : null;
   const none = k < 0.1, took = `took ${none ? 'it' : 'the rest'}.`;
   const why = T.kickAte === 'bare' ? 'You got there low on reserve.' : T.kickAte === 'blew' ? `Blowing up ${took}` : `Running hard before that ${took}`;
-  return { t: `You had ${none ? 'no kick' : `${Math.round(k * 10) * 10}% of your kick`} for the last ${r.ph.kickM} m. ${why}`, k: 'bad' };
+  return { t: `You had ${none ? 'no kick' : `${Math.round(k * 10) * 10}% of your kick`} for the last ${r.ph.kickM} m. ${why}`, k: 'bad', h: 'Kick', s: `${none ? 'None' : `${Math.round(k * 10) * 10}%`} of it for the last ${r.ph.kickM} m. ${why}` };
 }
 
 /** @param {number} g seconds */
@@ -450,13 +450,13 @@ const byId = (race, id) => race.runners.find((x) => x.ath.id === id) ?? null;
 function moveLines(race, r, T) {
   if (!T.moves.length) return [];
   const went = T.moves.filter((x) => x.went), let_ = T.moves.filter((x) => !x.went);
-  /** @type {{ t: string, k: string }[]} */
-  const out = [{ t: went.length ? `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.` : `You let ${many(let_.length, 'move')} go.`, k: '' }];
+  /** @type {Found[]} */
+  const out = [{ t: went.length ? `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.` : `You let ${many(let_.length, 'move')} go.`, k: '', h: 'Moves' }];
   const rt = r.time ?? 0;
   const lost = let_.map((x) => ({ x, o: byId(race, x.id) })).find(({ o }) => o?.time != null && o.time < rt);
-  if (lost?.o) out.push({ t: `You let ${shortName(lost.o.ath)} go at ${at(race, lost.x.s)} and finished ${gapText(rt - (lost.o.time ?? 0))} behind.`, k: 'bad' });
+  if (lost?.o) out.push({ t: `You let ${shortName(lost.o.ath)} go at ${at(race, lost.x.s)} and finished ${gapText(rt - (lost.o.time ?? 0))} behind.`, k: 'bad', h: 'Moves' });
   const won = went.map((x) => ({ x, o: byId(race, x.id) })).find(({ o }) => o?.time != null && o.time > rt);
-  if (won?.o) out.push({ t: `You covered ${shortName(won.o.ath)} at ${at(race, won.x.s)} and beat ${won.o.ath.sex === 'F' ? 'her' : 'him'} by ${gapText((won.o.time ?? 0) - rt)}.`, k: 'good' });
+  if (won?.o) out.push({ t: `You covered ${shortName(won.o.ath)} at ${at(race, won.x.s)} and beat ${won.o.ath.sex === 'F' ? 'her' : 'him'} by ${gapText((won.o.time ?? 0) - rt)}.`, k: 'good', h: 'Moves' });
   return out;
 }
 
@@ -472,7 +472,7 @@ function oneLine(race, r, T) {
   let k = won ? '' : 'bad';
   if (ahead) k = 'good';
   const side = ahead ? 'behind' : 'ahead of', by = d ? `${many(d, 'point')} ${side}` : `tied on points, but ${side}`;
-  return { t: `${you}. ${race.teams?.[x.over]?.name ?? 'The other team'} finished ${by} you.`, k };
+  return { t: `${you}. ${race.teams?.[x.over]?.name ?? 'The other team'} finished ${by} you.`, k, h: 'One to beat' };
 }
 
 /** The climbs you were asked about: attacked or run even, places made up them and the reserve it took. @param {Race} race @param {Tally} T */
@@ -483,34 +483,37 @@ function hillLines(race, T) {
     if (d !== 0) pl = d > 0 ? `${many(d, 'place')} gained` : `${many(-d, 'place')} lost`;
     if (used !== 0) res = used > 0 ? `, ${used}% of your reserve used` : `, ${-used}% of your reserve back`;
     if (Math.abs(d) > 1) k = d > 0 ? 'good' : 'bad';
-    return { t: `${h.att ? 'You attacked' : 'You ran'} ${h.name}${h.att ? '' : ' even'} at ${at(race, h.s)}: ${pl}${res}.`, k };
+    return { t: `${h.att ? 'You attacked' : 'You ran'} ${h.name}${h.att ? '' : ' even'} at ${at(race, h.s)}: ${pl}${res}.`, k, h: 'Hills' };
   });
 }
 
+/** what is said of a race: h what it is about, s the same in few words under that @typedef {{ t: string, k: string, h?: string, s?: string }} Found */
+/** @param {string} h @param {{ t: string, k: string } | null} x @returns {Found | null} */
+const head = (h, x) => x && { ...x, h };
 /** Was anyone within 3 s ahead at a split? (Alone at the back or the front, there was nobody to tuck in behind.) @param {Race} race @param {Runner} r */
 const hadCompany = (race, r) => r.splits.some((t, i) => race.runners.some((q) => q !== r && t - q.splits[i] > 0 && t - q.splits[i] < 3));
 
 /**
  * Where the player's race was won and lost, for the results page: the places, the draft, the
  * boxes and falls, blowing up, the kick, the moves and the teammates brought along.
- * @param {Race} race @param {Runner} r @returns {{ t: string, k: string }[]}
+ * @param {Race} race @param {Runner} r @returns {Found[]}
  */
 export function breakdown(race, r) {
   const T = r.tally;
   if (!T || r.time == null) return [];
-  /** @type {({ t: string, k: string } | null)[]} */
+  /** @type {(Found | null)[]} */
   const out = [placesLine(race, r)];
-  if (T.draft >= 1) out.push({ t: `Drafting saved you about ${Math.round(T.draft)} s.`, k: 'good' });
-  else if (!race.course.track && r.s > 3000 && hadCompany(race, r)) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '' });
-  if (T.box >= 1) out.push({ t: `You lost about ${Math.round(T.box)} s boxed in. Steer out (◀ ▶) to find room.`, k: 'bad' });
-  if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
-  if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty. ${r.bonks > 1 ? 'Each time' : 'It'} cost you 2% for the rest of the race.`, k: 'bad' });
-  out.push(callLine(r), tapLine(r), rollLine(r), kickHad(r, T), kickLine(race, r, T), oneLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
+  if (T.draft >= 1) out.push({ t: `Drafting saved you about ${Math.round(T.draft)} s.`, k: 'good', h: 'Drafting', s: `Saved you ${Math.round(T.draft)} s` });
+  else if (!race.course.track && r.s > 3000 && hadCompany(race, r)) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '', h: 'Drafting', s: 'Hardly any. Tucking in (F) saves time in a pack and into the wind' });
+  if (T.box >= 1) out.push({ t: `You lost about ${Math.round(T.box)} s boxed in. Steer out (◀ ▶) to find room.`, k: 'bad', h: 'Boxed in', s: `Cost you ${Math.round(T.box)} s. Steer out (◀ ▶) to find room` });
+  if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad', h: (r.falls ?? 0) > 1 ? 'Falls' : 'Fall', s: `Cost you ${Math.round(T.fall)} s` });
+  if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty. ${r.bonks > 1 ? 'Each time' : 'It'} cost you 2% for the rest of the race.`, k: 'bad', h: 'Blew up', s: `${r.bonks > 1 ? `${r.bonks} times, ` : ''}${Math.round(T.bonkT)} s on empty. ${r.bonks > 1 ? 'Each time' : 'It'} cost you 2% for the rest of the race` });
+  out.push(head('Team', callLine(r)), head('Jumps', tapLine(r)), head('Downhills', rollLine(r)), kickHad(r, T), kickLine(race, r, T), oneLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
   for (const p of T.pack) {
     const q = byId(race, p.id);
-    if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '' });
+    if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '', h: 'Team' });
   }
-  return /** @type {{ t: string, k: string }[]} */ (out.filter(Boolean));
+  return /** @type {Found[]} */ (out.filter(Boolean));
 }
 
 /**
