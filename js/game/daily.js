@@ -1,7 +1,7 @@
 // The race of the day: one course, field and weather each day, the same for everyone, and your first try counts.
 //
 // Everything about a day's race comes from its number, so nothing has to be looked up: two phones on the same day make
-// the same race. The day is the one in UTC, everywhere, and turns at midnight UTC. No page is needed here (no DOM):
+// the same race. The day is the same one everywhere, and turns at 8:00 UTC: the night in all of the US. No page is needed here (no DOM):
 // the screens are in ui/daily.js.
 
 import { RNG, store, fmtTime, hashStr, ordinal } from '../util.js';
@@ -26,10 +26,11 @@ export const POOL = [
 ];
 const REST = 10; // a course isn't back within this many days
 
-/** the day now, as days since 1970 in UTC @param {number} [now] ms */
-export const dayOf = (now = Date.now()) => Math.floor(now / 864e5);
+/** when a day turns, ms after midnight UTC: 3 am Eastern and midnight Pacific in winter, an hour later in summer */ const TURN = 8 * 36e5;
+/** the day now, as days since 1970 @param {number} [now] ms */
+export const dayOf = (now = Date.now()) => Math.floor((now - TURN) / 864e5);
 /** when a day starts, ms @param {number} day */
-export const dayStart = (day) => day * 864e5;
+export const dayStart = (day) => day * 864e5 + TURN;
 /** a day in words @param {number} day @param {boolean} [short] Dec 25, not Friday, December 25 */
 export const dayName = (day, short = false) => new Date(dayStart(day)).toLocaleDateString('en-US',
   { timeZone: 'UTC', month: short ? 'short' : 'long', day: 'numeric', ...(short ? {} : { weekday: 'long' }) });

@@ -81,7 +81,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.o === 'share') { const x = share(d); if (x) void openShare(x); }
-    else if (b.dataset.o === 'race') { if (dayOf() !== today) dailyPage(app); else start(app, d, race); } // (left open past midnight: the new day's)
+    else if (b.dataset.o === 'race') { if (dayOf() !== today) dailyPage(app); else start(app, d, race); } // (left open past the turn of the day: the new day's)
   } });
 }
 

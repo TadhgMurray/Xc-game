@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { DIVISIONS } from '../js/data/courses.js';
+import { dayOf as today } from '../js/game/daily.js';
 import { anyRoute, boardKey, dayKey, faster, keeps, okKey, plainKey, raceIn, wxKey } from '../js/game/boards.js';
 import { ENGINE } from '../js/sim/engine.js';
 import { okSent } from '../js/game/markCheck.js';
@@ -29,7 +30,6 @@ import { okName, shownName } from '../js/game/okName.js';
 const QUEUE = 300, EACH = 3, BOARDS = 20000, SHOWN = 100;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const isId = (s) => typeof s === 'string' && /^[ad][0-9a-f]{16}$/.test(s);
-const today = (t) => Math.floor(t / 864e5);
 
 /** @param {{ made?: { up(race: string): { code: string, D: number } | null, landed(up: any, ok: boolean): void } }} o made: the courses made and shared */
 export function marksApi({ dir, numbers, made = { up: () => null, landed() {} }, now, limited, log, changed, slow = 90e3, perHour = 30 }) {

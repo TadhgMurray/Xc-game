@@ -11,9 +11,9 @@ const { dailyRace } = await import('../js/ui/daily.js');
 const { hashStr } = await import('../js/util.js');
 const FIRST = D.POOL[0][0], range = (n) => Array.from({ length: n }, (_, i) => FIRST + i);
 
-test('daily: the day is the one in UTC', () => {
-  const at = Date.UTC(2026, 11, 25);
-  assert.equal(D.dayOf(at), FIRST); assert.equal(D.dayOf(at - 1), FIRST - 1); assert.equal(D.dayOf(at + 864e5 - 1), FIRST);
+test('daily: the day turns at 8:00 UTC, night in all of the US', () => {
+  const at = Date.UTC(2026, 11, 25, 8);
+  assert.equal(D.dayStart(FIRST), at); assert.equal(D.dayOf(at), FIRST); assert.equal(D.dayOf(at - 1), FIRST - 1); assert.equal(D.dayOf(at + 864e5 - 1), FIRST);
   assert.equal(D.dayName(FIRST), 'Friday, December 25'); assert.equal(D.dailyOn(FIRST + 1).field, 'champ', 'Saturday');
 });
 
