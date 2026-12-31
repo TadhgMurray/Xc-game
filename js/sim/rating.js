@@ -560,8 +560,10 @@ export function secText(s) {
   const a = Math.abs(s);
   return (s > 0 ? '+' : '−') + (a >= 60 ? fmtTime(a, 0) : `${a} s`);
 }
-/** "+38 s per 5 km" @param {{ sec5k: number }} cr */
-export const courseLine = (cr) => `${secText(cr.sec5k)} per 5 km`;
+/** "38 s slower" (than a track, over 5K) @param {number} s @param {string} [none] what it is where they are the same */
+export const slowText = (s, none = 'Same as a track') => (s ? `${secText(Math.abs(s)).slice(1)} ${s > 0 ? 'slower' : 'faster'}` : none);
+/** "38 s slower than" what it is held against, over 5K @param {{ sec5k: number }} cr @param {string} than */
+export const courseLine = (cr, than) => `${slowText(cr.sec5k, 'the same')} ${cr.sec5k ? 'than' : 'as'} ${than} over 5K`;
 const PART_LABEL = { hills: 'hills', surface: 'grass and trail', mud: 'mud', obstacles: 'hay and water',
     bends: 'bends' };
 /**

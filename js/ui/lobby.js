@@ -6,7 +6,8 @@ import { esc, store } from '../util.js';
 import { COURSES, TRACKS, DIVISIONS, courseById, eventName, xcDist } from '../data/courses.js';
 import { evMeters, evShort } from '../data/events.js';
 import { encodeCourse } from '../game/ownCode.js';
-import { ownCourses } from '../game/ownStore.js';
+import { lend, ownCourses } from '../game/ownStore.js';
+import { raceIn } from '../game/boards.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { WEATHERS, wxAt, wxChoices } from '../sim/forecast.js';
 import { TIMES, hasTimes, monthFor, wxThen } from '../sim/timeOfYear.js';
@@ -462,10 +463,17 @@ function rulesRows(S, s, seg) {
   const rows = seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']], s.cuts ? 'cuts' : 'race');
   return s.cuts ? `${rows}${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="pl-note" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p>` : rows;
 }
+/** everyone's courses, the most raced first: asked for once a visit, for the list of courses @type {import('../net/courses.js').Up[]} */ let shared = [];
+/** @type {Promise<void> | null} */ let sharedP = null;
+const getShared = () => (sharedP ??= import('../net/courses.js').then((m) => m.courses({ sort: 'popular', len: '', q: '', page: 0 })).then((r) => { shared = r.rows; if (!r.here) sharedP = null; }, () => { sharedP = null; }));
+/** a place picked: one of everyone's is known by its id from now on @param {string} v */
+const placeOf = (v) => { const x = v.startsWith('x:') ? shared.find((o) => o.id === v.slice(2)) : null; return x ? lend(x.doc).id : v; };
 /** the courses that fit what's typed in the search, to tap @param {string} find */
 function foundCourses(find) {
   const found = findCourses(find), all = found ? COURSES.filter((c) => found.has(c.id)) : [], some = all.slice(0, 8);
   const rest = all.length > some.length ? `<span class="muted mp-small">and ${all.length - some.length} more</span>` : '';
+  const t = find.toLowerCase().trim(), theirs = t.length > 1 ? shared.filter((x) => x.name.toLowerCase().includes(t)).slice(0, 4) : [];
+  if (theirs.length) return some.map((c) => `<button class="chip" data-v="${c.id}">${esc(c.name)}</button>`).join('') + rest + theirs.map((x) => `<button class="chip" data-v="x:${esc(x.id)}">${esc(x.name)}, by ${esc(x.by)}</button>`).join('');
   return found && !found.size ? `<span class="muted mp-small">${esc(foundLine(find, found))}</span>`
     : some.map((c) => `<button class="chip" data-v="${c.id}">${esc(c.name)}</button>`).join('') + rest;
 }
@@ -478,7 +486,8 @@ const options = (L, on) => L.map((x) => `<option value="${x.id}" ${x.id === on ?
 /** your own courses, and one of everyone's when the race is on it, above the rest @param {Setup} s */
 function ownPart(s) {
   const own = ownCourses(), at = courseById(s.place), L = at?.own && !own.includes(at) ? [at, ...own] : own;
-  return L.length ? `<optgroup label="Players' courses">${options(L, s.place)}</optgroup>` : '';
+  const rest = shared.filter((x) => x.race !== (at?.own ? raceIn(at.id) : '')).map((x) => `<option value="x:${esc(x.id)}">${esc(x.name)}, by ${esc(x.by)}</option>`).join('');
+  return `${L.length ? `<optgroup label="Players' courses">${options(L, s.place)}</optgroup>` : ''}${rest ? `<optgroup label="Everyone's courses">${rest}</optgroup>` : ''}`;
 }
 /** @param {HostSession} S */
 function setupHtml(S) {
@@ -605,10 +614,11 @@ function hostLobby(app, S, note = '') {
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
     if (T.seg(k, v)) return;
-    S.setSetup(k === 'speed' || k === 'full' ? pickSpeed(setupOf(S.lobby), k, v) : newSetup(setupOf(S.lobby), k, v));
+    S.setSetup(k === 'speed' || k === 'full' ? pickSpeed(setupOf(S.lobby), k, v) : newSetup(setupOf(S.lobby), k, k === 'place' ? placeOf(v) : v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
     render(); early();
   };
+  void getShared().then(() => { const e = q('#lb-place'); if (e && !S.closed && document.activeElement !== e && !q('#lb-find:focus') && setupOf(S.lobby).kind !== 'track') render(); });
   const kick = (/** @type {string} */ pid) => {
     const u = ui(S);
     if (arm !== pid) { arm = pid; clearTimeout(u.armT); u.armT = setTimeout(() => { if (S.closed) return; arm = null; list(); }, 3000); return list(); }

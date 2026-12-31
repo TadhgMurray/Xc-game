@@ -12,7 +12,7 @@ import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, mapNear, preloadThumbs } from '../render/overview.js';
 import { isSprint, sprintsFor } from '../data/sprints.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
-import { secText } from '../sim/rating.js';
+import { slowText } from '../sim/rating.js';
 import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
 import { routed, routedSteps, isRouted } from '../sim/route.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
@@ -78,13 +78,13 @@ function* cardRatingSteps(c, D) {
   return cardRating(c, D);
 }
 /** @param {ReturnType<typeof ratingShown> | null} cr */
-const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span>` : '');
-/** in a list there is only room for the seconds @param {HTMLElement} el @param {ReturnType<typeof ratingShown> | null} cr */
-const crateIn = (el, cr) => (el.tagName === 'I' ? cr && secText(cr.sec5k) : crateHtml(cr)) || '';
-/** a course on one line of a list, what it is rated filled in later (rateLater) @param {Course} c @param {DivKey} div */
-export const courseRow = (c, div) => {
+const crateHtml = (cr) => (cr ? `<span class="crate" title="For someone who runs 15:00 on a track"><b>${slowText(cr.sec5k)}</b>${cr.sec5k ? ' than a track, over 5K' : ''}</span>` : '');
+/** in a list there is only room for how much @param {HTMLElement} el @param {ReturnType<typeof ratingShown> | null} cr */
+const crateIn = (el, cr) => (el.tagName === 'I' ? cr && slowText(cr.sec5k, 'Same') : crateHtml(cr)) || '';
+/** a course on one line of a list, what it is rated filled in later (rateLater) @param {Course} c @param {DivKey} div @param {string} [under] said under its name, in place of where it is */
+export const courseRow = (c, div, under = c.place) => {
   const D = raceDistance(c, div), cr = rated.get(`${c.id}|${D}`);
-  return `<button class="c-row" data-course="${c.id}"><span><b>${esc(c.name)}</b><small>${esc(c.place)}</small></span><i data-crate="${c.id}" data-d="${D}">${cr ? secText(cr.sec5k) : ''}</i></button>`;
+  return `<button class="c-row" data-course="${c.id}"><span><b>${esc(c.name)}</b><small>${esc(under)}</small></span><i data-crate="${c.id}" data-d="${D}">${cr ? slowText(cr.sec5k, 'Same') : ''}</i></button>`;
 };
 /** a course's map and figures, for a race of D meters @param {Course} c @param {number} D */
 export const courseInside = (c, D) => {
