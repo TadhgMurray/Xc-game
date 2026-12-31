@@ -29,7 +29,7 @@ export function foldsOf(trk, own = /** @type {Course[]} */ ([])) {
 /** how many of a region's courses show before the rest are asked for */
 const FIRST = 7;
 /** the rows, all of them shut, and the place the search's finds go @param {Fold[]} folds @param {string} word a course, or a track */
-export const foldsHtml = (folds, word) => `<div class="pl folds-found" id="q-found" hidden></div><div class="pl folds">${folds.map((f) => `<button class="pl-row fold-h" data-fold="${f.k}" aria-expanded="false"><b>${esc(f.label)}</b><i class="n">${plural(f.list.length, word)}</i></button><div class="fold-in" hidden></div>`).join('')}</div>`;
+export const foldsHtml = (folds, word) => `<div class="pl folds-found" id="q-found" hidden></div><div class="pl folds-found" id="q-shared" hidden></div><div class="pl folds">${folds.map((f) => `<button class="pl-row fold-h" data-fold="${f.k}" aria-expanded="false"><b>${esc(f.label)}</b><i class="n">${plural(f.list.length, word)}</i></button><div class="fold-in" hidden></div>`).join('')}</div>`;
 
 /**
  * The rows at work. `card` makes a course's own row, `shown` is told when some have come into sight (what they are rated is worked out then).

@@ -16,7 +16,7 @@ import { noteRace } from '../game/profiles.js';
 import { drawable } from '../render/viewPack.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
-import { rateRace, courseLine, courseParts, dayParts, flatText, secText } from '../sim/rating.js';
+import { rateRace, courseLine, courseParts, dayParts, flatText, slowText } from '../sim/rating.js';
 import { bestNote } from '../game/bests.js';
 import { evMeters } from '../data/events.js';
 import { watchLines } from '../game/rivals.js';
@@ -165,10 +165,10 @@ export function raceReport(race, myTeam = null) {
 /** @param {Race} race @param {Ratings} rr */
 function rateNote(race, rr) {
   const parts = courseParts(rr.course), day = dayParts(rr.cond, rr.day), C = race.course;
-  let course = `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
+  let course = `Course: ${esc(courseLine(rr.course, 'a flat track'))}${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
   if (C.track && C.indoor) {
     const up = (C.alt ?? 0) > 300 ? `, ${Math.round((C.alt ?? 0) / 10) * 10} m up` : '';
-    course = `Course: a ${C.oval?.bank ? 'banked' : 'flat'} ${C.lap} m track indoors${up}, ${esc(courseLine(rr.course))} against a 400 m track outdoors.`;
+    course = `Course: a ${C.oval?.bank ? 'banked' : 'flat'} ${C.lap} m track indoors${up}, ${esc(courseLine(rr.course, 'a 400 m track outdoors'))}.`;
   } else if (C.track) course = 'Course: a 400 m track.';
   return `${course} ${day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: still and cool.'}`;
 }
@@ -385,7 +385,7 @@ function moreRows(S, more, first) {
   return `<div class="frows">${foldRow('res-splits', 'Splits', 'Against the winner', splitsHtml(S))}
     ${rep.length ? foldRow('res-report', 'Race report', 'Who won and how', `<div class="report">${paras(rep)}</div>`) : ''}
     ${ins.length ? foldRow('res-in', 'Insights', esc(namesOf(ins)), `<dl class="ins">${ins.map(([h, t]) => `<div><dt>${esc(h)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`) : ''}
-    ${rr ? foldRow('res-course', 'Course', esc(trk ? trackIs(race) : `${secText(rr.course.sec5k)} per 5K`), `<div class="report"><p>${rateNote(race, rr)}</p>${paras(first)}</div>`) : ''}</div>`;
+    ${rr ? foldRow('res-course', 'Course', esc(trk ? trackIs(race) : slowText(rr.course.sec5k)), `<div class="report"><p>${rateNote(race, rr)}</p>${paras(first)}</div>`) : ''}</div>`;
 }
 /** @param {Race} race */
 const trackIs = (race) => `${race.course.lap} m track${/track wet/.test(race.weather?.summary?.() ?? '') ? ', wet' : ''}`;
