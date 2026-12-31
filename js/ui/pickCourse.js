@@ -4,10 +4,12 @@
 import { esc } from '../util.js';
 import { raceDistance } from '../data/courses.js';
 import { ownCourses } from '../game/ownStore.js';
-import { $, courseOf } from './screenTypes.js';
+import { $, $opt, courseOf } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox } from './courseFind.js';
+import { lend } from '../game/ownStore.js';
+import { whereIs } from '../game/ownLooks.js';
 import { courseInside, courseRow, paintCourseThumbs, rateLater, trackInside } from './quick.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -21,16 +23,34 @@ const trackRow = (c) => `<button class="c-row" data-track="${c.id}"><span><b>${e
 export const listHtml = (trk) => `${trk ? '' : `<div class="pl c-find">${findBox('c-find')}<span id="c-found" class="c-found" role="status"></span></div>`}${foldsHtml(foldsOf(trk, trk ? [] : ownCourses()), trk ? 'track' : 'course')}`;
 /**
  * The list at work, the region of the one picked open.
- * @param {HTMLElement} root @param {{ trk?: boolean, sel: () => string, div: DivKey }} o
+ * @param {HTMLElement} root @param {{ trk?: boolean, sel: () => string, div: DivKey, all?: boolean }} o all: everyone's courses are looked through too
  */
-export function courseList(root, { trk = false, sel, div }) {
+export function courseList(root, { trk = false, sel, div, all = false }) {
   const rows = foldsOf(trk, trk ? [] : ownCourses()), at = rows.find((f) => f.list.some((c) => c.id === sel()));
   // (those in sight, and those coming up, are rated first: a region of forty all at once held the page up)
   const near = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es, o) => { for (const e of es) if (e.isIntersecting) { o.unobserve(e.target); rateLater(/** @type {HTMLElement} */ (e.target)); } }, { root: $('#scr-page'), rootMargin: '300px' }) : null;
   const shown = () => { for (const el of root.querySelectorAll('i[data-crate]:empty')) if (near) near.observe(el); else rateLater(/** @type {HTMLElement} */ (el)); };
   const list = courseFolds(root, { folds: rows, open: new Set(at ? [at.k] : []), sel, shown, card: (c) => (trk ? trackRow(c) : courseRow(c, div)) });
-  let find = '';
+  let find = '', wait = 0;
   shown();
+  /** those of everyone's courses with it in their name, under the game's own: a moment after the typing stops */
+  const everyones = () => {
+    clearTimeout(wait);
+    const box = $opt('#q-shared', root), q = find.trim();
+    if (!all || !box) return;
+    if (q.length < 2) { box.hidden = true; return; }
+    wait = window.setTimeout(async () => {
+      const { courses } = await import('../net/courses.js'), { rows: L } = await courses({ sort: 'popular', len: '', q, page: 0 }), had = new Set(ownCourses().map((c) => c.id));
+      if (find.trim() !== q || !box.isConnected) return;
+      const some = L.slice(0, 6).map((x) => ({ c: lend(x.doc), by: x.by, where: whereIs(x.doc) })).filter((x) => !had.has(x.c.id));
+      box.hidden = !some.length;
+      box.innerHTML = some.length ? `<h3 class="c-by">Everyone’s courses</h3>${some.map((x) => courseRow(x.c, div, `${x.where}, by ${x.by}`)).join('')}` : '';
+      $opt(`[data-course="${sel()}"]`, box)?.classList.add('on');
+      const say = $opt('#c-found', root);
+      if (some.length && say && /^No course/.test(say.textContent ?? '')) say.textContent = '';
+      shown();
+    }, 250);
+  };
   return {
     mark: list.mark,
     /** a press on it: true if it was the list's own @param {HTMLElement} b */
@@ -39,12 +59,12 @@ export function courseList(root, { trk = false, sel, div }) {
       return true;
     },
     /** @param {HTMLInputElement} t */
-    input(t) { if (t.id === 'c-find') list.sift(find = t.value); },
+    input(t) { if (t.id === 'c-find') { list.sift(find = t.value); everyones(); } },
     /** Enter in the search takes the first course found @param {KeyboardEvent} e @param {HTMLElement} t */
     key(e, t) {
       if (e.key !== 'Enter' || t.id !== 'c-find' || !find.trim()) return;
       e.preventDefault();
-      /** @type {HTMLElement | null} */ (root.querySelector('#q-found .c-row'))?.click();
+      /** @type {HTMLElement | null} */ (root.querySelector('#q-found .c-row') ?? root.querySelector('#q-shared:not([hidden]) .c-row'))?.click();
     },
   };
 }
@@ -59,7 +79,7 @@ export function pickCourse(app, { trk, sel, div, back, look, onPick }) {
     crumbs: `<button class="btn ghost small" data-nav="back">← ${esc(back)}</button>`, title: trk ? 'Pick a stadium' : 'Pick a course',
     body: `<div class="c-list">${listHtml(trk)}${trk ? '' : '<div class="pl"><button class="pl-row" data-nav="everyone"><b>Everyone’s courses</b></button><button class="pl-row" data-nav="creator"><b>Make your own course</b></button></div>'}</div><div class="pl q-card pick-card"></div>`,
   });
-  const root = $('#scr-page .c-list'), list = courseList(root, { trk, sel: () => sel, div }), card = $('#scr-page .pick-card');
+  const root = $('#scr-page .c-list'), list = courseList(root, { trk, sel: () => sel, div, all: !trk }), card = $('#scr-page .pick-card');
   /** the map beside the list (a computer's: a phone has no room for it, and nothing to point with) @param {string} id */
   const show = (id) => {
     const c = courseOf(id);

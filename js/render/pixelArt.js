@@ -158,7 +158,7 @@ export function treePlan(kind, seed, autumn, winter = false) {
         R.range(bare ? 0.26 : 0.38, bare ? 0.4 : 0.55)) +
         R.range(-0.1, 0.1);
     const len = LIMB_LEN[kind] ?? 0.22;
-    limb(cx, fork, a, len * R.range(0.9, 1.15), [bare ? 0.03 : 0.035, bare ? 4 : 2]);
+    limb(cx, fork, a, len * R.range(0.9, 1.15), [bare ? 0.023 : 0.035, bare ? 4 : 2]);
   }
   if (bare) return { form: 'bare', kind, seed, wk, cx, fork, limbs };
   return { form: 'crown', kind, seed, wk: wk * 1.18, cx, fork, limbs, ...crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) };
@@ -221,7 +221,11 @@ export function pixelTree(P, h, sunDir = 1) {
   switch (P.form) {
     case 'conifer': conifer(px, P, sunDir, barkAt, bark); break;
     case 'palm': palm(px, P, sunDir, [bark[0], barkAt]); break;
-    case 'bare': limbsOf(px, P, barkAt, bark[1]); break;
+    case 'bare': { // (its twigs light up on the sun's side and dark low down and away from it, as leaves are)
+      const w = tones('#6e5d4f', 5, 0.62, 0.5), { w: W } = px;
+      limbsOf(px, P, barkAt, (x, y) => w[clamp(Math.round(2.6 - (y / h) * 4.6 + ((x - W / 2) / W) * sunDir * 2.6 + (h > 30 ? hash(x >> 2, y >> 2, 5) : 0.5)), 0, 4)]);
+      break;
+    }
     case 'plant': plant(px, P, sunDir); break;
     case 'crown': { // (its limbs show through the gaps, its trunk stands before the leaves behind it)
       const wood = new Pix(px.w, px.h);
@@ -285,12 +289,12 @@ function palm(px, P, sunDir, [ring, barkAt]) {
 
 /**
  * The trunk and limbs; a bare tree also gets a haze of fine twigs around its outer branches.
- * @param {Pix} px @param {BarePlan | CrownPlan} P @param {Shader} barkAt @param {number} twig
+ * @param {Pix} px @param {BarePlan | CrownPlan} P @param {Shader} barkAt @param {number | Shader} twig
  */
 function limbsOf(px, P, barkAt, twig) {
   const { w, h } = px, X = (/** @type {number} */ u) => (P.cx - 0.5) * h + w / 2 + (u - P.cx) * h;
   const Y = (/** @type {number} */ v) => h - 1 - v * h;
-  const tw = Math.max(1, h * (P.form === 'bare' ? 0.04 : 0.045)), cx = X(P.cx);
+  const tw = Math.max(1, h * (P.form === 'bare' ? 0.036 : 0.045)), cx = X(P.cx);
   for (let y = h - 1; y >= Y(P.fork) - tw; y--) {
     const flare = y > h - 1 - tw * 1.5 ? 1 + ((y - (h - 1 - tw * 1.5)) / (tw * 1.5)) * 0.7 : 1;
     const half = (tw / 2) * flare * (1 - (h - 1 - y) / h * 0.3);
@@ -301,13 +305,13 @@ function limbsOf(px, P, barkAt, twig) {
     // in a small bare tree, a branch thinner than a third of a pixel is mostly left out, so the
     // crown reads as a see-through haze of twigs and not a solid cap
     if (P.form === 'bare' && lw * h < 0.33 && hash(x1 * 977, y1 * 613, 3) > (lw * h) / 0.33) continue;
-    px.line([X(x0), Y(y0), X(x1), Y(y1)], Math.max(1, lw * h), barkAt);
+    px.line([X(x0), Y(y0), X(x1), Y(y1)], Math.max(1, lw * h), P.form === 'bare' && lw * h < 1.6 ? twig : barkAt);
   }
   if (P.form !== 'bare' || h < 40) return;
   // a small tree's twigs would fill in solid at a pixel wide each: fewer of them, so it stays see-through
   const nT = Math.round(clamp(h / 12, 1, 9));
   for (const [, , ex, ey] of P.limbs) for (let k = 0; k < nT; k++) {
-    const a = hash(ex * 1000, ey * 1000, k) * TAU, L = 0.025 + hash(ex * 900, ey * 700, k + 9) * 0.06;
+    const a = hash(ex * 1000, ey * 1000, k) * TAU, L = 0.03 + hash(ex * 900, ey * 700, k + 9) * 0.075;
     px.line([X(ex), Y(ey), X(ex + Math.cos(a) * L * 0.6), Y(ey + Math.abs(Math.sin(a)) * L)], 1, twig);
   }
 }

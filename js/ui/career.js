@@ -5,7 +5,7 @@
 import { once } from './settle.js';
 import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
-import { eventIn, eventName, meetDistance, xcDist } from '../data/courses.js';
+import { courseById, eventIn, eventName, meetDistance, xcDist } from '../data/courses.js';
 import { meetTimeText } from '../data/hours.js';
 import { FOCUS, freshness, siteName, INJURIES, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
@@ -28,6 +28,7 @@ import { goalPage, goalEndHtml } from './goal.js';
 import { inJv } from '../game/varsity.js';
 import { canSkip, canStudy } from '../game/early.js';
 import { careerSeason, wireSeasons,  } from './seasons.js';
+import * as MM from '../game/myMeets.js';
 import { winterPages, proEndHtml, trackEndHtml, proPage, mark, signing } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
@@ -336,9 +337,17 @@ function shellFor(app, c, at) {
 }
 /** @type {Turn | null} what a shared or team career adds to the week, for the pages beside it */
 let turnNow = null;
+/** Before the season: one meet to suggest to Coach, or what Coach said. @param {Career} c */
+function suggestCard(c) {
+  const a = c.wi ? null : MM.said(c), S = MM.suggestions(c);
+  if (a) return `<div class="decide"><span class="label">Your suggestion</span><p>${a.yes ? `Coach says yes to ${esc(a.n)}, in week ${a.w}.` : `Coach says no to ${esc(a.n)}.`} ${esc(a.why)}</p></div>`;
+  if (!S) return '';
+  return `<div class="decide" id="suggest"><span class="label">Suggest a meet</span><p>Coach has you at ${esc(S.now.name)} in week ${S.w}. You can suggest one other this season.</p>
+    <div class="dopts">${S.list.map((m, i) => `<button class="plan" data-suggest="${i}"><b>${esc(m.n)}</b><span>${m.stars} star${m.stars > 1 ? 's' : ''}, ${m.teams} teams. ${esc(courseById(m.c)?.place ?? '')}, ${Math.round(m.mi / 10) * 10} miles</span></button>`).join('')}</div></div>`;
+}
 /** The week's two pages. @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
 function weekPages(c, W, flash, mp) {
-  const q = trialCard(c) + TR.decisionCard(c, K.thisWeek(c)), n = asks(c, W) - (W.pending ? 1 : 0);
+  const q = trialCard(c) + TR.decisionCard(c, K.thisWeek(c)) + suggestCard(c), n = asks(c, W) - (W.pending ? 1 : 0);
   return {
     left: part('week', weekCard(c, W, flash, mp)) + part('ask', q && sec('A question', q)), right: besideWeek(c, W),
     tabs: /** @type {([string, string] | false)[]} */ ([['week', W.raceWeek ? 'Meet' : 'Week'], !!q && ['ask', n ? `Question ${n}` : 'Question'], ['legs', 'Legs'], ['goals', 'Goals']]),
@@ -387,6 +396,7 @@ function wireHub(app, c, W, mp, S) {
       if (S.click(b)) return;
       if (b.dataset.sec) return S.onNav(b.dataset.sec);
       if (b.dataset.oil) { putOil(c); save(); return hub(app, c); }
+      if (b.dataset.suggest) { MM.suggest(c, Number(b.dataset.suggest)); save(); hub(app, c); return; }
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
       const { niggle, rehab, act } = b.dataset;
       if (b.dataset.scratch && W.meet) { const ev = Number(b.dataset.scratch) || b.dataset.scratch; T.scratch(c, W.meet, ev, !T.entered(c, W.meet).find((x) => x.ev === ev)?.out); save(); return hub(app, c); }

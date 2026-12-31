@@ -13,7 +13,7 @@ import { shortName } from '../sim/athlete.js';
 import { hourText } from '../data/hours.js';
 import { distLabel } from './results.js';
 import { factsRow } from './facts.js';
-import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
+import { courseRating, courseParts, conditions, raceDay, dayParts, slowText } from '../sim/rating.js';
 import { sound } from '../audio.js';
 import { music } from '../music/index.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
@@ -312,7 +312,7 @@ function courseNote(race) {
   try {
     const cr = courseRating(race.course, race.D), parts = courseParts(cr);
     const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
-    return `<b>${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}`;
+    return `<b>${slowText(cr.sec5k)}</b>${cr.sec5k ? ' than a track, over 5K' : ''}${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}`;
   } catch (e) { console.warn('course rating', e); return ''; }
 }
 

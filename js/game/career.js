@@ -125,7 +125,8 @@ export * from './careerMeet.js';
  * @property {string} [st] a real state's own meet: its postal code (homeState.js)
  * @property {boolean} [open]
  * @property {boolean} [dl] a Diamond League meet: it asks for a time (diamond.js)
- * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
+ * @property {number} [stars] how strong and big its field is, 1 to 5 (meetBook.js)
+ * @property {'strong'|'weak'|'home'|'open'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
  * @property {string} [rather] the bigger meet the same weekend
  * @property {'region'|'conf'|'best'|'home'} [pool]
  * @property {string} [region]
@@ -213,6 +214,7 @@ export * from './careerMeet.js';
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
  * @property {import('./followers.js').Fame} [fame] followers, deals and the money from them: only your own career
+ * @property {import('./myMeets.js').Asked} [ask] the meet you suggested to Coach this season (myMeets.js)
  * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
  * @property {Partial<import('./offers.js').Deal> & { job?: import('./offers.js').Job }} [signed] what you signed as you turned pro, until the first winter starts
  * @property {{ s: number, by: Record<string, number[]> }} [ran] the college season's last three cross country races, as places on the team

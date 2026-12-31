@@ -2,6 +2,7 @@
 // courses there, and so is its weather, moved to the time of year picked (how each place's temperature goes through a year: sim/weather.js SEASON).
 
 import { CLIMATE_AT, KINDS } from '../data/climate.js';
+import { placeName } from '../data/places.js';
 import { VENUE_WIND } from '../data/courses.js';
 import { SEASON } from '../sim/weather.js';
 
@@ -64,3 +65,10 @@ export function climateOf({ look, season }) {
   climates.set(key, c);
   return c;
 }
+/** Where one is, as said beside it: its own state or country, or the part of the country it looks like. @param {{ loc?: string, look: string }} doc */
+export const whereIs = (doc) => placeName(doc.loc) || LOOKS[doc.look].label;
+/** the states a course with no place of its own may stand for, by its look (England's: none) @type {Record<string, string[]>} */
+const NEAR = { newengland: ['CT', 'MA', 'RI', 'NH', 'VT', 'ME', 'NY', 'NJ', 'PA', 'DE', 'MD'], midwest: ['OH', 'IN', 'IL', 'MI', 'WI', 'MN', 'IA', 'MO'], plains: ['KS', 'NE', 'SD', 'ND', 'OK', 'IA', 'TX'],
+  south: ['VA', 'WV', 'NC', 'SC', 'GA', 'FL', 'AL', 'MS', 'LA', 'AR', 'TN', 'KY', 'TX', 'DC', 'MD', 'HI'], california: ['CA', 'HI'], northwest: ['OR', 'WA', 'ID', 'AK'], rockies: ['CO', 'UT', 'WY', 'MT', 'ID', 'NM'], desert: ['AZ', 'NV', 'NM'], england: [] };
+/** Whether it is in this state, or may be. @param {{ loc?: string, look: string }} doc @param {string} state */
+export const mayBeIn = (doc, state) => (doc.loc ? doc.loc === state : (NEAR[doc.look] ?? []).includes(state));

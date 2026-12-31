@@ -13,6 +13,8 @@ import { DIVISIONS as SCHOOL_DIVS, isJuco, programById, programTeam, facilitiesL
 import { CONFERENCES, COLLEGE_ROWS } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
+import * as MB from '../game/meetBook.js';
+import { keepUsual, preseason } from './preseason.js';
 import * as D from '../game/manager.js';
 import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
@@ -462,6 +464,8 @@ function onAct(app, d, act, meet) {
     UI.all = !UI.all; return hub(app, d);
   }
   if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); hub(app, d); return app.toast('Lineup set.'); } // (a card at the top took a phone's page a screen up from the seven it had set)
+  if (act === 'book') return preseason(app, d, () => hub(app, d));
+  if ((act === 'train' || act === 'train-to') && !D.inSummer(d)) keepUsual(d);
   if (act === 'train') return next(app, d, { title: 'Week done', lines: weekLines(D.advanceWeek(d), d) });
   if (act === 'train-to') return trainOn(app, d);
   if (act === 'summer') { // every summer week left, then into the season
@@ -619,6 +623,7 @@ function weekButtons(d, raceWeek) {
   if (raceWeek && TM.inTrack(d)) return `<button class="btn go" data-act="meet" ${BIG}>Go to the meet</button><button class="btn" data-act="simmeet">Simulate it</button>`;
   if (raceWeek) return `<button class="btn go" data-act="watch" ${BIG}>Coach the race</button><button class="btn" data-act="sim">Simulate it</button>`;
   const to = D.inSummer(d) ? '' : CA.carryLabel(d);
+  if (!D.inSummer(d) && MB.canBook(d) && !MB.isSet(d)) return `<button class="btn go" data-act="book" ${BIG}>Pick your meets</button><button class="btn" data-act="train">Keep the usual ones and train</button>`;
   let more = to ? `<button class="btn" data-act="train-to">${esc(to)}</button>` : '';
   if (D.inSummer(d)) more = '<button class="btn" data-act="summer">Train through the summer</button>';
   return `<button class="btn go" data-act="train" ${BIG}>Train this week</button>${more}`;
@@ -628,11 +633,12 @@ const flashPin = (f) => digestHtml(f).replace('class="panel', 'class="pin');
 /** What waits for you this week, and how many. @param {Dynasty} d @param {XMeet | null} meet the week's, if you race it */
 function needs(d, meet) {
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length, talk = meet?.champ ? talkCard(d) : '', word = D.inSummer(d) ? '' : talkRow(d);
-  const n = waiting(d).all + left + +!!(talk && !CO.talkFor(d)) + +!!(word && thisWeek(d));
+  const book = MB.canBook(d) && !MB.isSet(d) ? `<div class="sore-row"><span class="t"><b>Pick your meets</b><small>The fall's schedule, a home meet and a captain</small></span>${lk('data-act="book"', 'Open')}</div>` : '';
+  const n = +!!book + waiting(d).all + left + +!!(talk && !CO.talkFor(d)) + +!!(word && thisWeek(d));
   let act = '';
   if (sore.length > 1) act = left ? lk('data-easeall="1"', left > 2 ? `Ease off all ${left}` : left > 1 ? 'Ease off both' : 'Ease off the last one') : '';
   const rows = sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span class="t"><b>${esc(fullName(a))}</b><small>Sore ${esc(a.sore)}</small></span>${lk(`data-ease="${a.id}"`, a.load === 'easy' ? 'Easing off ✓' : 'Ease off', a.load === 'easy')}</div>`).join('');
-  return { n, act, html: `${inbox(d)}${talk}${rows ? `<div id="sore">${rows}</div>` : ''}${word}` || '<p class="muted" style="margin:0">Nothing this week.</p>' };
+  return { n, act, html: `${book}${inbox(d)}${talk}${rows ? `<div id="sore">${rows}</div>` : ''}${word}` || '<p class="muted" style="margin:0">Nothing this week.</p>' };
 }
 /** How a runner is, in a word or two, and whether it's bad. @param {Dynasty} d @param {Ath} a @returns {[string, boolean]} */
 function stateOf(d, a) {
@@ -891,10 +897,10 @@ function schedTab(d) {
     const sub = trk ? `${esc(or(x.meet.venue?.name, or(courseById(x.meet.course)?.name, '')))}${x.meet.champ ? ', championship' : ''}${x.meet.relays ? ', relays' : ''}` : `${esc(courseFor(x.meet.course).name)}, ${x.meet.nTeams} teams`;
     let end = schedResult(r, trk, sk);
     if (!end) end = x === nx ? x.week === wk ? 'This week' : 'Next' : x.meet.needs ? trk ? 'Qualifiers only' : 'Must qualify' : '';
-    return `<li class="${x === nx ? 'next' : ''}"><span class="wk"><span class="pc">Week </span>${x.week}</span><span class="t"><b>${esc(x.meet.name)}</b><small>${sub}</small></span><span class="rs">${end}</span></li>`;
+    return `<li class="${x === nx ? 'next' : ''}"><span class="wk"><span class="pc">Week </span>${x.week}</span><span class="t"><b>${esc(x.meet.name)}</b>${x.meet.stars ? ` <span class="mb-st" role="img" aria-label="${plural(x.meet.stars, 'star')}">${'★'.repeat(x.meet.stars)}</span>` : ''}<small>${sub}</small></span><span class="rs">${end}</span></li>`;
   };
   const name = trk ? `Season ${d.season}, ${MT.partWord(d).toLowerCase()}` : `Season ${d.season}`;
-  return { c: 'c-sch', cols: [pin(name, `<ul class="sched season">${meetsOf(d).map(li).join('')}</ul>`), nx ? nextPin(d, nx) : ''] };
+  return { c: 'c-sch', cols: [pin(name, `<ul class="sched season">${meetsOf(d).map(li).join('')}</ul>`, { act: !trk && MB.canBook(d) ? lk('data-act="book"', MB.isSet(d) ? 'Change it' : 'Pick your meets') : '' }), nx ? nextPin(d, nx) : ''] };
 }
 /** The next meet: where, who, and what you've done there. @param {Dynasty} d @param {MeetWk} x */
 function nextPin(d, x) {

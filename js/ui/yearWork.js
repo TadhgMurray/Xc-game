@@ -17,7 +17,7 @@ export function workPage(app, c, onDone, pick = 'none') {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'What will you work on?', screen: 'pro-work', keep: 'pro-work',
     head: `<p class="lead">${lead(c)}</p>`,
     body: panel('This year', `<div class="goals">${Y.worksOf(c).map(card).join('')}</div>`),
-    right: panel('What it could mean', `<p class="muted">What this winter's courses ask for. You choose the races in weeks 2 and 4 next.</p><ul class="sched">${Y.winterCourses(c).map((x) => `<li><span class="wk">W${x.week}</span><span class="t">${esc(x.meet)}<small>${ASKS[x.k]}</small></span></li>`).join('')}</ul>`),
+    right: panel('What it could mean', `<p class="muted">What this winter's courses ask for. You choose your races for weeks 2 to 5 next.</p><ul class="sched">${Y.winterCourses(c).map((x) => `<li><span class="wk">W${x.week}</span><span class="t">${esc(x.meet)}<small>${ASKS[x.k]}</small></span></li>`).join('')}</ul>`),
     foot: '<button class="btn go" id="work-go">Start the year</button>',
   });
   onPage({ click: (b) => {

@@ -5,7 +5,7 @@
 import { store } from '../util.js';
 import { api, backend, resetBackend } from './account.js';
 import { keepMine, mine } from './marks.js';
-import { STARTERS } from '../data/starterCourses.js';
+import { STARTERS, starterDoc } from '../data/starterCourses.js';
 import { decodeCourse, encodeCourse } from '../game/ownCode.js';
 import { cleanDoc } from '../game/ownCourse.js';
 import { canRace } from '../game/ownCheck.js';
@@ -35,9 +35,9 @@ function clean(r) {
 }
 /** @type {Up[] | null} */ let starters = null;
 /** the game's own, by themselves */
-function ours() {
+export function ours() {
   return (starters ??= STARTERS.flatMap((s) => {
-    const doc = s.code ? /** @type {{ doc?: OwnDoc }} */ (decodeCourse(s.code)).doc : cleanDoc(s.doc);
+    const doc = starterDoc(s, decodeCourse, cleanDoc);
     return doc && canRace(doc) ? [{ id: s.id, doc, ...factsOf(doc), by: s.maker, plays: null, likes: null, copy: true, best: 0, ours: true, mine: false, liked: false, hidden: false, divs: [] }] : [];
   }));
 }

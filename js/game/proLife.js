@@ -5,6 +5,7 @@ import { ordinal } from '../util.js';
 import { courseById, eventIn } from '../data/courses.js';
 import { ensureBody, liftEnd, recoverBody } from './training.js';
 import { proChoices } from './schedule.js';
+import { EUROPE, clubRaces } from './myMeets.js';
 import { proOffer, joinClub, note, formSeconds } from './career.js';
 import { toPro } from './followers.js';
 import { clubById, clubFor } from './clubs.js';
@@ -12,7 +13,7 @@ import { JOB, canSemi, covers, mostMiles, own, showUp, stepUpDeals, wanted } fro
 
 /** @typedef {import('./career.js').Career} Career @typedef {import('./career.js').Meet} Meet */
 /** @typedef {import('./offers.js').Deal} Deal @typedef {import('./offers.js').Job} Job */
-/** @typedef {'camp' | 'therapy' | 'early'} Buy @typedef {'strong' | 'weak' | 'home'} Pick */
+/** @typedef {'camp' | 'therapy' | 'early'} Buy @typedef {'strong' | 'weak' | 'home' | 'off' | 'a' | 'b' | 'c'} Pick */
 /**
  * @typedef {{ met: boolean, how: string, lvl: number, pick: 'go' | 'stay', prizes: { t: string, d: number }[], left: number, club?: string, track?: string, deals?: Deal[], deal?: number, kept?: boolean, called?: boolean }} WinterEnd
  *   `lvl`: the contract offered for next winter (0 none), by `club` (yours, or one that has a contract like that).
@@ -20,10 +21,10 @@ import { JOB, canSemi, covers, mostMiles, own, showUp, stepUpDeals, wanted } fro
  *   `pick`: sign it, or stay on this one (when it grew). `deals`: more than one club offers (offers.js), and `deal` is the one you'd sign.
  *   `kept`: two winters for sure, and this was the first. `called`: you didn't do what it took, and a club wants you anyway
  * @typedef {{ s: number, lvl: number, saved: number, picks: Record<string, Pick>, buy: Buy[], set?: boolean, med: number, end?: WinterEnd | null,
- *   pay?: number, kind?: import('./offers.js').Kind, till?: number, free?: Buy[], job?: Job, show?: number, semi?: 1 }} Winter
+ *   pay?: number, kind?: import('./offers.js').Kind, till?: number, free?: Buy[], job?: Job, show?: number, semi?: 1, trips?: number }} Winter
  *   `saved`: from the winters before. `med`: physical therapy paid week by week. `pay`, `kind`: the contract's own (without them, the
  *   step's). `till`: safe up to this season. `free`: what the club pays for. `job`: without a contract, how you live; `show`: what a race pays you for coming;
- *   `semi`: there was a semi-pro's place for you
+ *   `trips`: what the races chose cost to get to. `semi`: there was a semi-pro's place for you
  */
 
 /** The contracts, by step (0: none, and a part-time job). */
@@ -46,13 +47,14 @@ const PURSE = {
   strong: [5000, 3000, 2000, 1500, 1200, 1000, 800, 700, 600, 500],
   weak: [2000, 1200, 800, 600, 500, 400, 300, 200, 150, 100],
   home: [800, 500, 300, 200, 100],
+  open: [400, 250, 150, 100],
   trials: [3000, 2000, 1500, 1000, 800, 600, 400, 300, 200, 100],
   worlds: [30000, 15000, 10000, 7000, 5000, 3000, 2500, 2000, 1500, 1000],
 };
 // what a week or a race does to you
 export const TUNE = {
   job: 0.035, group: 0.02, trip: 0.05, camp: 0.6, campTired: 0.12, therapy: 0.012, unload: 0.3,
-  prep: /** @type {Record<string, number>} */ ({ strong: 0.5, weak: 0.2, home: 0.4 }), hard: 0.06, // (`hard`: a strong race takes more out of you)
+  prep: /** @type {Record<string, number>} */ ({ strong: 0.5, weak: 0.2, home: 0.4, open: 0.2 }), hard: 0.06, // (`hard`: a strong race takes more out of you)
 };
 
 /** @param {number} n */
@@ -83,7 +85,7 @@ export function newWinter(c) {
       if (to && to.id !== c.team.id) joinClub(c, to);
     }
     /** @type {Winter} */
-    const w = { s: c.season, lvl, saved: (end ? end.left : old?.saved ?? 0) + toPro(c, lvl, !old), picks: { 2: 'strong', 4: 'strong' }, buy: [], med: 0 };
+    const w = { s: c.season, lvl, saved: (end ? end.left : old?.saved ?? 0) + toPro(c, lvl, !old), picks: { 2: 'strong', 3: 'off', 4: 'strong', 5: 'off' }, buy: [], med: 0 };
     c.pro = w;
     if (deal?.kind) {
       Object.assign(w, { pay: deal.pay, kind: deal.kind, ...(deal.kind === 'two' ? { till: c.season + 1 } : {}) });
@@ -108,6 +110,7 @@ function setJob(c, w, job) {
   w.job = [job, /** @type {const} */ ('part')].find((j) => canLive(c, w, j)) ?? 'full';
   if (w.job === 'part') w.show = showUp(c); else delete w.show;
   for (const k of Object.keys(w.picks)) if (w.job === 'full' && w.picks[k] === 'strong') w.picks[k] = 'weak'; // (not invited)
+  w.trips = tripsOf(c, w);
 }
 /** @param {Career} c @param {string} job */
 export function canJob(c, job) { const w = winter(c); return !!w && !w.lvl && !!w.job && (job === 'part' || job === 'full' || job === 'none') && canLive(c, w, job); }
@@ -116,7 +119,9 @@ export function takeJob(c, job) {
   const w = winter(c);
   if (!w || w.set || !canJob(c, job)) return false;
   setJob(c, w, /** @type {Job} */ (job));
-  w.buy = w.buy.filter((_, i, l) => toSpend(c) >= l.slice(0, i + 1).reduce((s, x) => s + BUYS[x].cost, 0));
+  // (a trip there's no money for any more: the race that pays for you, or a week at home)
+  for (const k of Object.keys(w.picks)) if ((w.trips ?? 0) > Math.max(0, toSpend(c)) && costOf(c, k, w.picks[k])) { w.picks[k] = (k === '2' || k === '4') && w.job !== 'full' ? 'strong' : 'off'; w.trips = tripsOf(c, w); }
+  w.buy = w.buy.filter((_, i, l) => toSpend(c) - (w.trips ?? 0) >= l.slice(0, i + 1).reduce((s, x) => s + BUYS[x].cost, 0));
   return true;
 }
 
@@ -141,7 +146,7 @@ export function toSpend(c) {
   return w ? w.saved + (w.lvl ? payOf(w) - LIVING : JOB.saves[w.job ?? 'part']) : 0;
 }
 /** @param {Winter} w */
-const spent = (w) => w.buy.reduce((s, k) => s + (w.free?.includes(k) ? 0 : BUYS[k].cost), 0) + w.med;
+const spent = (w) => w.buy.reduce((s, k) => s + (w.free?.includes(k) ? 0 : BUYS[k].cost), 0) + w.med + (w.trips ?? 0);
 /** What's left before any prize money. @param {Career} c */
 export const left = (c) => { const w = winter(c); return w ? toSpend(c) - spent(w) : 0; };
 /** @param {Career} c @param {Buy} k */
@@ -183,13 +188,40 @@ export function pay(c, cash) {
 }
 
 // --- the races ------------------------------------------------------------------
-/** @param {Career} c */
-export const choices = (c) => proChoices(c.season);
+/** @typedef {{ e: import('./career.js').SchedEntry, cost: number, mi?: number, st?: string }} Choice `cost`: the entry and the trip, from your own money */
+/** What there is each week: two weekends abroad (or the club nationals), club races here, or a week off. @param {Career} c @returns {Record<string, Partial<Record<Pick, Choice>>>} */
+export function choices(c) {
+  const all = proChoices(c.season);
+  /** @type {ReturnType<typeof choices>} */
+  const out = {};
+  for (const w of [2, 3, 4, 5]) {
+    const x = all[w], us = w === 2 ? [] : clubRaces(c, w, x ? 1 : 3), old = winter(c)?.picks[3] == null;
+    out[w] = {
+      ...(x ? { strong: { e: x.strong, cost: 0 }, weak: { e: x.weak, cost: old ? 0 : EUROPE } } : {}), // (the big ones pay for who they invite)
+      ...(x?.home.type === 'meet' ? { home: { e: x.home, cost: 0 } } : {}), // (your club takes you)
+      ...Object.fromEntries(us.map((m, i) => ['abc'[i], { e: { week: w, type: 'meet', meet: m.meet }, cost: m.cost, mi: m.mi, st: m.st }])),
+      [x && w === 4 ? 'home' : 'off']: { e: { week: w, type: 'train' }, cost: 0 },
+    };
+  }
+  return out;
+}
+/** @param {Career} c @param {string} week @param {string} k */
+export const costOf = (c, week, k) => choices(c)[week]?.[/** @type {Pick} */ (k)]?.cost ?? 0;
+/** @param {Career} c @param {Winter} w */
+const tripsOf = (c, w) => Object.entries(w.picks).reduce((s, [k, p]) => s + costOf(c, k, p), 0);
+/** Why this one can't be picked: not invited, or not enough money. @param {Career} c @param {string} week @param {string} k @returns {'' | 'invited' | 'money'} */
+export function shut(c, week, k) {
+  const w = winter(c);
+  if (!w) return '';
+  if (k === 'strong' && w.job === 'full') return 'invited';
+  const more = costOf(c, week, k) - costOf(c, week, w.picks[week]);
+  return more > 0 && left(c) < more ? 'money' : '';
+}
 /** @param {Career} c @param {string} week @param {string} k */
 export function pickRace(c, week, k) {
   const w = winter(c);
-  if (!w || w.set || !(week in w.picks) || (k === 'strong' && w.job === 'full') || (k !== 'strong' && k !== 'weak' && k !== 'home')) return false;
-  w.picks[week] = k;
+  if (!w || w.set || !(week in w.picks) || !choices(c)[week]?.[/** @type {Pick} */ (k)] || shut(c, week, k)) return false;
+  w.picks[week] = /** @type {Pick} */ (k); w.trips = tripsOf(c, w);
   return true;
 }
 /** Both pages done: the calendar, the camp, and the season starts. @param {Career} c */
@@ -197,7 +229,7 @@ export function startWinter(c) {
   const w = winter(c), all = choices(c);
   if (!w || w.set) return false;
   w.set = true; c.plan.miles = Math.min(c.plan.miles, mostMiles(c));
-  c.sched = c.sched.map((e) => all[e.week]?.[w.picks[e.week]] ?? e);
+  c.sched = c.sched.map((e) => all[e.week]?.[w.picks[e.week]]?.e ?? e);
   if (w.buy.includes('camp')) {
     liftEnd(c.ath, TUNE.camp); c.ath.fatigue += TUNE.campTired;
     note(c, `Three weeks at altitude in Flagstaff: Endurance +${TUNE.camp}, and tired legs.`, 'good');

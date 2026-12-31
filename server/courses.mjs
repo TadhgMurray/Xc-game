@@ -21,7 +21,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { STARTERS } from '../js/data/starterCourses.js';
+import { STARTERS, starterDoc } from '../js/data/starterCourses.js';
 import { boardKey, raceIn } from '../js/game/boards.js';
 import { okSent } from '../js/game/markCheck.js';
 import { okName, shownName } from '../js/game/okName.js';
@@ -65,7 +65,7 @@ export function coursesApi({ dir, now, limited, log = () => {}, changed = () => 
     const own = new Set(STARTERS.map((s) => s.id));
     for (const [id, r] of all) if (r.ours && !own.has(id)) all.delete(id); // (one the game no longer has)
     for (const s of STARTERS) {
-      const doc = s.code ? /** @type {{ doc?: import('../js/game/ownCourse.js').OwnDoc }} */ (decodeCourse(s.code)).doc : cleanDoc(s.doc);
+      const doc = starterDoc(s, decodeCourse, cleanDoc);
       if (!doc || !canRace(doc)) { log('starter course', s.id, 'can\'t be raced'); continue; }
       const was = all.get(s.id);
       all.set(s.id, { ...{ state: /** @type {const} */ (''), plays: 0, likes: [], reports: [], looked: false }, ...was, id: s.id, ...factsOf(doc), code: encodeCourse(doc), by: s.maker, copy: true, at: 0, owner: '', ours: true });

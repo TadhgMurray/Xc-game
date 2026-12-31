@@ -41,9 +41,7 @@ export function didScene(d, i) { const l = CH.answerScene(d, +i, D.milesOf(d)); 
 export function teamTab(d) {
   const n = CH.teamChem(d), cap = CH.captain(d), { friends, cold } = CH.ties(d), c = CH.chemOf(d);
   const two = (/** @type {{ a: Member, b: Member }} */ x) => `<li><span class="t"><b>${esc(fullName(x.a))} and ${esc(fullName(x.b))}</b></span></li>`;
-  const best = [...d.roster].sort((a, b) => CH.leadOf(b) - CH.leadOf(a) || looks(d, b) - looks(d, a)).slice(0, 6);
-  const list = cap && !best.includes(cap) ? [cap, ...best.slice(0, 5)] : best;
-  const caps = list.map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : lk(`data-cap="${a.id}"`, 'Pick'))).join('');
+  const caps = CH.captainList(d, (a) => looks(d, a)).map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : lk(`data-cap="${a.id}"`, 'Pick'))).join('') + row('No captain', 'Nobody to help the freshmen along', cap ? lk('data-cap="none"', 'Pick') : '<span class="tag green">Now</span>');
   const proms = c.proms.flatMap((p) => { const a = D.byId(d, p.id); return a ? [row(esc(fullName(a)), esc(CH.promiseText(p)), '')] : []; }).join('');
   const none = (/** @type {string} */ t) => `<p class="muted" style="margin:0">${t}</p>`, list2 = (/** @type {{ a: Member, b: Member }[]} */ L) => `<ul class="sched">${L.map(two).join('')}</ul>`;
   return { c: 'c-3', cols: [
@@ -98,7 +96,7 @@ export function onProgram(app, d, b, again = () => {}) {
   if (onOffice(app, d, b, again) || onContract(app, d, b) || onScout(app, d, b)) return true;
   if (b.dataset.hof) { const t = onHall(d, b); if (t) { D.note(d, t, 'good'); app.toast(t); } return true; }
   const { cap, up, nil, nilp } = b.dataset;
-  if (cap) { const t = CH.nameCaptain(d, cap); if (t) D.note(d, t, ''); return true; }
+  if (cap) { const t = cap === 'none' ? CH.noCaptain(d) : CH.nameCaptain(d, cap); if (t) D.note(d, t, ''); return true; }
   if (up) { const t = UP.buy(d, up); if (t) { D.note(d, `${t}. Paid for.`, 'good'); app.toast(t); } return true; }
   if (nil) { UP.pay(d, nil); return true; }
   if (nilp) { UP.payRecruit(d, nilp); return true; }

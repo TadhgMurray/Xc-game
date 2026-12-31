@@ -2,6 +2,7 @@
 // passes it on. One that comes in was made by anybody, with anything in it: it is read within the same limits as the creator has, and
 // its name is cleaned (ownCourse.js cleanDoc), or it isn't read at all.
 
+import { PLACES, placeNo } from '../data/places.js';
 import { LAND, LIMITS, cleanDoc } from './ownCourse.js';
 
 /** @typedef {import('./ownCourse.js').OwnDoc} OwnDoc */
@@ -38,6 +39,8 @@ export function encodeCourse(doc) {
     put(doc.order.length, 5); for (const o of doc.order) put(o, 2);
     put(doc.names.length, 4); for (const [x, y, t] of doc.names) { put(x, 11); put(y, 11); text(t); }
   }
+  // (last of all, and only where it has one, so every other code stays as it was, and an older game reads this one without it)
+  if (doc.loc && placeNo(doc.loc) >= 0) put(placeNo(doc.loc) + 1, 8);
   if (held) put(0, 6 - held);
   const s = sum(out); out.push(s >> 12, (s >> 6) & 63, s & 63);
   return out.map((v) => ABC[v]).join('');
@@ -69,6 +72,7 @@ export function decodeCourse(text) {
     o.names = Array.from({ length: get(4) }, () => { const x = get(11), y = get(11); return [x, y, new TextDecoder().decode(new Uint8Array(Array.from({ length: get(6) }, () => get(8))))]; });
     if (over) return bad('Part of the code is missing or changed. Copy all of it and try again.');
   }
+  if (body.length * 6 - at >= 8) o.loc = PLACES[get(8) - 1]?.[0]; // (less than that is the last letter's filling)
   const doc = cleanDoc(o);
   return doc && doc.pts.length > 1 ? { doc } : bad('There is no course in that code.');
 }
