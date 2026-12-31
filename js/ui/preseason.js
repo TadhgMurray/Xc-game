@@ -150,7 +150,7 @@ export function preseason(app, d, back) {
       if (v.spot && plan.home) { plan.home.c = v.spot; return again(); }
       if (v.v && x.closest('[data-hw]')) { holdIn(Number(v.v)); return again(); }
       if (v.moreC) { plan.all = !plan.all; return again(); }
-      if (v.share) { void askShared(d).then((L) => { plan.shared = L; if (document.querySelector('.mb-list')) again(); }).catch(() => app.toast('No connection. Try again later.')); return undefined; }
+      if (v.share) { void askShared(d).then((L) => { plan.shared = L; if (document.querySelector('.mb-list')) again(); }).catch(() => app.toast('There\'s no connection right now.')); return undefined; }
       if (v.make) { void import('./creator.js').then((m) => m.creatorHome(app)).catch((e) => app.loadFailed(e)); return undefined; }
       if (v.cp != null) { plan.cap = v.cp; return again(); }
       if (v.go) {

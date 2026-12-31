@@ -321,6 +321,7 @@ await import('./varsity.test.js');
 await import('./early.test.js');
 await import('./hsFall.test.js');
 await import('./proLife.test.js');
+await import('./meetBook.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
