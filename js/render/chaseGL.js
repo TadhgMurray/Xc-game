@@ -387,7 +387,7 @@ void main() {
   float side = at.x - uLens.x * uLens.w, deep = max(far * px / sqrt(px * px + side * side) * uRot.z - (d.z + (aN.y - mid) * 0.01) * uRot.w, 0.4);
   deep += crown > 0.5 ? -min(1.6, deep * 0.1) : aN.y * 0.0035; // (a crown's leaves before its own trunk, and a thin tree's top up in the crowns, not before them)
   gl_Position = c2 < 0.6 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(at.x * 2.0 / uSize.x - 1.0, 1.0 - at.y * 2.0 / uSize.y, ${Z_A} - ${Z_B} / deep, 1.0);
-  vC = aC.rgb; vT = aW; vK = vec3(bare, max(clamp(far / uFog.x, 0.0, 1.0) * uFog.y - 0.1, 0.0) / 0.9, step(230.5, end) - bare); // (a haze too thin to see took a whole crown from one color of the palette to the next)
+  vC = aC.rgb; vT = aW; vK = vec3(bare * (1.0 + clamp(max((end - 241.0) / 8.0, (far - 40.0) / 80.0), 0.0, 1.0)), max(clamp(far / uFog.x, 0.0, 1.0) * uFog.y - 0.1, 0.0) / 0.9, step(230.5, end) - bare); // (a haze too thin to see took a whole crown from one color of the palette to the next)
 }`;
 const FS_B = `#version 300 es
 precision highp float;
@@ -410,7 +410,7 @@ void main() {
   a.rg /= a.a;
   if (vK.z > 0.5 && a.g > 0.5) { if (at.y > c0.y + cell.y * 0.8) discard; a = vec4(0.0); }
   float t = a.r * 4.25; // 0 deep in it, 4 in the light
-  vec3 c = a.g > 0.5 && vK.x > 0.5 ? vC * (t > 3.2 ? vec3(1.5, 1.44, 1.34) : t > 2.4 ? vec3(1.24, 1.2, 1.14) : t > 1.5 ? vec3(1.02) : t > 0.7 ? vec3(0.8, 0.8, 0.84) : vec3(0.62, 0.62, 0.68)) : a.g > 0.5 ? ( row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
+  vec3 c = a.g > 0.5 && vK.x > 0.5 ? vC * mix(t > 2.5 ? vec3(1.3, 1.25, 1.18) : t > 1.5 ? vec3(1.1, 1.08, 1.04) : t > 0.6 ? vec3(0.88) : vec3(0.7, 0.7, 0.74), vec3(t > 1.5 ? 1.03 : 0.95), vK.x - 1.0) : a.g > 0.5 ? ( row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
     vC * (t > 3.2 ? ${LIGHT[4].toFixed(3)} : t > 2.3 ? ${LIGHT[3].toFixed(3)} : t > 1.3 ? ${LIGHT[2].toFixed(3)} : t > 0.5 ? ${LIGHT[1].toFixed(3)} : ${LIGHT[0].toFixed(3)});
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
   o = vec4(mix(c, uSky, vK.y), 1.0) * uLeft;

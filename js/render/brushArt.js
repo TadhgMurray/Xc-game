@@ -249,35 +249,35 @@ function* trees(R, each) {
 function* bareTrees(each) {
   let q = 6011;
   const R = () => (q = (q * 16807) % 2147483647) / 2147483647;
-  for (const [art, wide, thick] of /** @type {[number[], number, number][]} */ ([[ART.bare, 59, 7], [ART.slim, 28, 4]])) yield* each(art, (dot, k) => {
-    const mid = 66 + (k & 1) * 6;
-    /** how light its wood is there, a crown being round: the twigs up on the sun's side in it, those low down and away from it in the shade, in tufts
-     * lighter and darker as a leafy crown's are @param {number} x @param {number} y @param {number} own its own light, by its thickness */
-    const lit = (x, y, own) => { const u = x / wide, v = (y - mid) / 60; return Math.round((own + (-u * 0.75 + v * 1.15) + Math.sin(x * 0.17 + k * 2 + y * 0.05) * Math.sin(y * 0.15 + k) * 0.55) * 2.5) / 2.5; };
+  for (const [art, wide, thick] of /** @type {[number[], number, number][]} */ ([[ART.bare, 57, 8.5], [ART.slim, 27, 5]])) yield* each(art, (dot, k) => {
+    const mid = 68 + (k & 1) * 6, big = wide > 40;
+    /** how light a limb is there: up on the sun's side in it, low down and away from it in the shade. A whole limb in one tone, no specks @param {number} x @param {number} y */
+    const lit = (x, y) => Math.round(Math.max(0.4, Math.min(3.6, 1.9 - (x / wide) * 0.8 + ((y - mid) / 60) * 1.2)));
     /** whether that is inside its crown: a tall oval, widest a little over half way up */
-    const inside = (/** @type {number} */ x, /** @type {number} */ y) => y > 4 && (x / wide) ** 2 + ((y - mid) / (y > mid ? 124 - mid : mid + 6)) ** 2 < 1;
-    /** one limb, n more times to part @param {number} x @param {number} y @param {number} a which way (up: half pi) @param {number} l how long @param {number} w how thick @param {number} n */
+    const inside = (/** @type {number} */ x, /** @type {number} */ y) => y > 4 && (x / wide) ** 2 + ((y - mid) / (y > mid ? 125 - mid : mid + 6)) ** 2 < 1;
+    /** one limb, n more times to part: few of them and each clear of the last, thick enough to hold together at a distance
+     * @param {number} x @param {number} y @param {number} a which way (up: half pi) @param {number} l how long @param {number} w how thick @param {number} n */
     const limb = (x, y, a, l, w, n) => {
-      const steps = Math.ceil(l), bend = (R() - 0.5) * 0.016, side = R() < 0.5 ? 1 : -1, off = n ? (n < 2 && wide > 40 ? 1 : 2) + Math.floor(l / 17) : 0;
-      for (let i = 0, next = 0.3 + R() * 0.12, m = 0; i <= steps; i++) {
-        const t = i / steps, W = Math.max(1, w * (1 - t * 0.62));
-        for (let d = 0; d < W; d++) dot(x + Math.sin(a) * (d - (W - 1) / 2), y - Math.cos(a) * (d - (W - 1) / 2), lit(x, y, W < 1.6 ? 2.1 : d < W * 0.4 ? 3 : d < W * 0.75 ? 1.8 : 0.8), true);
+      const steps = Math.ceil(l), bend = (R() - 0.5) * 0.014, side = R() < 0.5 ? 1 : -1, off = n > 1 ? 3 : n ? 2 : 0, tone = lit(x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l * 0.6);
+      for (let i = 0, next = 0.34, m = 0; i <= steps; i++) {
+        const t = i / steps, W = Math.max(1.7, w * (1 - t * 0.6));
+        for (let d = 0; d < W; d += 0.8) dot(x + Math.sin(a) * (d - (W - 1) / 2), y - Math.cos(a) * (d - (W - 1) / 2), W > 3 && d > W * 0.62 ? Math.max(0, tone - 1) : tone, true);
         if (m < off && t >= next) {
           const s = m & 1 ? -side : side;
-          limb(x, y, a + s * (0.5 + R() * 0.4), l * (0.42 + R() * 0.2) * (1.15 - t * 0.35), Math.max(1, W * 0.62), n - 1); m++; next += (0.98 - next) / (off - m + 1) * (0.7 + R() * 0.5);
+          limb(x, y, a + s * (0.62 + R() * 0.25), l * (0.5 + R() * 0.14) * (1.1 - t * 0.3), Math.max(1.7, W * 0.66), n - 1); m++; next += 0.27;
         }
         if (!inside(x, y) && i > 2) break;
-        a += bend + (1.571 - a) * (n ? 0.007 : 0.012) + (R() - 0.5) * 0.09; x += Math.cos(a); y += Math.sin(a);
+        a += bend + (1.571 - a) * 0.008 + (R() - 0.5) * 0.05; x += Math.cos(a); y += Math.sin(a);
       }
     };
     // its trunk, wandering a little, and what comes off it, the lowest first: long and out, then shorter and steeper toward its top
-    const top = 100, lean = (R() - 0.5) * 8, sway = R() * 6.28, n = wide > 40 ? 11 : 9, at = (/** @type {number} */ y) => lean * (y / top) + Math.sin(y * 0.05 + sway) * 1.6 * (y / top) ** 0.6;
-    for (let y = 0; y <= top; y += 0.7) { const W = Math.max(1, thick * (1 - (y / top) * 0.85)); for (let d = 0; d < W; d++) dot(at(y) + d - (W - 1) / 2, y, W < 1.6 ? 1.5 : d < W * 0.4 ? 3 : d < W * 0.75 ? 1.8 : 0.8, true); }
+    const top = 98, lean = (R() - 0.5) * 8, sway = R() * 6.28, n = big ? 8 : 7, at = (/** @type {number} */ y) => lean * (y / top) + Math.sin(y * 0.05 + sway) * 1.6 * (y / top) ** 0.6;
     for (let i = 0; i < n; i++) {
-      const f = i / (n - 1), y = 5 + f * 78 + R() * 5, s = (i + k) & 1 ? 1 : -1;
-      limb(at(y), y, 1.571 + s * (1.0 - f * 0.5 + (R() - 0.5) * 0.25), (wide * 1.02) * (1 - f * 0.42) * (0.85 + R() * 0.25), Math.max(1.4, thick * (0.62 - f * 0.3)), 3);
+      const f = i / (n - 1), y = 9 + f * 76, s = (i + k) & 1 ? 1 : -1;
+      limb(at(y), y, 1.571 + s * (0.98 - f * 0.45 + (R() - 0.5) * 0.12), wide * (1 - f * 0.4) * (0.9 + R() * 0.2), Math.max(2, thick * (0.55 - f * 0.25)), 2);
     }
-    limb(at(top), top, 1.571 + (R() - 0.5) * 0.3, 24, 1.4, 2);
+    limb(at(top), top, 1.571 + (R() - 0.5) * 0.3, 25, 2, 1);
+    for (let y = 0; y <= top; y += 0.7) { const W = Math.max(2, thick * (1 - (y / top) * 0.75)); for (let d = 0; d < W; d++) dot(at(y) + d - (W - 1) / 2, y, d < W * 0.35 ? 3 : d < W * 0.7 ? 2 : 1, true); }
   });
 }
 

@@ -95,7 +95,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
- *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean, b0?: number, grown?: boolean, way?: number[] | null } }} Tree L: measured (lidar.js), drawn in 3D */
+ *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, back?: number, shrub?: boolean, b0?: number, grown?: boolean, way?: number[] | null } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
  * on: where it stands (x, y, z), if that is known beforehand (standers.js)
@@ -670,7 +670,7 @@ export class ChaseView {
         if (!shrub) r = over ? t.r : t.r.map((v) => Math.min(v, Math.max(0.8, room)));
       }
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low, b0: t.base, way, grown: bd < 28 } }; // (stem: with woods on three sides, its crown is the wood's edge)
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low, b0: t.base, way, grown: bd < 28, back: Math.min(1, Math.max(0, (bd - 9) / 24)) } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if ((shrub && bd < 90) || (low && base < 2)) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);

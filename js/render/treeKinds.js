@@ -18,7 +18,7 @@ function scrubCol(i, pc) {
 }
 /** a tree's own numbers, 0 to 1 @param {number} a @param {number} b */
 const H = (a, b) => (Math.imul((a * 73856093) ^ (b * 19349663), 83492791) >>> 0) / 4294967296;
-const TWIGS = ['#75675b', '#7d7064', '#6c6056', '#7d6b5c'].map(rgb), OAKS = ['#6e5038', '#785a3e', '#634732'].map(rgb);
+const TWIGS = ['#54483e', '#5b4e43', '#4e443d', '#5c4c40'].map(rgb), AWAY = rgb('#a8998b'), OAKS = ['#6e5038', '#785a3e', '#634732'].map(rgb);
 /** which kinds' names are evergreen */ const EVER = new Set(Object.keys(KIND).filter(evergreen).map((k) => KIND[k]));
 /**
  * A measured tree (chase.js plantLidar) as it is drawn (lidar.js TreeIn). @param {any} course @param {any} th its colors on the day
@@ -35,7 +35,9 @@ export function treeOf(course, th, ph, t, i, z) {
   if (EVER.has(kind)) return { ...at, base: L.b0, kind, grown, leafy: 0.9, col: own ?? leafAt('pine', H(i, 7), 2) };
   // its leaves on the ground: some of them by November, all but an oak's here and there in winter
   const oak = bareDay && H(i, 1) < 0.1, bare = (bareDay && !oak) || (th.season === 'late' && H(i, 11) < 0.34) || (th.season === 'dusk' && H(i, 11) < 0.12);
-  if (bare || oak) return { ...at, kind: kin, grown: false, leafy: oak ? 0.8 : 0.45, oak, col: oak ? OAKS[Math.floor(H(i, 2) * 3)] : TWIGS[Math.floor(H(i, 2) * 4)] };
+  if (oak) return { ...at, kind: kin, grown: false, leafy: 0.8, oak, col: OAKS[Math.floor(H(i, 2) * 3)] };
+  // (bare: those by the course dark and clear, those behind them paler row by row, or a wood was one tangle)
+  if (bare) { const a = TWIGS[Math.floor(H(i, 2) * 4)], b = Math.round((L.back ?? 0) * 4) / 4, k = 0.95 + H(i, 4) * 0.1; return { ...at, kind: kin, grown: false, leafy: 0.45, oak, back: b, col: /** @type {[number, number, number]} */ (a.map((v, j) => (v + (AWAY[j] - v) * b) * k)) }; }
   const of = th.season === 'dusk' ? (H(i, 12) < 0.45 ? 'late' : 'green') : th.season === 'spring' || th.season === 'late' ? th.season : th.season === 'turn' ? (H(i, 12) < 0.3 ? 'fall' : 'green') : th.trees === 'autumn' || th.leaves ? 'fall' : 'green';
   const tone = kind === KIND.field ? 1 : kind === KIND.birch ? 3 : H(i, 6) < 0.34 ? 1 : H(i, 6) < 0.6 ? kin : H(i, 6) < 0.82 ? 0 : 3;
   return { ...at, base: L.b0, kind, grown, leafy: 0.9, col: (of === 'fall' || of === 'late' ? null : own) ?? leafAt(of, H(i, 7), tone) };
