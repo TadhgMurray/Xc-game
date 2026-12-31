@@ -63,7 +63,7 @@ globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
     try {
       const { px, pp, cut } = spritePixels(box, f, drawOf(spec), o, sun);
       // (px is an array of its own, or the one the canvas was read into: never shared with the next bake; pp is px at f 1)
-      const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, im = new PixelImage(box[0], box[1], pp, cut);
+      const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, im = new PixelImage(box[0], box[1], pp, cut, undefined, f === 1 ? o.b : 1);
       made.push({ id, px, pp: pp === px ? null : pp, cut, pic, cols: colors(im), prof: im.prof });
     } catch (err) {
       made.push({ id, err: String(/** @type {any} */ (err)?.stack ?? err) });

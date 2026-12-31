@@ -255,14 +255,14 @@ class Pic {
   constructor(px, pp, [w, h, pw, ph], cut) {
     this.px = px; this.w = w; this.h = h; this.pp = pp; this.pw = pw; this.ph = ph; this.cut = cut;
     /** @type {HTMLCanvasElement | ImageBitmap | undefined} */ this.canvas = undefined;
-    this.ox = 0; this.oy = 0; this.size = w * h + pw * ph;
+    this.ox = 0; this.oy = 0; this.size = w * h + pw * ph; /** made of squares this many pixels wide */ this.b = 1;
     /** @type {number | undefined} */ this.k = undefined;
     /** @type {number | undefined} */ this.seen = undefined;
     /** @type {PixelImage | null} */ this.im = null;
     /** how many keep it to stand in (instead), and whether the store has let it go */ this.on = 0; this.out = false;
   }
   get cv() {
-    if (!this.im) this.cv = new PixelImage(this.pw, this.ph, this.pp, this.cut);
+    if (!this.im) this.cv = new PixelImage(this.pw, this.ph, this.pp, this.cut, undefined, this.b);
     return /** @type {PixelImage} */ (this.im);
   }
   set cv(im) { this.im = im; im.solid = true; }
@@ -383,7 +383,8 @@ export class PixelPeople {
     const q = this.sc.quant, px = im.px;
     if (!q) return;
     let last = 0;
-    for (let y = im.by0; y < im.by1; y++) for (let i = im.at(im.bx0, y), e = i + im.bx1 - im.bx0; i < e; i++) {
+    const { b } = im;
+    for (let y = im.by0; y < im.by1; y += b) for (let i = im.at(im.bx0, y), e = i + im.bx1 - im.bx0; i < e; i += b) {
       const v = px[i];
       if (v === last || !(v >>> 24)) continue;
       last = v;
@@ -394,7 +395,7 @@ export class PixelPeople {
   /**
    * A sprite in box [w, h, ox, oy] (art pixels, origin at ox, oy). draw(ctx, X, Y, f) draws it in
    * fine pixels with the origin at (X, Y).
-   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {Sprite}
+   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number, b?: number }} o @returns {Sprite}
    */
   sprite([wc, hc, ox, oy], draw, o, key = '') {
     this.n++;
@@ -408,7 +409,8 @@ export class PixelPeople {
     // megabytes waiting on a collection)
     // (and one from a worker comes with its outline and its colors: looked for here, they were up to 1.7 ms of the slowest frames)
     const spr = new Pic(px, pp, [w, h, wc, hc], cut);
-    if (got?.prof) spr.cv = new PixelImage(wc, hc, pp, cut, got.prof);
+    if (f === 1 && o.b) spr.b = o.b;
+    if (got?.prof) spr.cv = new PixelImage(wc, hc, pp, cut, got.prof, spr.b);
     if (!got && key) this.noteFor(key);
     spr.canvas = got?.canvas; spr.ox = ox; spr.oy = oy;
     if (got?.cols) this.keep(got.cols); else if (!got?.known || got.known !== this.sc.quant) this.keepPx(spr.cv);

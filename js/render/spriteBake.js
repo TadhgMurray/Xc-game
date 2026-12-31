@@ -60,7 +60,12 @@ function inBlocks([w, h, ox, oy], b, draw, o, sunDir, store) {
   const [x0, y0, x1, y1] = at.cut ?? [0, 0, 0, 0], sw = x1 - x0, dx = ox - small[2] * b, dy = oy - small[3] * b;
   const cut = [Math.min(w, x0 * b + dx), Math.min(h, y0 * b + dy), Math.min(w, x1 * b + dx), Math.min(h, y1 * b + dy)], W = cut[2] - cut[0], H = cut[3] - cut[1];
   const px = store ? store.take(W * H).fill(0) : new Uint32Array(W * H);
-  for (let y = 0; y < H; y++) { const q = Math.floor(y / b) * sw, z = y * W; for (let x = 0; x < W; x++) px[z + x] = at.px[q + Math.floor(x / b)]; }
+  const from = at.px;
+  for (let y = 0, q = 0; y < H; y += b, q += sw) {
+    const z = y * W; // (a row of them, and the same again as often as they are high)
+    for (let x = 0, s = q; x < W; s++) { const c = from[s]; for (const e = Math.min(W, x + b); x < e; x++) px[z + x] = c; }
+    for (let k = 1; k < b && y + k < H; k++) px.copyWithin(z + k * W, z, z + W);
+  }
   return { px, pp: px, cut };
 }
 /** a sprite's shaded pixels before their outline, kept from bake to bake */
