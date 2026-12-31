@@ -7,6 +7,7 @@ import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
 import { WAIT, job, restWorkers, run, workerOn } from './buildPool.js';
 import { SS } from './sideJobs.js';
+import { driving } from './ground.js';
 import { pixelTree } from './pixelArt.js';
 import { bankSteps } from './pixelGround.js';
 import { farScale, sizeOf, snowOn } from './sideBuilt.js';
@@ -312,7 +313,7 @@ export function* work(sc, B) {
   for (const loose of [false, true]) {
     /** @type {Generator<unknown, void>[]} */ let on = [];
     for (const L = B.list.filter((o) => !!o.loose === loose), I = L[Symbol.iterator]();;) {
-      while (on.length < (workerOn() ? 3 : 1)) { const t = I.next().value; if (!t) break; on.push(one(t)); }
+      while (on.length < (workerOn() && !driving() ? 3 : 1)) { const t = I.next().value; if (!t) break; on.push(one(t)); }
       if (!on.length) break;
       let idle = true;
       const left = [];
@@ -373,12 +374,12 @@ function treesAhead(list) {
   const all = [...new Map(list.filter((q) => q.plan && q.h >= 4).map((q) => [q.as, q])).values()], at = new Map(all.map((q, i) => [q.as, i])), /** @type {import('./buildPool.js').Job[]} */ jobs = [];
   const more = () => {
     const n = jobs.length, L = all.slice(n * LOT, (n + 1) * LOT);
-    if (L.length && workerOn() && (!n || jobs[n - 1].done)) jobs.push(job('sideTrees', [L.map((q) => [q.plan, q.h, q.sun, q.turned]), document.baseURI]));
+    if (L.length && workerOn() && !driving() && (!n || jobs[n - 1].done)) jobs.push(job('sideTrees', [L.map((q) => [q.plan, q.h, q.sun, q.turned]), document.baseURI]));
   };
   more();
   return function* (q) {
     const i = at.get(q.as) ?? -1, k = Math.floor(i / LOT);
-    for (const t0 = performance.now(); i >= 0 && all[i].plan === q.plan && workerOn() && performance.now() - t0 < PATIENCE;) {
+    for (const t0 = performance.now(); i >= 0 && all[i].plan === q.plan && workerOn() && !driving() && performance.now() - t0 < PATIENCE;) {
       more();
       const j = jobs[k];
       if (j?.done) return canvasOf(j.value[i % LOT]);

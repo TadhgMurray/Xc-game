@@ -5,6 +5,7 @@
 
 import { clamp } from '../util.js';
 import { WAIT, goOn, waitOff } from './buildPool.js';
+import { drive } from './ground.js';
 import { hideSun } from './sunLight.js';
 import { drawBesideGround, farFences, fieldFences } from './sideMapped.js';
 
@@ -54,6 +55,7 @@ export function buildingsReady(sc, ms = 4) {
   B.at = sc.frameNo;
   if (!painter) { void (loading ??= import('./sidePaint.js').then((m) => { painter = m; }, () => { loading = null; })); return false; }
   B.work ??= painter.work(sc, B);
+  if (ms > 1e6) { drive(B.work); B.done = true; B.work = null; return true; } // (all of it, now: tests/viewSame.test.js)
   for (const t0 = performance.now(); performance.now() - t0 < ms;) {
     const r = B.work.next();
     if (r.done) { B.done = true; B.work = null; return true; }
