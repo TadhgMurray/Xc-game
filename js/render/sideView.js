@@ -9,7 +9,7 @@ import { sprintArt } from './sprintArt.js';
 import { trackColor } from './xcTracks.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { sideCoach } from './coachFigure.js';
-import { clamp, mix, shade, rgba } from '../util.js';
+import { clamp, hexToRgb, mix, shade, rgba } from '../util.js';
 import { wearOf } from './clothes.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
 import { GHOST_A } from './chaseRunner.js';
@@ -332,9 +332,8 @@ function rampTile(ctx, stops, [h, dpr, py]) {
   const c = document.createElement('canvas'), x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   c.width = 4; c.height = h;
   const im = x.createImageData(4, h), rows = stops.map(([y, col, a]) => {
-    x.fillStyle = col; x.fillRect(0, 0, 1, 1);
-    const d = x.getImageData(0, 0, 1, 1).data;
-    return [y * dpr, d[0], d[1], d[2], a * 255];
+    const [r, g, b] = hexToRgb(col); // (never read back off a canvas: the page waits for the graphics card to be through)
+    return [y * dpr, r, g, b, a * 255];
   });
   for (let r = 0; r < h; r++) {
     let i = 0;
