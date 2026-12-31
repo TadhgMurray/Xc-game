@@ -724,7 +724,7 @@ export function recordXC(d, race, meet) {
       dist: race.D, place: x.place, time: x.r.time, of: res.length,
       ...(rt ? { rating: { pts: rt.pts, flat: rt.flat, ev: rt.ev } } : {}) });
     const mark = { time: x.r.time, name: fullName(a), s: d.season, meet: meet.name };
-    const broke = programRecord(d, `xc:${meet.course}:${race.D}`, mark, a.id);
+    const broke = !race.course.own && programRecord(d, `xc:${meet.course}:${race.D}`, mark, a.id); // (a made course has no record of the program's)
     ST.raced(a, d.season, { place: x.place, ...ST.lastOf(race, x.r) });
     if (broke) lines.push(good(`${fullName(a)} set a program record for the course.`));
   }

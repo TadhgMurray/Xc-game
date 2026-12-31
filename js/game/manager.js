@@ -33,6 +33,7 @@ import { staffOf } from './staff.js';
 import * as OF from './office.js'; // the staff, the year's budget, the director and the inbox
 import { afterAway } from './budget.js';
 import { devFor, worth } from './staff.js';
+import * as MB from './meetBook.js'; // the fall's calendar: which meets, and one at home
 import * as SC from './scout.js'; // trips to watch recruits run
 import * as RC from './rivalCoach.js'; // the coaches of your rivals
 import { leave } from './alumni.js';
@@ -63,7 +64,7 @@ setEye((d) => { if (!d.lineup) return null; const h = staffOf(d).assistant; retu
  * @typedef {'xc'|'indoor'|'outdoor'} Part
  * @typedef {'easy'|'normal'|'push'} Load
  * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean, dists?: Partial<Record<string, number>>,
- *   qualify?: { teams?: number } }} DMeet a meet on the program's calendar (cross country or track)
+ *   qualify?: { teams?: number }, p?: number, stars?: number, home?: boolean }} DMeet a meet on the program's calendar (cross country or track); p, stars, home: how big it is, for one the coach picked, and whether it's their own (meetBook.js)
  * @typedef {{ week: number, type: 'train', summer?: boolean } | { week: number, type: 'meet', meet: DMeet }} Sched
  * @typedef {{ time: number, s: number, meet: string, venue?: string }} TrkPR
  * @typedef {{ events: number[], ievents: number[], prs: Partial<Record<number, TrkPR>>, season: string }} Trk
@@ -113,8 +114,9 @@ setEye((d) => { if (!d.lineup) return null; const h = staffOf(d).assistant; retu
  *   tac?: import('./tactics.js').Tac | null, rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top,
  *   within?: boolean, chem?: CH.Chem, funds?: UP.Funds, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number,
  *   staff?: import('./staff.js').Staff, staffOff?: { s: number, names: string[] }, year?: import('./budget.js').Year, boss?: import('./director.js').Boss, inbox?: import('./inbox.js').Box,
- *   sc?: import('./scout.js').Scouting, rc?: Record<string, import('./rivalCoach.js').Book>, alum?: import('./alumni.js').Alum[], hofS?: number }} Dynasty
+ *   sc?: import('./scout.js').Scouting, rc?: Record<string, import('./rivalCoach.js').Book>, alum?: import('./alumni.js').Alum[], hofS?: number, book?: MB.Book }} Dynasty
  *   sc: this year's scouting trips; rc: the record against each rival coach in recruiting; alum, hofS: who ran for you, and when the last hall of fame place was given
+ *   book: the meets of the fall, and what they are worth (meetBook.js)
  *   staff, year, boss, inbox: who works for the coach, the year's big choices, what the director wants, and the messages (office.js)
  *   within: the cross country season of a coach with other groups too (coachFall.js)
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
@@ -182,6 +184,7 @@ export function loadDynasty() {
 }
 /** Read back, what the coach's pages need filled in. @param {Dynasty | null} d @returns {Dynasty | null} */
 function ready(d) {
+  if (d) MB.lendAll(d);
   const m = d && /** @type {Dynasty | null} */ (CO.ensureCoaching(d));
   const out = m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
   // saves from before season goals: one set now (the season's end and the hub both read it)
@@ -837,7 +840,7 @@ export function meetSetup(d, meet) {
   const local = d.tier === 'hs' && !meet.big && meet.key !== 'nationals';
   const best = !!meet.champ && ['nationals', 'state', 'regional'].includes(meet.key);
   const { opts, nTeams } = d.tier === 'hs' ? hsField(d, meet, rng, solo.length > 0)
-    : fieldOpts(d, meet, (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1);
+    : fieldOpts(d, meet, (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1, rng);
   // (a club's runner at Worlds runs for the country, with those the other clubs sent)
   const us = d.tier === 'pro' && !meet.clubs, side = us ? { ...USA_TEAM, id: d.team.id } : d.team;
   /** @type {Parameters<typeof makeField>[1]} */
@@ -895,11 +898,29 @@ function hsField(d, meet, rng, solo) {
       ids = [...auto, ...rest].slice(0, HL.NATS_TEAMS - (solo ? 0 : 1));
       break;
     }
-    default: ids = rng.shuffle([...C.state]).slice(0, meet.nTeams - 1);
+    default: ids = meet.p == null ? rng.shuffle([...C.state]).slice(0, meet.nTeams - 1) : bookField(d, meet, rng, C.region, C.state, Object.keys(d.strength));
   }
   const teams = ids.map((id) => HL.schoolById(id)).filter((s) => !!s).map(hsTeam);
   return { opts: { teams }, nTeams: teams.length };
 }
+/**
+ * Who comes to a meet from the coach's book: the more it's worth the more teams, and the more of them the best around. A very big one has some of the country's best.
+ * @param {Dynasty} d @param {DMeet} meet @param {Rng} rng @param {string[]} region @param {string[]} near @param {string[]} all @returns {string[]}
+ */
+function bookField(d, meet, rng, region, near, all) {
+  const n = meet.nTeams - 1, p = meet.p ?? 0, k = Math.round(n * MB.topPart(p)), not = (/** @type {string[]} */ ids) => ids.filter((id) => id !== d.team.id);
+  const far = p >= 80 ? rng.shuffle(bestOf(d, not(all), 40)).slice(0, Math.round(k * 0.5)) : [], best = rng.shuffle(bestOf(d, not(region).filter((id) => !far.includes(id)), Math.max(24, k))).slice(0, k - far.length);
+  const got = new Set([...far, ...best]), rest = rng.shuffle(not(near.length > n - k ? near : region).filter((id) => !got.has(id))).slice(0, n - got.size);
+  return [...got, ...rest];
+}
+/** Where the team stands among those a big meet picks from: a high school's region, a college's division. @param {Dynasty} d */
+export function bookRank(d) {
+  if (d.tier === 'pro') return 1;
+  const mine = teamOffset(d), ids = d.tier === 'hs' ? HL.circles(d.team.id, d.region).region : Object.keys(d.strength);
+  return 1 + ids.filter((id) => id !== d.team.id && (d.strength[id] ?? -99) > mine).length;
+}
+/** What the coach's book goes by. @param {Dynasty} d */
+export const bookCtx = (d) => { if (UP.hasFunds(d)) UP.funds(d); return { mine: teamOffset(d), rank: bookRank(d) }; };
 /** This season's way to nationals, if it is the real one (a season begun before it was in the game has its own). @param {Dynasty} d */
 const natsQ = (d) => d.sched.flatMap((x) => (x.type === 'meet' && x.meet.qualify?.field ? [x.meet] : [])).at(0) ?? null;
 /** The teams through to nationals: from the round you were in as it went, the rest by the poll. @param {Dynasty} d @param {import('./programs.js').Program} prog @param {DMeet} round */
@@ -913,13 +934,19 @@ function natsTeams(d, prog, round) {
 /**
  * College: the conference meet is the real conference, and regionals draw on the NCAA region
  * first (the region and its neighbors, nobody from across the country).
- * @param {Dynasty} d @param {DMeet} meet @param {number} n
+ * @param {Dynasty} d @param {DMeet} meet @param {number} n @param {Rng} rng
  */
-function fieldOpts(d, meet, n) {
+function fieldOpts(d, meet, n, rng) {
   const prog = d.tier === 'college' ? progNow(d) : null;
-  /** @type {{ only?: string[], prefer?: string[], near?: string[], div?: import('./programs.js').Div, cols?: Team[], among?: number, solo?: { n: number, up: number, sd: number } }} */
+  /** @type {{ only?: string[], pool?: Team[], prefer?: string[], near?: string[], div?: import('./programs.js').Div, cols?: Team[], among?: number, solo?: { n: number, up: number, sd: number } }} */
   const opts = {};
   let nTeams = n;
+  if (meet.p != null) {
+    const all = Object.keys(d.strength), f = prog ? regionField(d, prog) : null, has = inLeague(d), region = f ? [...f.prefer, ...f.near].filter(has) : all, near = f ? f.prefer.filter(has) : all;
+    const ids = bookField(d, meet, rng, region, near, all);
+    if (!prog) return { opts: { pool: ids.map(clubById).filter((x) => !!x) }, nTeams: ids.length };
+    return { opts: { ...drawOn(d.sex, progDiv(prog), has), only: ids }, nTeams: ids.length };
+  }
   if (!prog) return { opts, nTeams };
   // the teams of the program's division; the good ones, at a meet with nobody in particular invited
   const has = inLeague(d);
@@ -963,7 +990,7 @@ export function recordMeet(d, race, meet) {
   xcEntry(d, meet, teams.length, mine, lead);
   for (const l of CH.promisesAfter(d, meet.name, ours.map((x) => String(x.r.ath.id)))) { lines.push(l); note(d, l.t, l.k); }
   busHome(d, race, meet, ours);
-  lines.push(...afterAway(d, meet.key, mine?.place ?? null));
+  lines.push(...afterAway(d, meet.key, mine?.place ?? null), ...MB.afterMeet(d, meet, mine?.place ?? null));
   const itch = ivyRace(d, race, meet, d.team.id);
   if (itch) lines.push({ t: itch }, ...(d.wi + 1 >= d.sched.length ? itching(d, d.wi + 1, true) : []));
   saveDynasty(d);
@@ -1547,6 +1574,7 @@ export function takeJob(d, i) {
     part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [], chem: undefined, funds: undefined, tac: undefined, rt: undefined, tt: undefined, top: {}, ...OF.LEFT,
   });
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
+  MB.leaveBook(d);
   delete raw.plan; delete raw.jv; // ensureCoaching makes plans for the new level
   // the roster the new coach inherits: sophomores to seniors, room left for a recruiting class (a junior college's: its second-years)
   const two = yearsOf(d) === 2, n = ROSTER_MAX[d.tier] - (two ? 8 : 4);

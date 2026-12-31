@@ -16,7 +16,7 @@ const pro = (s) => {
   return c;
 };
 /** a winter under way at a step, on the step's own terms (the clubs' are in careerRoads.test.js) @param {number} s @param {number} lvl @param {Partial<P.Winter>} [o] */
-const at = (s, lvl, o = {}) => { const c = pro(s); assert.ok(P.newWinter(c)); for (const k of ['pay', 'kind', 'till', 'free', 'job', 'show']) delete c.pro[k]; Object.assign(c.pro, { lvl, buy: [], picks: { 2: 'strong', 4: 'strong' }, ...o }); return c; };
+const at = (s, lvl, o = {}) => { const c = pro(s); assert.ok(P.newWinter(c)); for (const k of ['pay', 'kind', 'till', 'free', 'job', 'show', 'trips']) delete c.pro[k]; Object.assign(c.pro, { lvl, buy: [], picks: { 2: 'strong', 4: 'strong' }, ...o }); return c; };
 /** a race run, without running it @param {any} c @param {string} key @param {number} place */
 const ran = (c, key, place) => {
   const e = c.sched.find((x) => x.meet?.key === key);
@@ -41,20 +41,20 @@ test('only a runner\'s own career, and not in the middle of a winter', () => {
 test('the races you accept are the ones on the calendar', () => {
   for (let s = 1; s <= 12; s++) {
     const c = at(s, 1); c.season = s; c.pro.s = s; const all = P.choices(c);
-    for (const w of [2, 4]) assert.equal(new Set(['strong', 'weak', 'home'].map((k) => all[w][k].meet?.name ?? 'home')).size, 3);
+    for (const w of [2, 4]) assert.equal(new Set(['strong', 'weak', 'home'].map((k) => all[w][k].e.meet?.name ?? 'home')).size, 3);
     P.pickRace(c, '2', 'home'); P.pickRace(c, '4', 'weak'); assert.equal(P.pickRace(c, '6', 'weak'), false);
     P.startWinter(c);
     assert.equal(c.sched.length, 10);
-    assert.equal(c.sched[1].meet.key, 'clubs'); assert.equal(c.sched[3].meet.name, all[4].weak.meet.name);
+    assert.equal(c.sched[1].meet.key, 'clubs'); assert.equal(c.sched[3].meet.name, all[4].weak.e.meet.name);
     assert.equal(P.pickRace(c, '2', 'strong'), false, 'no changes once it starts');
     for (const w of [2, 4]) {
-      const a = new Set(RV.attending(c, all[w].strong.meet).map((r) => r.ath.id));
-      for (const k of ['weak', 'home']) if (all[w][k].meet) assert.ok(RV.attending(c, all[w][k].meet).every((r) => !a.has(r.ath.id)), 'nobody is at both');
+      const a = new Set(RV.attending(c, all[w].strong.e.meet).map((r) => r.ath.id));
+      for (const k of ['weak', 'home']) if (all[w][k].e.meet) assert.ok(RV.attending(c, all[w][k].e.meet).every((r) => !a.has(r.ath.id)), 'nobody is at both');
     }
   }
   const c = at(2, 1); P.pickRace(c, '4', 'home'); P.startWinter(c);
   assert.equal(c.sched[3].type, 'train');
-  assert.ok(K.buildMeet(c, P.choices(c)[2].home.meet).runners.length > 30, 'club nationals has a field');
+  assert.ok(K.buildMeet(c, P.choices(c)[2].home.e.meet).runners.length > 30, 'club nationals has a field');
 });
 test('the money adds up, and you can\'t spend what you don\'t have', () => {
   const c = at(3, 2, { saved: 1000 });

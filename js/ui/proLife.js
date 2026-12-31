@@ -24,30 +24,30 @@ function going(c, m) {
   if (!l.length) return '';
   return l.length > 2 ? ` ${l[0]}, ${l[1]} and ${l.length - 2} more of your rivals are going.` : ` ${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} going.`;
 }
-/** @param {Career} c @param {P.Pick} k @param {import('../game/career.js').SchedEntry} e */
-function raceCard(c, k, e, week = 0, on = false, shut = false) {
-  const at = `data-week="${week}" data-pick="${k}"`;
-  if (e.type !== 'meet') return card(at, on, 'Stay home and train', 'A full week\'s work, no flight, and fresher for the trials.');
-  const m = e.meet, where = courseById(m.course)?.place ?? '';
-  const say = { strong: 'A strong field, $5,000 to win, and the best preparation.', weak: 'A smaller field, and a race you could do well in. $2,000 to win.',
-    home: 'A hard race for your club, $800 to win, and no flight. It doesn\'t count as a race abroad.' }[k];
-  if (shut) return card(at, false, m.name, `${where}. They only invite runners with a contract or a semi-pro's place.`, true);
+/** @param {Career} c @param {P.Pick} k @param {P.Choice} x @param {string} week @param {boolean} on */
+function raceCard(c, k, x, week, on) {
+  const at = `data-week="${week}" data-pick="${k}"`, e = x.e;
+  if (e.type !== 'meet') return card(at, on, 'Week off', 'A full week\'s training at home.');
+  const m = e.meet, where = courseById(m.course)?.place ?? '', shut = P.shut(c, week, k), cost = x.cost ? ` The trip costs you ${P.usd(x.cost)}.` : '';
+  if (shut === 'invited') return card(at, false, m.name, `${where}. They only invite runners with a contract or a semi-pro's place.`, true);
+  const say = { strong: 'A strong field, $5,000 to win, and the best preparation. They pay for your trip.', weak: 'A smaller field, $2,000 to win.', off: '',
+    home: 'A hard race for your club, $800 to win. Your club pays for the trip.' }[/** @type {string} */ (k)] ?? `${m.stars} star${m.stars === 1 ? '' : 's'}, ${m.nTeams} clubs, $400 to win.`;
   const g = chasing(c), mine = g?.k === 'win' && g.key === m.key ? ' It\'s the one you\'re chasing.' : '';
-  return card(at, on, m.name, `${where}. ${say}${mine}${going(c, m)}`);
+  return card(at, on, m.name, `${where}. ${say}${cost}${shut ? ' That\'s more than you have.' : ''}${mine}${going(c, m)}`, !!shut);
 }
 
 /** The first on the left page, the rest on the right. @param {string[]} l */
-const halves = ([a = '', ...rest]) => ({ body: a, right: rest.join('') });
+const halves = (l) => ({ body: l.slice(0, Math.ceil(l.length / 2)).join(''), right: l.slice(Math.ceil(l.length / 2)).join('') });
 /** The two pages, then the season. @param {App} app @param {Career} c @param {() => void} onDone */
 export function winterPages(app, c, onDone) {
   if (!P.pending(c)) { onDone(); return; }
-  const w = /** @type {P.Winter} */ (P.winter(c)), all = P.choices(c), weeks = Object.keys(w.picks);
-  const names = weeks.map((k) => { const e = all[k][w.picks[k]]; return e.type === 'meet' ? e.meet.name : 'a week at home'; });
+  const w = /** @type {P.Winter} */ (P.winter(c)), all = P.choices(c), weeks = Object.keys(w.picks), pick = (/** @type {string} */ k) => all[k]?.[w.picks[k]]?.e;
+  const names = weeks.flatMap((k) => { const e = pick(k); return e?.type === 'meet' ? [e.meet.name] : []; });
   bookBand(app, {
-    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Winter invitations', screen: 'pro-races', keep: 'pro-races',
-    head: '<p class="lead">Two weekends, one choice for each.</p>',
-    ...halves(weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {P.Pick[]} */ (['strong', 'weak', 'home']).map((p) => raceCard(c, p, all[k][p], Number(k), w.picks[k] === p, p === 'strong' && w.job === 'full')).join('')}</div>`))),
-    foot: '<button class="btn go" id="pro-next">Accept both</button>', note: esc(`${names[0]}, then ${names[1]}`),
+    crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Your winter races', screen: 'pro-races', keep: 'pro-races',
+    head: '<p class="lead">One choice a week. The trials are in week 6.</p>',
+    ...halves(weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {[P.Pick, P.Choice][]} */ (Object.entries(all[k])).map(([p, x]) => raceCard(c, p, x, k, w.picks[k] === p)).join('')}</div>`))),
+    foot: '<button class="btn go" id="pro-next">Enter these races</button>', note: esc(`${names.length ? names.join(', ') : 'No races before the trials'}. ${w.trips ? `Trips cost ${P.usd(w.trips)}` : 'No trips to pay for'}`),
   });
   onPage({ click: (b) => {
     if (b.id === 'pro-next') { K.saveCareer(c); moneyPage(app, c, onDone); return; }
@@ -79,7 +79,7 @@ function moneyPage(app, c, onDone) {
     body: jobs + panel(pay ? 'What they want by spring' : 'How to earn a contract', `${w.kind && w.kind !== 'money' ? `<p><b>${esc(O.KINDS[w.kind].t)}.</b> ${esc(w.kind === 'care' && !free.length ? 'That was for the first winter.' : O.KINDS[w.kind].sub)}</p>` : ''}${deal(c)}`),
     right: panel('Your money', `<p>${money} What's left carries over.</p>${have < cheapest && !free.length ? '<p class="muted">Not enough for a camp, therapy or early flights yet.</p>'
         : `<div class="goals">${buys.map((k) => card(`data-buy="${k}"`, w.buy.includes(k), `${P.BUYS[k].label}, ${free.includes(k) ? 'paid by the club' : P.usd(P.BUYS[k].cost)}`, P.BUYS[k].sub, !P.canBuy(c, k))).join('')}</div>`}`),
-    foot: '<button class="btn go" id="pro-start">Start the winter</button><button class="btn" id="pro-back">Back to the races</button>', note: `${P.usd(rest)} left. ${w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought'}`,
+    foot: '<button class="btn go" id="pro-start">Start the winter</button><button class="btn" id="pro-back">Back to the races</button>', note: `${P.usd(rest)} left. ${w.trips ? `Trips: ${P.usd(w.trips)}. ` : ''}${w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought'}`,
   });
   onPage({ click: (b) => {
     if (b.id === 'pro-back') { winterPages(app, c, onDone); return; }

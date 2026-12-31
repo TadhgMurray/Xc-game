@@ -58,11 +58,25 @@ export const leadOf = (a) => clamp((LEAD[a.pers] ?? 0.3) + (a.yr - 1) * 0.09 + (
 export const leadWord = (a) => LEADS[clamp(Math.floor(leadOf(a) * 4.4), 0, 3)];
 /** @param {Team} d */
 export const captain = (d) => byId(d, d.chem?.cap) ?? null;
+/** @param {Member} a no longer captain */
+const stepDown = (a) => { a.buy = +clamp(a.buy - 0.12, 0.05, 1).toFixed(3); a.morale = clamp(a.morale - 0.08, 0.1, 1); };
+/** A team without one: nobody lifts the freshmen, and nobody speaks for the rest. Whoever it was takes it hard. @param {Team} d @returns {string} the notebook's line */
+export function noCaptain(d) {
+  const c = chemOf(d), was = captain(d);
+  if (!was) return '';
+  stepDown(was); c.cap = null;
+  return `${fullName(was)} isn't captain anymore. The team has none.`;
+}
+/** The likeliest captains, best leaders first, with the one there is. @param {Team} d @param {(a: Member) => number} looks @param {number} [n] */
+export function captainList(d, looks, n = 6) {
+  const cap = captain(d), best = [...d.roster].sort((a, b) => leadOf(b) - leadOf(a) || looks(b) - looks(a)).slice(0, n);
+  return cap && !best.includes(cap) ? [cap, ...best.slice(0, n - 1)] : best;
+}
 /** Name a captain. The old one takes it hard. @param {Team} d @param {string} id @returns {string} the notebook's line */
 export function nameCaptain(d, id) {
   const c = chemOf(d), was = captain(d), a = byId(d, id);
   if (!a || a === was) return '';
-  if (was) { was.buy = +clamp(was.buy - 0.12, 0.05, 1).toFixed(3); was.morale = clamp(was.morale - 0.08, 0.1, 1); }
+  if (was) stepDown(was);
   c.cap = id; a.buy = +clamp(a.buy + 0.05, 0.05, 1).toFixed(3);
   return `${fullName(a)} is captain${was ? `. ${fullName(was)} isn't anymore` : ''}.`;
 }
