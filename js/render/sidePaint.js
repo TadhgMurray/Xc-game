@@ -6,7 +6,7 @@ import { lit, triangles } from './solids.js';
 import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
 import { WAIT, job, restWorkers, run, workerOn } from './buildPool.js';
-import { SS } from './sideJobs.js';
+import { SS, facesJob } from './sideJobs.js';
 import { driving } from './ground.js';
 import { pixelTree } from './pixelArt.js';
 import { bankSteps } from './pixelGround.js';
@@ -64,9 +64,12 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, sno
   if (!n) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);
   if (w < 1 || h < 1 || w * h > 4e6) return null;
-  const { px, white } = yield* run('sideFaces', [T.slice(0, n * 3), Uint32Array.from(C), bare ? Uint32Array.from(S) : null, { w, h, ox, oy }]);
+  const { px, white } = yield* (w * h < HERE ? facesJob : sent)(T.slice(0, n * 3), Uint32Array.from(C), bare ? Uint32Array.from(S) : null, { w, h, ox, oy });
   return { px, w, h, ox, oy, ...(white && { white }) };
 }
+/** a picture this small (pixels) is painted here: there and back again took longer, a frame at the least */ const HERE = 4000;
+/** how many buildings are begun at once, for the worker never to be out of them */ const AT_ONCE = 12;
+/** @param {any[]} args facesJob's, for a worker */ const sent = (...args) => run('sideFaces', args);
 /** about how many pixels are put on a canvas between one stop (yield) and the next: some tenths of a millisecond */
 const PIECE = 240000;
 
@@ -313,7 +316,7 @@ export function* work(sc, B) {
   for (const loose of [false, true]) {
     /** @type {Generator<unknown, void>[]} */ let on = [];
     for (const L = B.list.filter((o) => !!o.loose === loose), I = L[Symbol.iterator]();;) {
-      while (on.length < (workerOn() && !driving() ? 3 : 1)) { const t = I.next().value; if (!t) break; on.push(one(t)); }
+      while (on.length < (workerOn() && !driving() ? AT_ONCE : 1)) { const t = I.next().value; if (!t) break; on.push(one(t)); }
       if (!on.length) break;
       let idle = true;
       const left = [];

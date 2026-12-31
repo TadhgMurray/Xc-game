@@ -623,7 +623,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (!this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
-    } else do { if (this.ensureChase()?.warmUp() && buildingsReady(this, Math.max(4, ms))) this.pwDone = true; } while (still && !this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
+    } else do { if (this.ensureChase()?.warmUp() && buildingsReady(this, 5.5)) this.pwDone = true; } while (still && !this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
     this.drawnFrom = performance.now();
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
