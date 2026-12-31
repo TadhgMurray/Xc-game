@@ -5,9 +5,9 @@ import { clamp, hexToRgb } from '../util.js';
 import { lit, triangles } from './solids.js';
 import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
-import { modeDown } from './pixel.js';
+import { modeDownInto } from './pixel.js';
 import { pixelTree } from './pixelArt.js';
-import { pxBank } from './pixelGround.js';
+import { bankSteps } from './pixelGround.js';
 import { farScale, sizeOf, snowOn } from './sideBuilt.js';
 import { layBeside } from './sideMapped.js';
 import { lidarOf } from './lidar.js';
@@ -23,7 +23,7 @@ import { keeps, needAt, underOwn } from './snow.js';
 /** no house is drawn from farther than this (m), no landmark than that; but one so tall it stands high in the picture (TALL css px) is, to the last */ const HOUSE = 200, MARK = 320, TALL = 90, LAST = 700;
 /** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed, and is no real one: what is built is in front of it
  * until well past where it would be, with the trees that really stand before it (treesBefore). Where none are known, a street's houses are behind it from nearer */ const STREET = 0.42, SHOWN = 0.25;
-/** what stands for ground in a picture, until it is painted (pxBank), and how far past a building's ends its own goes on (m) */ const GROUND = 0xff030201, PAST = 9;
+/** what stands for ground in a picture, until it is painted (bankSteps), and how far past a building's ends its own goes on (m) */ const GROUND = 0xff030201, PAST = 9;
 /** snow, as it lies on the ground (snow.js) */ const SNOW = [237, 241, 246];
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
 const OWN = new Set(['fence', 'course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
@@ -36,11 +36,11 @@ const OWN = new Set(['fence', 'course bridge', 'mill', 'tent', 'berm', 'wall', '
  * @returns {Generator<void, Pic | null>} a piece at a time: a grandstand is twenty thousand faces
  */
 export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, snowy }) {
-  const SS = 2, q = k * SS, /** @type {number[][]} */ T = [], /** @type {number[]} */ C = [], /** @type {number[]} */ S = [], bare = snowy ? underOwn(faces) : null;
-  let x0 = Infinity, x1 = -Infinity, y1 = 0;
+  const SS = 2, q = k * SS, /** @type {number[]} */ C = [], /** @type {number[]} */ S = [], bare = snowy ? underOwn(faces) : null;
+  let x0 = Infinity, x1 = -Infinity, y1 = 0, /** the triangles' corners (tri), nine numbers each */ T = new Float64Array(9 * 256), n = 0;
   let i = 0;
   for (const f of faces) {
-    if (++i % 600 === 0) yield;
+    if (++i % 100 === 0) yield;
     if (f.fine && !fine) continue;
     if (f.n[0] * F.ty - f.n[1] * F.tx - tilt * f.n[2] > -0.01) continue; // (turned away)
     const P = f.p.map(([x, y, h]) => {
@@ -55,35 +55,62 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, sno
     const c = [0, 1, 2].map((i) => Math.min(255, Math.round(f.c[i] * 255 * light + air[i] * haze))), I = triangles(f.p);
     const land = /** @type {any} */ (f).ground, on = !bare || bare.has(f) ? 0 : land ? 1 : 0.94 * keeps(f.n[2]), // (and on the land it stands on)
       s = on > 0.2 ? [0, 1, 2].map((i) => Math.round(c[i] + (SNOW[i] * Math.min(1, light + 0.04) + air[i] * haze - c[i]) * on)) : null;
-    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(land ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); if (bare) S.push(s ? (0xff000000 | (s[2] << 16) | (s[1] << 8) | s[0]) >>> 0 : 0); }
+    if ((n + I.length) * 3 > T.length) { const t = new Float64Array(Math.max(T.length * 2, (n + I.length) * 3)); t.set(T); T = t; }
+    for (const p of I) { const v = P[p]; T[n * 3] = v[0]; T[n * 3 + 1] = v[1]; T[n * 3 + 2] = v[2]; n++; }
+    for (let i = 0; i < I.length; i += 3) { C.push(land ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); if (bare) S.push(s ? (0xff000000 | (s[2] << 16) | (s[1] << 8) | s[0]) >>> 0 : 0); }
   }
-  if (!T.length) return null;
+  if (!n) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);
   if (w < 1 || h < 1 || w * h > 4e6) return null;
-  const W = w * SS, H = h * SS, px = new Uint32Array(W * H), D = new Float32Array(W * H).fill(Infinity), white = bare ? new Uint32Array(W * H) : null;
-  const to = { px, D, white, W, H, ox: ox * SS, oy: oy * SS };
-  for (let n = 0; n < T.length; n++) { if (n % 600 === 599) yield; tri(T[n], C[n], to, S[n]); }
-  return { px: modeDown(px, w, h, SS, 2), w, h, ox, oy, ...(white && { white: modeDown(white, w, h, SS, 3) }) };
+  const W = w * SS, H = h * SS, px = new Uint32Array(W * H), D = new Float32Array(W * H), white = bare ? new Uint32Array(W * H) : null;
+  for (let a = 0; a < D.length; a += 4 * PIECE) { D.fill(Infinity, a, a + 4 * PIECE); yield; }
+  const to = { px, D, white, W, H, ox: ox * SS, oy: oy * SS, left: PIECE };
+  for (let t = 0; t < C.length; t++) for (let r = 0; r >= 0;) {
+    r = tri(T, t * 9, C[t], to, S[t], r);
+    if (to.left <= 0) { to.left = PIECE; yield; }
+  }
+  const down = function* (/** @type {Uint32Array} */ from, /** @type {number} */ cover) {
+    const out = new Uint32Array(w * h), rows = Math.ceil(PIECE / (4 * w));
+    for (let y = 0; y < h; y += rows) { const m = Math.min(rows, h - y); modeDownInto(from.subarray(y * SS * W, (y + m) * SS * W), [w, m, SS, cover], out.subarray(y * w, (y + m) * w)); yield; }
+    return out;
+  };
+  const small = yield* down(px, 2);
+  return { px: small, w, h, ox, oy, ...(white && { white: yield* down(white, 3) }) };
 }
-/** one triangle, where it is the nearest yet @param {number[]} t its corners: across, up, depth @param {number} c
- * @param {{ px: Uint32Array, D: Float32Array, white: Uint32Array | null, W: number, H: number, ox: number, oy: number }} o @param {number} s its color with snow on it */
-function tri(t, c, { px, D, white, W, H, ox, oy }, s) {
-  const ax = t[0] + ox, ay = oy - t[1], bx = t[3] + ox, by = oy - t[4], cx = t[6] + ox, cy = oy - t[7], A = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  if (Math.abs(A) < 1e-9) return;
-  const du = t[5] - t[2], dv = t[8] - t[2], r1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5)), E = [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]];
-  for (let r = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)); r <= r1; r++) {
+/** about how many pixels are gone over between one stop (yield) and the next: some tenths of a millisecond */
+const PIECE = 60000;
+/**
+ * One triangle, where it is the nearest yet. @param {Float64Array} T @param {number} o its corners in T from o: across, up, depth @param {number} c its color
+ * @param {{ px: Uint32Array, D: Float32Array, white: Uint32Array | null, W: number, H: number, ox: number, oy: number, left: number }} to left: how much more of this until a stop @param {number} s its color with snow on it
+ * @param {number} from the row it is done from (0: all of it) @returns {number} the row to go on from after a stop, -1: done
+ */
+// eslint-disable-next-line max-params -- thousands a building
+function tri(T, o, c, to, s, from) {
+  const { px, D, white, W, H, ox, oy } = to, t2 = T[o + 2];
+  const ax = T[o] + ox, ay = oy - T[o + 1], bx = T[o + 3] + ox, by = oy - T[o + 4], cx = T[o + 6] + ox, cy = oy - T[o + 7], bax = bx - ax, bay = by - ay, cax = cx - ax, cay = cy - ay, A = bax * cay - bay * cax;
+  to.left -= 50;
+  if (Math.abs(A) < 1e-9) return -1;
+  const du = T[o + 5] - t2, dv = T[o + 8] - t2, r1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+  for (let r = from || Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)); r <= r1; r++) {
+    if (to.left <= 0) return r;
     const y = r + 0.5;
     let l = Infinity, m = -Infinity;
-    for (const [px0, py0, px1, py1] of E) {
-      if ((py0 <= y) === (py1 <= y)) continue;
-      const x = px0 + ((y - py0) / (py1 - py0)) * (px1 - px0);
-      l = Math.min(l, x); m = Math.max(m, x);
-    }
-    for (let i = Math.max(0, Math.ceil(l - 0.5)), e = Math.min(W - 1, Math.ceil(m - 0.5) - 1); i <= e; i++) {
-      const x = i + 0.5 - ax, v = y - ay, d = t[2] + ((x * (cy - ay) - v * (cx - ax)) * du + (v * (bx - ax) - x * (by - ay)) * dv) / A, at = r * W + i;
+    if ((ay <= y) !== (by <= y)) { const x = ax + ((y - ay) / (by - ay)) * (bx - ax); if (x < l) l = x; if (x > m) m = x; }
+    if ((by <= y) !== (cy <= y)) { const x = bx + ((y - by) / (cy - by)) * (cx - bx); if (x < l) l = x; if (x > m) m = x; }
+    if ((cy <= y) !== (ay <= y)) { const x = cx + ((y - cy) / (ay - cy)) * (ax - cx); if (x < l) l = x; if (x > m) m = x; }
+    if (l > m) continue;
+    const v = y - ay, vc = v * cax, vb = v * bax, i0 = Math.max(0, Math.ceil(l - 0.5)), e = Math.min(W - 1, Math.ceil(m - 0.5) - 1);
+    // (its depth goes by a straight line along the row: what is plainly behind is told by that, and worked out to the last bit only where it isn't)
+    const line = A > 1 || A < -1, slope = line ? (cay * du - bay * dv) / A : 0, d0 = line ? t2 + (vb * dv - vc * du) / A - 0.001 : -Infinity;
+    for (let i = i0, at = r * W + i0; i <= e; i++, at++) {
+      const x = i + 0.5 - ax;
+      if (d0 + x * slope > D[at]) continue;
+      const d = t2 + ((x * cay - vc) * du + (vb - x * bay) * dv) / A;
       if (d < D[at]) { D[at] = d; px[at] = c; if (white) white[at] = s; }
     }
+    to.left -= 8 + Math.max(0, e - i0);
   }
+  return -1;
 }
 
 /**
@@ -331,11 +358,12 @@ export function* work(sc, B) {
     t.cv = null; t.snow = null;
     if (p) {
       yield;
-      if (own.length) pxBank(p.px, p.w, GROUND, { theme: sc.theme, air: sc.theme.sky[1], foot: p.oy, k, s: t.s - p.ox / k, l: t.l, haze });
+      if (own.length) yield* bankSteps(p.px, p.w, GROUND, { theme: sc.theme, air: sc.theme.sky[1], foot: p.oy, k, s: t.s - p.ox / k, l: t.l, haze });
       const G = before.get(t) ?? [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
       const right = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 + g.x + p.ox - p.w))), cv = document.createElement('canvas'); cv.width = p.w + left + right; cv.height = p.h + up;
       const x = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true }));
-      x.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), left, up);
+      const im = new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), rows = Math.ceil((4 * PIECE) / p.w);
+      for (let r = 0; r < p.h; r += rows) { x.putImageData(im, left, up, 0, r, p.w, rows); yield; }
       t.ox = p.ox + left; t.oy = p.oy + up; t.up = p.oy / k;
       for (const g of G) {
         const S = shapes(g.t), { v, turned } = look.get(g.t) ?? { v: 0, turned: false }, plan = /** @type {any} */ (S?.[v])?.plan, h = Math.round(g.h / 2) * 2, air2 = Math.round(haze * 20) / 20;

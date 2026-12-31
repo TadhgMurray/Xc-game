@@ -82,6 +82,18 @@ function givenClouds(sc) {
 }
 /** @param {import('./scene.js').Scene} sc */
 export function buildSide(sc) { for (const step of sideSteps(/** @type {XcScene} */ (sc))) while (step() === false); }
+/** what grows under the trees, and how many looks of each @type {[string, number][]} */ const GROWS = [['bush', 5], ['fern', 2], ['brush', 7], ['wall', 7]];
+/** A step that makes one thing each time it is called, and says false until the last is made @template T @param {() => (() => T)[]} makers
+ * @param {(made: T[]) => void} then @returns {() => boolean} */
+const few = (makers, then) => {
+  /** @type {(() => T)[] | null} */ let M = null; const L = /** @type {T[]} */ ([]);
+  return () => {
+    M ??= makers();
+    if (L.length < M.length) L.push(M[L.length]());
+    if (L.length < M.length) return false;
+    then(L); return true;
+  };
+};
 /**
  * buildSide a piece at a time (Scene.prewarm makes the side view in the background, a piece a
  * frame, while the behind view is on show); one that returns false has more to do: called again.
@@ -121,29 +133,29 @@ export function sideSteps(sc) {
       return true;
     },
     () => { S.canopy = S.stand?.runs.length ? makeCanopy(xc, S) : null; },
-    () => { S.boughs = S.canopy && leafy(xc) ? [0, 1, 2].map((i) => hungBough(roofOf(xc), i, Math.round(H * 0.3 * sc.dpr))) : null; },
+    few(() => (S.canopy && leafy(xc) ? [0, 1, 2].map((i) => () => hungBough(roofOf(xc), i, Math.round(H * 0.3 * sc.dpr))) : []), (L) => { S.boughs = L.length ? L : null; }),
     () => {
       S.soil = [mix(th.dirt, '#e2d6bc', 0.3), shade(th.dirt, -0.3), mix(th.dirt, '#3b3a2a', 0.35)]
         .map((col, i) => softBlob(S, col, real ? 0.2 : 0.26, sc.seed + 90 + i, real ? 3 : 2));
     },
     // more tree shapes than the six the chase view shares, and a second kind mixed in
-    () => {
-      S.main = kinds.flatMap((k) => sc.sprites[k]);
-      for (let i = 0; i < 3; i++) S.main.push(sc.makeTree(kinds[0], new RNG(sc.seed + 900 + i * 31), hPx));
-      if (leafKind(sc)) S.main = ['maple', 'broad', 'birch'].flatMap((k, j) => Array.from({ length: k === 'birch' ? 2 : 4 }, (_, i) => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1500 + j * 97 + i * 31), hPx)));
+    few(() => (leafKind(sc) ? ['maple', 'broad', 'birch'].flatMap((k, j) => Array.from({ length: k === 'birch' ? 2 : 4 }, (_, i) => () => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1500 + j * 97 + i * 31), hPx)))
+      : [0, 1, 2].map((i) => () => sc.makeTree(kinds[0], new RNG(sc.seed + 900 + i * 31), hPx))), (L) => {
+      S.main = leafKind(sc) ? L : [...kinds.flatMap((k) => sc.sprites[k]), ...L];
       const lum = (/** @type {any} */ c) => parseInt((c.plan?.col ?? '#000000').slice(3, 5), 16); // (how much green)
       if (th.trees === 'conifer') S.main.sort((a, b) => lum(a) - lum(b)); // (one)
-    },
-    () => {
+    }),
+    few(() => (alt ? [0, 1, 2].map((i) => () => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : []), (L) => {
       S.altP = ALT_P[th.trees] ?? 0;
-      S.alt = alt ? [0, 1, 2].map((i) => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : null;
-    },
-    () => { // what grows under the trees (not in a palm's or a eucalyptus's shade)
-      const some = (/** @type {'bush' | 'fern' | 'brush' | 'wall'} */ k, /** @type {number} */ n) => Array.from({ length: n }, (_, i) => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1200 + i * 29), 60));
-      S.low = sc.pixel && !th.dry && th.trees !== 'palm' && th.trees !== 'eucalyptus' && S.stand?.runs.length ?
-        { bush: some('bush', 5), fern: some('fern', 2), brush: some('brush', 7), wall: some('wall', 7) } : null;
+      S.alt = alt ? L : null;
+    }),
+    // what grows under the trees (not in a palm's or a eucalyptus's shade)
+    few(() => (sc.pixel && !th.dry && th.trees !== 'palm' && th.trees !== 'eucalyptus' && S.stand?.runs.length ? GROWS : [])
+      .flatMap(([k, n]) => Array.from({ length: n }, (_, i) => () => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1200 + i * 29), 60))), (L) => {
+      let i = 0;
+      S.low = L.length ? /** @type {any} */ (Object.fromEntries(GROWS.map(([k, n]) => [k, L.slice(i, i += n)]))) : null;
       S.grown = new Map();
-    },
+    }),
     // snow that lay when the race began: on the trees, near and far, and the hills behind
     ...((sc.race.weather?.lain ?? 0) > 0 ? [() => {
       S.main = S.main.map((c, i) => snowOn(c, 0.05, 0.75, i)); S.alt = S.alt?.map((c, i) => snowOn(c, 0.04, 0.75, i + 9)) ?? null;

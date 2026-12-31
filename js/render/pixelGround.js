@@ -6,7 +6,7 @@
 
 import { groundTop } from './sideScenery.js';
 import { clamp, mix, rgbToHex } from '../util.js';
-import { ramp, posterize } from './pixel.js';
+import { ramp, posterize, posterizeSteps } from './pixel.js';
 import { lineAt } from './sideScenery.js';
 import { onLaid } from './sideMapped.js';
 
@@ -386,22 +386,31 @@ const DOTS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  * that stands for ground in it @param {{ theme: Theme, air: string, foot: number, k: number, s: number, l: number, haze: number }} o foot: the row the field's edge is at; k: pixels a
  * meter; s, l: where on the course's map its left side and its foot are; haze: how much of the air's color is over it at least
  */
-export function pxBank(px, w, is, { theme, air, foot, k, s, l, haze }) {
-  const on = /** @type {number[]} */ ([]), STEP = 0.06, n = px.length;
-  for (let i = 0; i < n; i++) if (px[i] === is) on.push(i);
-  if (!on.length) return;
+export function pxBank(px, w, is, o) { for (const G = bankSteps(px, w, is, o); !G.next().done;); }
+/** pxBank, some tenths of a millisecond's worth at a time @param {Uint32Array} px @param {number} w @param {number} is @param {Parameters<typeof pxBank>[3]} o @returns {Generator<void, void>} */
+export function* bankSteps(px, w, is, { theme, air, foot, k, s, l, haze }) {
+  const STEP = 0.06, n = px.length;
+  let most = 0, m = 0;
+  for (let i = 0; i < n; i++) { if (px[i] === is) most++; if (i % 200000 === 199999) yield; }
+  if (!most) return;
+  const on = new Uint32Array(most);
+  for (let i = 0; m < most; i++) { if (px[i] === is) on[m++] = i; if (i % 200000 === 199999) yield; }
   const abgr = (/** @type {string} */ c) => { const q = parseInt(c.slice(1), 16); return (0xff000000 | ((q & 255) << 16) | (q & 0xff00) | (q >> 16)) >>> 0; };
   const pale = (/** @type {number} */ up) => clamp(Math.max(0.5, haze) + up * 0.018, 0, 0.72), T = ['#000000', theme.rough, '#ffffff'].map((c) => mix(theme.rough, c, 0.09));
-  /** @type {Map<number, number>} */ const C = new Map();
-  const col = (/** @type {number} */ tone, /** @type {number} */ h) => { const key = tone * 64 + h; let c = C.get(key); if (c === undefined) C.set(key, (c = abgr(mix(T[tone], air, h * STEP)))); return c; };
-  for (const i of on) {
+  const C = new Uint32Array(3 * 64);
+  const col = (/** @type {number} */ tone, /** @type {number} */ h) => (C[tone * 64 + h] ||= abgr(mix(T[tone], air, h * STEP)));
+  for (let q = 0; q < most; q++) {
+    if (q % 3000 === 2999) yield;
+    const i = on[q];
     const x = i % w, y = (i - x) / w, up = Math.max(0, foot - y) / k, dot = (DOTS[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
     px[i] = col(clamp(Math.floor(patch(s + x / k, l + up * 5, 31) * 3.4 - 0.7 + dot), 0, 2), Math.floor(pale(up) / STEP + dot));
   }
-  const ground = new Uint8Array(n); for (const i of on) ground[i] = 1;
+  const ground = new Uint8Array(n);
+  for (let q = 0; q < most; q++) { ground[on[q]] = 1; if (q % 200000 === 199999) yield; }
   const seed = Math.round(s * 7 + l * 131);
-  for (const i of on) {
-    const r = rnd(i, seed);
+  for (let q = 0; q < most; q++) {
+    if (q % 6000 === 5999) yield;
+    const i = on[q], r = rnd(i, seed);
     // (its upper edge in blades, not a ruled line along the wall)
     if (i >= w && !ground[i - w] && r > 0.55) px[i - w] = px[i];
     if (r > 0.016) continue;
@@ -575,13 +584,17 @@ function zoneMarks(S, m, zone, off, half) {
 // --- sky and distance -----------------------------------------------------------------------
 /** The backdrop tile in a few flat tones. @param {HTMLCanvasElement} backTile */
 export function flattenScene(backTile) { posterize(backTile, 6); }
+/** the same in a few pieces @param {HTMLCanvasElement} backTile */
+export const flattenSceneSteps = (backTile) => posterizeSteps(backTile, 6);
 /**
  * Clouds in three tones with a stepped fringe, and the far tree line. @param {{ cloudTile?: HTMLCanvasElement | null,
  * farTreeTile?: HTMLCanvasElement | null }} sc
  */
-export function flattenFar(sc) {
-  posterize(sc.cloudTile, 3, { alpha: [0, 0.5, 1] });
-  posterize(sc.farTreeTile, 3);
+export function flattenFar(sc) { const g = flattenFarSteps(sc); while (!g.next().done); }
+/** the same in a few pieces @param {Parameters<typeof flattenFar>[0]} sc @returns {Generator<void, void>} */
+export function* flattenFarSteps(sc) {
+  yield* posterizeSteps(sc.cloudTile, 3, { alpha: [0, 0.5, 1] }); yield;
+  yield* posterizeSteps(sc.farTreeTile, 3);
 }
 /**
  * a patch tile faded out toward its rim, so its flat shape is rounded, never the tile's box @param {HTMLCanvasElement}
@@ -605,12 +618,12 @@ function rim(c) {
  *   } | null} S
  */
 export function flattenSide(S) { const g = flattenSideSteps(S); while (!g.next().done); }
-/** flattenSide a tile at a time (Scene.prewarm) @param {Parameters<typeof flattenSide>[0]} S @returns {Generator<void, void>} */
+/** flattenSide a tile at a time, a big one in pieces (Scene.prewarm) @param {Parameters<typeof flattenSide>[0]} S @returns {Generator<void, void>} */
 export function* flattenSideSteps(S) {
   if (!S) return;
-  posterize(S.clouds, 3, { alpha: [0, 0.5, 1] }); yield;
-  posterize(S.mid, 4); yield;
-  posterize(S.canopy, 6); yield;
+  yield* posterizeSteps(S.clouds, 3, { alpha: [0, 0.5, 1] }); yield;
+  yield* posterizeSteps(S.mid, 4); yield;
+  yield* posterizeSteps(S.canopy, 6); yield;
   for (const k in S.blobs) for (const c of S.blobs[k]) { posterize(rim(c), 1, { alpha: [0, 0.2, 0.4] }); yield; }
   S.litter = null; // leaves lie as pixel flecks instead (pxFieldSide)
   for (const c of S.shadow ?? []) { posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] }); yield; } // rimmed, or each tree shadow lay as a box

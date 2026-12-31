@@ -645,7 +645,7 @@ function kmeans(S, n) {
   /** @param {ArrayLike<number>} p */
   const near = (p) => {
     let bi = 0, bd = Infinity;
-    C.forEach((c, i) => { const e = dist2(p, c); if (e < bd) { bd = e; bi = i; } });
+    for (let i = 0; i < m; i++) { const e = dist2(p, C[i]); if (e < bd) { bd = e; bi = i; } }
     return bi;
   };
   for (let it = 0; it < 6; it++) {
@@ -688,11 +688,15 @@ function* dataSteps(d, n, { alpha = [0, 1] } = {}) {
   // each color met is looked up once
   /** @type {Map<number, RGB>} */
   const seen = new Map();
+  let was = -1, q = C[0]; // (the color before, as often as not this one too)
   for (let k = 0; k < m; k++) {
     if (k && !(k % 100000)) yield;
     const j = on[k], key = (d[j] << 16) | (d[j + 1] << 8) | d[j + 2];
-    let q = seen.get(key);
-    if (!q) seen.set(key, (q = C[near(d.subarray(j, j + 3))]));
+    if (key !== was) {
+      const has = seen.get(key);
+      if (has) q = has; else seen.set(key, (q = C[near(d.subarray(j, j + 3))]));
+      was = key;
+    }
     d[j] = q[0]; d[j + 1] = q[1]; d[j + 2] = q[2];
   }
   return C;
