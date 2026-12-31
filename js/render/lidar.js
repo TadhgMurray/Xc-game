@@ -1093,7 +1093,7 @@ export function standingTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, over?: boolean, leafy: number,
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, back?: number, over?: boolean, leafy: number,
  *   col: [number, number, number], oak?: boolean, shrub?: boolean, kind?: number, grown?: boolean, way?: number[] | null }} TreeIn grown: of several pictures (treeShapes.js); way: to the course's middle, across it: x, y, how far, half how
  *   wide the course is, how high the leaves over it begin, how far around it is clear, how high over its foot the runners' heads are (chase.js roomOf); kind: 4 and up: treeShapes.js KIND, 0 round (maple, ash), 1 broad (oak), 2 a pine or spruce; near: beside the course, grown in full;
  *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
@@ -1165,7 +1165,7 @@ export function treeGeometry(trees, sun, bark) {
   };
   trees.forEach((t) => {
     if (!t.h) return; // (a pole the laser took for a tree)
-    bark = isBare(t) ? [t.col[0] * 0.8, t.col[1] * 0.8, t.col[2] * 0.8] : t.kind === 3 ? PALE : BARK[t.kind ?? 0] ?? BARK0;
+    bark = isBare(t) ? [t.col[0] * 1.14, t.col[1] * 1.11, t.col[2] * 1.05] : t.kind === 3 ? PALE : BARK[t.kind ?? 0] ?? BARK0;
     const k = treeNo(t.x, t.y);
     no = t.shrub ? 0 : k + 1;
     if ((t.grown || t.kind === KIND.palm) && GROWN.has(t.kind ?? 0)) {

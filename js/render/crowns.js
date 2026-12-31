@@ -109,7 +109,7 @@ export function crownCards(trees, no) {
     const [base, CH, w] = shape(t), one = ONE[t.kind ?? 0] ?? t.kind, cone = t.kind === KIND.fir || t.kind === KIND.youngpine || t.kind === KIND.redwood ? 0 : t.kind === KIND.tallpine || t.kind === KIND.whitepine ? 1 : -1;
     if (isBare(t)) { // bare: the whole of it one picture, limbs and twigs (rings of sprays on limbs drawn apart were a scrub of twigs held up flat)
       const [lx, ly] = leanOf(k);
-      put(t, BARE, k, lx * base, ly * base, t.z, w, base - (t.over ? 0 : CH * 0.03), base + CH, cellOf(w < CH * 0.36 ? ART.slim : ART.bare, u(21)));
+      put(t, BARE + Math.round((t.back ?? 0) * 8), k, lx * base, ly * base, t.z, w, base - (t.over ? 0 : CH * 0.03), base + CH, cellOf(w < CH * 0.36 ? ART.slim : ART.bare, u(21)));
       continue;
     }
     const pine = one === 2, art = pine ? ART.pine : one === 3 ? ART.birch : one === 1 ? ART.wide : ART.round;
