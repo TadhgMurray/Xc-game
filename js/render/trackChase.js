@@ -208,6 +208,25 @@ export function chaseStands(view, ctx, S, depth, edge) {
   }
   layer.end(ctx);
 }
+/**
+ * The rows of the crowd the stands and rails around a lap have, each to be made before the race (Scene.prewarm): the first look at a stand from a way off made
+ * seven at once, a long pause as a bend came out. Those seen more nearly end on last. @param {ChaseCam} view @returns {(() => void)[]}
+ */
+export function crowdAhead(view) {
+  const { sc } = view, { course } = sc, look = venueLook(course), own = seatsFor(course).c[0];
+  /** @type {Map<string, [boolean, number, number, [number, number]]>} */ const R = new Map(), add = (/** @type {[boolean, number, number, [number, number]]} */ ...r) => { R.set(r.join(), r); };
+  let rail = false;
+  for (let m = 5; m < view.lap; m += 10) {
+    const lp = view.lapPos(m), st = standAt(course, lp), kind = st && standKind(st);
+    if (!kind) { rail ||= !!sc.theme.rail; continue; }
+    if (kind === 'none') continue;
+    const thin = Math.min(0.95, (1 - crowdAt(course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6), lv = kind === 'berm' ? 2 : sc.theme.packed || thin < 0.25 ? 0 : thin < 0.72 ? 1 : 2;
+    for (let k = 0; k < KINDS; k++) add(true, k, lv, kind === 'berm' ? [0, 0] : [stairsOf(kind), 1.1]);
+  }
+  if (rail) { add(false, 4, 1, [0, 0]); add(false, 1, 1, [0, 0]); add(false, 2, 0, [0, 0]); }
+  if (look.floor) { add(false, 4, 1, [0, 0]); add(false, 2, 1, [0, 0]); }
+  return [1, 2, 4].flatMap((w) => [...R.values()].map(([sit, k, lv, stairs]) => () => { for (const mip of [1, 0]) rowTex(sit, k, lv, mip, stairs, own, w); }));
+}
 /** how far outside the last lane the rail of a bend is, m */ const RAIL = 0.35;
 /** how high the bank lifts a track's outside at s, m @param {ChaseCam} view @param {number} s */
 const liftAt = (view, s) => (view.geom ? bankLift(view.geom, view.lapPos(s), 99) : 0);

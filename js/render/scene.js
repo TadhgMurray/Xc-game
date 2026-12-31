@@ -618,7 +618,7 @@ export class Scene {
     if (this.view === 'chase') {
       // (before the gun the picture stands still, 3-2-1 aside, and a slow phone draws it a dozen times: all it has time for, so
       // few pieces are left to lengthen the race's own frames)
-      const q = (this.pwQ ??= [...(this.chase?.labelSizes() ?? []), ...this.sidePieces()]);
+      const q = (this.pwQ ??= [...(this.chase?.labelSizes() ?? []), ...(this.chase?.crowdAhead() ?? []), ...this.sidePieces()]);
       do {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)

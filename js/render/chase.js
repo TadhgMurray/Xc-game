@@ -39,7 +39,7 @@ import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { venueLook } from './venueLook.js';
-import { infieldPeople, beltsOf, padBefore, infieldLines, fieldFromAbove, infieldOf } from './trackChase.js';
+import { infieldPeople, beltsOf, padBefore, infieldLines, fieldFromAbove, infieldOf, crowdAhead } from './trackChase.js';
 import { drawGround, groundOn } from './trackGround.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
@@ -1138,6 +1138,8 @@ export class ChaseView {
   dispose() { this.glv?.dispose(); this._gl0?.dispose(); dropSun(); }
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
+  /** the crowd in a track's stands the same way */
+  crowdAhead() { return this.sc.course.track ? crowdAhead(this) : []; }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp(cap = 24) {
     const sc = this.sc;
