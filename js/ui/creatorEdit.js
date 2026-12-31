@@ -9,7 +9,7 @@ import { PLACES, STATES_N } from '../data/places.js';
 import { LOOKS, SEASONS } from '../game/ownLooks.js';
 import { canRace, madeLong, troubles, without } from '../game/ownCheck.js';
 import { saveOwn } from '../game/ownStore.js';
-import { creatorHome, full, lapsText, nameOf, newRandom, raceIt, share, styled } from './creator.js';
+import { creatorList, full, lapsText, nameOf, newRandom, raceIt, share, styled } from './creator.js';
 import { CreatorMap, finishAt, onLine } from './creatorMap.js';
 import { EDGE, SETS, calledOf, climbOf, flattened, gapOf, inWay, lapLengths, lapList, lapNames, lapsSaid, listOf, onLand as on, painted, put, raised, reachOf, redrawn, rowAlong, scatter, snap, strokeToPoints, things, wiped, withCut, withLaps } from './creatorTools.js';
 import { bandPage, footBar, onPage, segButtons } from './pageKit.js';
@@ -544,7 +544,7 @@ export function edit(app, start, key = null, dice = false) {
   }
   onPage({ click: (b) => {
     const { nav, tool: t, a, v, long, show, fix, lap, cut } = b.dataset, k = /** @type {HTMLElement | null} */ (b.closest('[data-k]'))?.dataset.k;
-    if (nav === 'list') { bye(); creatorHome(app); return; }
+    if (nav === 'list') { bye(); creatorList(app); return; }
     if (b.id === 'cr-go') { if (canRace(doc)) { changed ||= !key; if (save()) bye(); raceIt(app, doc); } return; }
     if (b.dataset.walk) { void walk().catch((e) => { console.error(e); app.toast('The view couldn\'t be opened.'); }); return; }
     if (t) { tool = t; sel = null; mode = ''; draft = []; tell(); panel(); }

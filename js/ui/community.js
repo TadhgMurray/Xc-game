@@ -48,7 +48,7 @@ function paint(docs) {
 const picture = (/** @type {string} */ id) => `<span class="mp"><canvas data-c="${id}"></canvas></span>`;
 /** @param {App} app @param {OwnDoc} doc */
 const raceIt = (app, doc) => void import('./quick.js').then((m) => m.quickRace(app, { course: lend(doc).id })).catch((e) => app.loadFailed(e));
-const creator = (/** @type {App} */ app) => void import('./creator.js').then((m) => m.creatorHome(app)).catch((e) => app.loadFailed(e));
+const creator = (/** @type {App} */ app) => void import('./creator.js').then((m) => m.creatorList(app)).catch((e) => app.loadFailed(e));
 
 // ---------------------------------------------------------------- the list
 /** what was asked for last, so that coming back from a course finds it as it was */

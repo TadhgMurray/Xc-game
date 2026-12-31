@@ -9,6 +9,7 @@ import { bandPage, onPage } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox } from './courseFind.js';
 import { lend } from '../game/ownStore.js';
+import { whereIs } from '../game/ownLooks.js';
 import { courseInside, courseRow, paintCourseThumbs, rateLater, trackInside } from './quick.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -41,9 +42,9 @@ export function courseList(root, { trk = false, sel, div, all = false }) {
     wait = window.setTimeout(async () => {
       const { courses } = await import('../net/courses.js'), { rows: L } = await courses({ sort: 'popular', len: '', q, page: 0 }), had = new Set(ownCourses().map((c) => c.id));
       if (find.trim() !== q || !box.isConnected) return;
-      const some = L.slice(0, 6).map((x) => ({ c: lend(x.doc), by: x.by })).filter((x) => !had.has(x.c.id));
+      const some = L.slice(0, 6).map((x) => ({ c: lend(x.doc), by: x.by, where: whereIs(x.doc) })).filter((x) => !had.has(x.c.id));
       box.hidden = !some.length;
-      box.innerHTML = some.length ? `<h3 class="c-by">Everyone’s courses</h3>${some.map((x) => courseRow(x.c, div, `By ${x.by}`)).join('')}` : '';
+      box.innerHTML = some.length ? `<h3 class="c-by">Everyone’s courses</h3>${some.map((x) => courseRow(x.c, div, `${x.where}, by ${x.by}`)).join('')}` : '';
       $opt(`[data-course="${sel()}"]`, box)?.classList.add('on');
       const say = $opt('#c-found', root);
       if (some.length && say && /^No course/.test(say.textContent ?? '')) say.textContent = '';

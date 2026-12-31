@@ -54,6 +54,18 @@ async function askShared(d) {
   return rows.filter((x) => !x.ours && MB.isNear(x.doc, st) && MB.fits(d.tier, d.sex, x.D)).map((x) => { const c = lend(x.doc); return /** @type {Spot} */ ({ id: c.id, name: x.name, where: `${whereIs(x.doc)}, by ${x.by}`, far: xcDist(x.D), kind: 'shared' }); });
 }
 
+/** Back from the creator: the course made or changed there is picked, if it can hold the meet. @param {App} app @param {Dynasty} d @param {() => void} back @param {Set<string>} had the courses there were */
+function madeOne(app, d, back, had) {
+  const doc = ownList().filter((k) => !had.has(JSON.stringify(k.doc))).sort((a, b) => b.at - a.at)[0]?.doc, st = MB.homeSt(d);
+  let no = '';
+  if (doc && P?.home) {
+    if (!canRace(doc)) no = `${doc.name} isn't finished yet.`;
+    else if (!MB.isNear(doc, st)) no = `${doc.name} is too far away for a home meet.`;
+    else { const c = lend(doc); if (MB.fits(d.tier, d.sex, Number(c.dist?.hs))) P.home.c = c.id; else no = `${doc.name} is the wrong length for your team.`; }
+  }
+  preseason(app, d, back, true);
+  if (no) app.toast(no, 5000);
+}
 /** Take the plan as it stands, without the page: the usual meets, and last year's home meet again. @param {Dynasty} d */
 export function keepUsual(d) {
   if (!MB.canBook(d) || MB.isSet(d)) return;
@@ -61,8 +73,8 @@ export function keepUsual(d) {
   MB.settle(d, MB.standing(d, o.mine), o);
 }
 
-/** @param {App} app @param {Dynasty} d @param {() => void} back where the page goes when it's done */
-export function preseason(app, d, back) {
+/** @param {App} app @param {Dynasty} d @param {() => void} back where the page goes when it's done @param {boolean} [toHome] at the home meet, where a phone has tabs */
+export function preseason(app, d, back, toHome = false) {
   const o = D.bookCtx(d), list = MB.offers(d, o), b = MB.bookOf(d, o.mine), weeks = MB.openWeeks(d);
   if (P?.key !== keyOf(d)) P = { key: keyOf(d), ...MB.standing(d, o.mine), at: weeks[0] ?? 2, cap: CH.captain(d)?.id ?? '', all: false, shared: null };
   const plan = P, money = MB.dollars, where = spots(d), again = () => preseason(app, d, back);
@@ -116,7 +128,7 @@ export function preseason(app, d, back) {
   const weekPin = pin('Meets', `<ul class="sched mb-list">${lines}</ul>${news ? `<p class="muted">${news}</p>` : ''}`, { part: 'meets' }), sumPin = pin('Money', `<dl class="bd-kv">${sum}</dl>`, { part: 'meets' });
   const body = wide ? cols('c-pre', [weekPin + sumPin, pin(`Week ${plan.at}`, choice(plan.at)), homePin + capPin]) : cols('c-pre', [weekPin, sumPin, homePin, capPin]);
   const top = document.querySelector('#scr-page')?.scrollTop ?? 0, same = !!document.querySelector('.mb-list');
-  board(app, { crumbs: '<button class="btn ghost small" data-back="1">← Team</button>', title: 'Before the season', head: `<p class="lead">${esc(d.team.name)}, season ${d.season}</p>`, screen: 'mgr-pre', body, cls: 'mb', parts: [['meets', 'Meets'], ['home', 'Home meet'], ['cap', 'Captain']], start: !same,
+  board(app, { crumbs: '<button class="btn ghost small" data-back="1">← Team</button>', title: 'Before the season', head: `<p class="lead">${esc(d.team.name)}, season ${d.season}</p>`, screen: 'mgr-pre', body, cls: 'mb', parts: [['meets', 'Meets'], ['home', 'Home meet'], ['cap', 'Captain']], start: !same && !toHome,
     foot: footBar(bill.ok ? `${money(bill.purse ? after : bill.left)} left` : 'Too expensive', bill.ok ? bill.purse ? 'in the budget' : 'for trips' : `${money(over)} more than there is`, `<button class="btn go" data-go="1" ${BIG}${bill.ok ? '' : ' disabled'}>${MB.isSet(d) ? 'Save the schedule' : 'Use this schedule'}</button>`) });
   const page = /** @type {HTMLElement | null} */ (document.querySelector('#scr-page'));
   if (same && page) page.scrollTop = top;
@@ -151,7 +163,7 @@ export function preseason(app, d, back) {
       if (v.v && x.closest('[data-hw]')) { holdIn(Number(v.v)); return again(); }
       if (v.moreC) { plan.all = !plan.all; return again(); }
       if (v.share) { void askShared(d).then((L) => { plan.shared = L; if (document.querySelector('.mb-list')) again(); }).catch(() => app.toast('There\'s no connection right now.')); return undefined; }
-      if (v.make) { void import('./creator.js').then((m) => m.creatorHome(app)).catch((e) => app.loadFailed(e)); return undefined; }
+      if (v.make) { const had = new Set(ownList().map((k) => JSON.stringify(k.doc))); void import('./creator.js').then((m) => m.creatorHome(app, { label: 'Before the season', go: () => madeOne(app, d, back, had) })).catch((e) => app.loadFailed(e)); return undefined; }
       if (v.cp != null) { plan.cap = v.cp; return again(); }
       if (v.go) {
         if (!MB.settle(d, { picks: plan.picks, home: plan.home }, o)) return app.toast('That costs more than there is.');

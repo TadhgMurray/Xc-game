@@ -36,8 +36,11 @@ function lineAbout(doc) {
 export const lapsText = (n) => (Math.abs(n - Math.round(n)) < 0.02 ? plural(Math.round(n), 'lap') : `${n.toFixed(1)} laps`);
 
 // ---------------------------------------------------------------- the player's courses
-/** @param {App} app */
-export function creatorHome(app) {
+/** who opened it, when that wasn't the menu: what its way out says, and where that goes @type {{ label: string, go: () => void } | null} */ let from = null;
+/** The creator, from outside it. @param {App} app @param {{ label: string, go: () => void } | null} [o] */
+export function creatorHome(app, o = null) { from = o; creatorList(app); }
+/** Its first page, from inside it: the way out stays as it was. @param {App} app */
+export function creatorList(app) {
   styled();
   const list = ownList();
   const card = (/** @type {import('../game/ownStore.js').Kept} */ { key, doc }) => {
@@ -45,7 +48,7 @@ export function creatorHome(app) {
     return `<div class="cr-own" data-key="${key}"><button class="thumb" data-do="edit" aria-label="Edit ${esc(doc.name)}"><canvas data-own="${key}"></canvas></button><div><b>${esc(doc.name)}</b><small>${esc(whereIs(doc))}, ${SEASONS[doc.season].label.toLowerCase()}<br>${bad ? `<b class="cr-no">Not ready yet.</b> ${esc(bad.t)}` : `${lineAbout(doc)}${best ? `<br>Your best ${fmtTime(best.t)}` : ''}`}</small>
       <div class="cr-links"><button class="lk-a" data-do="${bad ? 'edit' : 'race'}">${bad ? 'Finish it' : 'Race it'}</button>${bad ? '' : '<button class="lk-a" data-do="edit">Edit</button>'}<button class="lk-a" data-do="more">More</button></div></div></div>`;
   };
-  bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
+  bandPage(app, { look: { k: 'trail', scene: 'xc-4' }, crumbs: from ? `<button class="btn ghost small" data-nav="home">← ${esc(from.label)}</button>` : BACK, title: 'Course creator', screen: 'creator', pageCls: 'cr-home',
     body: `<div><div class="pl"><button class="pl-row" data-new="blank"><span><b>Start from scratch</b><small>Empty land</small></span></button><button class="pl-row" data-new="random"><span><b>Start from a random course</b><small>A new one each time, yours to change</small></span></button><button class="pl-row" data-new="code"><b>Open a friend's</b></button><button class="pl-row" data-new="all"><span><b>Everyone's courses</b><small>Race what other players have made</small></span></button></div>
       <div class="pl"><h3 class="pl-h">Your courses</h3>${list.map(card).join('') || '<div class="pl-row"><b>Nothing saved yet</b></div>'}</div></div>
       <div class="cr-temps"><h3 class="pl-h">Start from a template</h3><div class="cr-ready">${READY.map((r) => `<button class="pl" data-ready="${r.k}" aria-label="Start from ${esc(r.wish.name ?? '')}"><span class="thumb"><canvas data-ready-map="${r.k}"></canvas></span><span class="pl-row"><span><b>${esc(r.wish.name ?? '')}</b><small>${esc(r.t)}</small></span></span></button>`).join('')}</div></div>` });
@@ -58,7 +61,7 @@ export function creatorHome(app) {
   requestAnimationFrame(next);
   onPage({ click: (b) => {
     const { nav, ready } = b.dataset, key = /** @type {HTMLElement | null} */ (b.closest('[data-key]'))?.dataset.key ?? '', what = b.dataset.do, start = b.dataset.new;
-    if (nav === 'home') app.home();
+    if (nav === 'home') { if (from) from.go(); else app.home(); }
     else if (start === 'random') newRandom(app);
     else if (start === 'blank') edit(app, { ...blankDoc(), name: freeName('My course'), seed: 1 + Math.floor(Math.random() * 65000) });
     else if (start === 'code') askCode(app);
@@ -66,7 +69,7 @@ export function creatorHome(app) {
     else if (ready) { const d = readyDoc(ready); if (d) edit(app, { ...d, name: freeName(d.name) }); }
     else if (what === 'race') raceIt(app, /** @type {OwnDoc} */ (ownKept(key)?.doc));
     else if (what === 'edit') { const k = ownKept(key); if (k) edit(app, k.doc, key); }
-    else if (what === 'more') more(app, key, () => creatorHome(app));
+    else if (what === 'more') more(app, key, () => creatorList(app));
   } });
 }
 /** @type {Map<string, OwnDoc>} */ const readies = new Map();
@@ -90,6 +93,7 @@ export const full = (app) => app.toast(ownList().length >= MOST ? `You have ${MO
 const community = (app, go) => void import('./community.js').then(go).catch((e) => app.loadFailed(e));
 /** the race's own page, with this course picked @param {App} app @param {OwnDoc} doc */
 export function raceIt(app, doc) {
+  from = null; // (a race ends at the menu)
   const c = lend(doc);
   void import('./quick.js').then((m) => m.quickRace(app, { course: c.id })).catch((e) => { console.error(e); app.toast('The race couldn\'t be opened. Check your connection.'); });
 }

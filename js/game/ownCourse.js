@@ -8,7 +8,7 @@ import { CLIMATE_AT } from '../data/climate.js';
 import { ROUTES } from '../data/routes.js';
 import { VENUE_WIND } from '../data/courses.js';
 import { SEASON } from '../sim/weather.js';
-import { placeNo } from '../data/places.js';
+import { placeName, placeNo } from '../data/places.js';
 import { LOOKS, SEASONS, climateOf, themeOf } from './ownLooks.js';
 import { okName, shownName } from './okName.js';
 
@@ -417,7 +417,7 @@ export function courseOf(doc) {
   const kind = SEASONS[doc.season];
   /** @type {Course} */
   const c = {
-    id: '', name: doc.name, place: look.place, country: look.country, region: 'Your courses', blurb: doc.loop ? `A ${(lap / 1000).toFixed(2)} km loop${race.laps > 1.02 ? `, run ${Math.abs(race.laps - Math.round(race.laps)) < 0.02 ? Math.round(race.laps) : race.laps.toFixed(1)} times` : ''}.` : 'From one place to another.', meets: '', exact: true, lap,
+    id: '', name: doc.name, place: placeName(doc.loc) || look.place, country: look.country, region: 'Your courses', blurb: doc.loop ? `A ${(lap / 1000).toFixed(2)} km loop${race.laps > 1.02 ? `, run ${Math.abs(race.laps - Math.round(race.laps)) < 0.02 ? Math.round(race.laps) : race.laps.toFixed(1)} times` : ''}.` : 'From one place to another.', meets: '', exact: true, lap,
     dist: { hs: D, colM: D, colW: D, proM: D, proW: D }, rough: 1.02, mud: GOING[doc.mud].mud, temp: Math.round(climateOf(doc).temp), weather: 'clear', funnel: funnelOf(lap),
     elev, s: sectionsOf(doc, l, lap, z), features: jumpsOn(doc, l, lap), landmarks: [], map, theme: themeOf(look, kind), own: doc,
   };
