@@ -360,6 +360,7 @@ function quarter(M, L, top, end, S, i) {
     for (let q = y * W + x0, e = y * W + x1; q <= e; q++) M[q] |= DARK;
   }
 }
+/** where each row of a picture begins among its runs (turned) */ let ROW = new Int32Array(256);
 /** a picture turned, as it is drawn: each pixel is the one its middle falls on @param {Uint16Array} M @param {number} v @param {Lots} L @param {number} top @param {number} end
  * @param {PixelImage} im @param {Float64Array} P @param {number} o where in P: its place, size and turn (who) @param {number} a art pixels to a CSS one */
 // eslint-disable-next-line max-params -- the same
@@ -373,9 +374,54 @@ function turned(M, v, L, top, end, im, P, o, a) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
   if (!det) return;
-  const l = Math.max(0, Math.floor(x0)), f = Math.min(W, Math.ceil(x1));
-  for (let y = Math.max(top, Math.floor(y0)), e = Math.min(end, Math.ceil(y1)); y < e; y++) { mark(L, y, l, f); for (let x = l; x < f; x++) {
-    const p = x + 0.5 - E, q = y + 0.5 - F, i = Math.floor((p * D - q * C) / det), j = Math.floor((q * A - p * B) / det);
-    if (i >= bx0 && i < bx1 && j >= by0 && j < by1 && px[(j - cy) * stride - cx + i] >>> 24) M[y * W + x] = v;
-  } }
+  const l = Math.max(0, Math.floor(x0)), f = Math.min(W, Math.ceil(x1)), di = D / det, dj = -B / det, wi = 1 / di, wj = 1 / dj, FINE = 1e-6;
+  if (!(di > 0) || Math.abs(dj) > 0.5) { // (never so far over, or the other way about: each pixel by itself)
+    for (let y = Math.max(top, Math.floor(y0)), e = Math.min(end, Math.ceil(y1)); y < e; y++) { mark(L, y, l, f); for (let x = l; x < f; x++) {
+      const p = x + 0.5 - E, q = y + 0.5 - F, i = Math.floor((p * D - q * C) / det), j = Math.floor((q * A - p * B) / det);
+      if (i >= bx0 && i < bx1 && j >= by0 && j < by1 && px[(j - cy) * stride - cx + i] >>> 24) M[y * W + x] = v;
+    } }
+    return;
+  }
+  // (a little over: a row of the screen follows a row of the picture for a while, and goes from run to run of its pixels)
+  const Z = outline(im), rows = by1 - by0;
+  if (ROW.length <= rows) ROW = new Int32Array(rows * 2);
+  for (let r = 0, z = 0; r <= rows; r++) { while (z < Z.length && Z[z] < by0 + r) z += 3; ROW[r] = z; }
+  for (let y = Math.max(top, Math.floor(y0)), e = Math.min(end, Math.ceil(y1)); y < e; y++) {
+    const q = y + 0.5 - F, qA = q * A, qC = q * C, i0 = ((0.5 - E) * D - qC) / det, j0 = (qA - (0.5 - E) * B) / det;
+    let j = Math.floor((qA - (l + 0.5 - E) * B) / det);
+    for (let x = l; x < f;) {
+      // (the first pixel of the next row of it; one right between two is worked out in full)
+      let t = f;
+      if (dj) {
+        const at = ((dj > 0 ? j + 1 : j) - j0) * wj;
+        if (at < f + 1) {
+          t = Math.ceil(at);
+          if (t - at < FINE || t - at > 1 - FINE) { t = Math.max(x + 1, t - 1); while (t < f && Math.floor((qA - (t + 0.5 - E) * B) / det) === j) t++; }
+          t = Math.min(f, Math.max(x + 1, t));
+        }
+      }
+      if (j >= by0 && j < by1) for (let z = ROW[j - by0], n = ROW[j - by0 + 1], lo = i0 + x * di - 1, hi = i0 + t * di + 1; z < n; z += 3) {
+        const m = Z[z + 1], o1 = Z[z + 2];
+        if (o1 < lo) continue;
+        if (m > hi) break;
+        // (where the run begins and ends, by the pixels' middles)
+        let a0 = x, a1 = t;
+        if (m > lo) {
+          const at = (m - i0) * wi; a0 = Math.ceil(at);
+          if (a0 - at < FINE || a0 - at > 1 - FINE) { a0--; while (Math.floor(((a0 + 0.5 - E) * D - qC) / det) < m) a0++; }
+          if (a0 < x) a0 = x;
+        }
+        if (o1 < hi) {
+          const at = (o1 - i0) * wi; a1 = Math.ceil(at);
+          if (a1 - at < FINE || a1 - at > 1 - FINE) { a1--; while (Math.floor(((a1 + 0.5 - E) * D - qC) / det) < o1) a1++; }
+          if (a1 > t) a1 = t;
+        }
+        if (a0 >= a1) continue;
+        mark(L, y, a0, a1);
+        for (let k = y * W + a0, g = y * W + a1; k < g; k++) M[k] = v;
+      }
+      if (t < f) j = dj > 0 ? j + 1 : j - 1;
+      x = t;
+    }
+  }
 }
