@@ -6,7 +6,7 @@
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
-import { same, waitOff } from './buildPool.js';
+import { same, waitOff, waitedSince } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk, sharpOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
@@ -622,7 +622,7 @@ export class Scene {
       do {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
-      } while (!this.pwDone && performance.now() - t0 < most);
+      } while (!this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
       this.drawnFrom = performance.now();
     } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
   }

@@ -17,6 +17,7 @@ import { meshOf } from './solids.js';
 import { bakeSteps } from './farFans.js';
 import { landSteps } from './grassLand.js';
 import { artSteps, underJob } from './undergrowth.js';
+import { facesJob, treePics } from './sideJobs.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -276,10 +277,11 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
+  sideFaces: facesJob,
   parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, grassLand: landSteps, solveGround, agree: agreeSteps, photoBytes, under: underJob, brushArt: artSteps, crowns: crownJob,
 });
 /** those the worker makes its own way (async) */
-export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
+export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels, sideTrees: treePics });
 
 const TN = 29; // numbers a tree (packTrees)
 /** @param {import('./lidar.js').TreeIn[]} ts */

@@ -5,7 +5,8 @@ import { clamp, hexToRgb } from '../util.js';
 import { lit, triangles } from './solids.js';
 import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
-import { modeDownInto } from './pixel.js';
+import { WAIT, job, restWorkers, run, workerOn } from './buildPool.js';
+import { SS } from './sideJobs.js';
 import { pixelTree } from './pixelArt.js';
 import { bankSteps } from './pixelGround.js';
 import { farScale, sizeOf, snowOn } from './sideBuilt.js';
@@ -33,10 +34,10 @@ const OWN = new Set(['fence', 'course bridge', 'mill', 'tent', 'berm', 'wall', '
  * @param {Face[]} faces @param {Frame} F @param {{ k: number, z: number, l: number, tilt: number, deep: number, fine: boolean, air: number[], haze: number, snowy?: boolean }} o
  *   k: pixels a meter; z: the ground's height there; l: where its front is; tilt: how much a meter back is up the picture; deep: how far
  *   under the ground to go; fine: with its small parts; air, haze: the air's color and how much of it there is; snowy: snow can lie on it
- * @returns {Generator<void, Pic | null>} a piece at a time: a grandstand is twenty thousand faces
+ * @returns {Generator<unknown, Pic | null>} a piece at a time: a grandstand is twenty thousand faces
  */
 export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, snowy }) {
-  const SS = 2, q = k * SS, /** @type {number[]} */ C = [], /** @type {number[]} */ S = [], bare = snowy ? underOwn(faces) : null;
+  const q = k * SS, /** @type {number[]} */ C = [], /** @type {number[]} */ S = [], bare = snowy ? underOwn(faces) : null;
   let x0 = Infinity, x1 = -Infinity, y1 = 0, /** the triangles' corners (tri), nine numbers each */ T = new Float64Array(9 * 256), n = 0;
   let i = 0;
   for (const f of faces) {
@@ -62,56 +63,11 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, sno
   if (!n) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);
   if (w < 1 || h < 1 || w * h > 4e6) return null;
-  const W = w * SS, H = h * SS, px = new Uint32Array(W * H), D = new Float32Array(W * H), white = bare ? new Uint32Array(W * H) : null;
-  for (let a = 0; a < D.length; a += 4 * PIECE) { D.fill(Infinity, a, a + 4 * PIECE); yield; }
-  const to = { px, D, white, W, H, ox: ox * SS, oy: oy * SS, left: PIECE };
-  for (let t = 0; t < C.length; t++) for (let r = 0; r >= 0;) {
-    r = tri(T, t * 9, C[t], to, S[t], r);
-    if (to.left <= 0) { to.left = PIECE; yield; }
-  }
-  const down = function* (/** @type {Uint32Array} */ from, /** @type {number} */ cover) {
-    const out = new Uint32Array(w * h), rows = Math.ceil(PIECE / (4 * w));
-    for (let y = 0; y < h; y += rows) { const m = Math.min(rows, h - y); modeDownInto(from.subarray(y * SS * W, (y + m) * SS * W), [w, m, SS, cover], out.subarray(y * w, (y + m) * w)); yield; }
-    return out;
-  };
-  const small = yield* down(px, 2);
-  return { px: small, w, h, ox, oy, ...(white && { white: yield* down(white, 3) }) };
+  const { px, white } = yield* run('sideFaces', [T.slice(0, n * 3), Uint32Array.from(C), bare ? Uint32Array.from(S) : null, { w, h, ox, oy }]);
+  return { px, w, h, ox, oy, ...(white && { white }) };
 }
-/** about how many pixels are gone over between one stop (yield) and the next: some tenths of a millisecond */
-const PIECE = 60000;
-/**
- * One triangle, where it is the nearest yet. @param {Float64Array} T @param {number} o its corners in T from o: across, up, depth @param {number} c its color
- * @param {{ px: Uint32Array, D: Float32Array, white: Uint32Array | null, W: number, H: number, ox: number, oy: number, left: number }} to left: how much more of this until a stop @param {number} s its color with snow on it
- * @param {number} from the row it is done from (0: all of it) @returns {number} the row to go on from after a stop, -1: done
- */
-// eslint-disable-next-line max-params -- thousands a building
-function tri(T, o, c, to, s, from) {
-  const { px, D, white, W, H, ox, oy } = to, t2 = T[o + 2];
-  const ax = T[o] + ox, ay = oy - T[o + 1], bx = T[o + 3] + ox, by = oy - T[o + 4], cx = T[o + 6] + ox, cy = oy - T[o + 7], bax = bx - ax, bay = by - ay, cax = cx - ax, cay = cy - ay, A = bax * cay - bay * cax;
-  to.left -= 50;
-  if (Math.abs(A) < 1e-9) return -1;
-  const du = T[o + 5] - t2, dv = T[o + 8] - t2, r1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
-  for (let r = from || Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)); r <= r1; r++) {
-    if (to.left <= 0) return r;
-    const y = r + 0.5;
-    let l = Infinity, m = -Infinity;
-    if ((ay <= y) !== (by <= y)) { const x = ax + ((y - ay) / (by - ay)) * (bx - ax); if (x < l) l = x; if (x > m) m = x; }
-    if ((by <= y) !== (cy <= y)) { const x = bx + ((y - by) / (cy - by)) * (cx - bx); if (x < l) l = x; if (x > m) m = x; }
-    if ((cy <= y) !== (ay <= y)) { const x = cx + ((y - cy) / (ay - cy)) * (ax - cx); if (x < l) l = x; if (x > m) m = x; }
-    if (l > m) continue;
-    const v = y - ay, vc = v * cax, vb = v * bax, i0 = Math.max(0, Math.ceil(l - 0.5)), e = Math.min(W - 1, Math.ceil(m - 0.5) - 1);
-    // (its depth goes by a straight line along the row: what is plainly behind is told by that, and worked out to the last bit only where it isn't)
-    const line = A > 1 || A < -1, slope = line ? (cay * du - bay * dv) / A : 0, d0 = line ? t2 + (vb * dv - vc * du) / A - 0.001 : -Infinity;
-    for (let i = i0, at = r * W + i0; i <= e; i++, at++) {
-      const x = i + 0.5 - ax;
-      if (d0 + x * slope > D[at]) continue;
-      const d = t2 + ((x * cay - vc) * du + (vb - x * bay) * dv) / A;
-      if (d < D[at]) { D[at] = d; px[at] = c; if (white) white[at] = s; }
-    }
-    to.left -= 8 + Math.max(0, e - i0);
-  }
-  return -1;
-}
+/** about how many pixels are put on a canvas between one stop (yield) and the next: some tenths of a millisecond */
+const PIECE = 240000;
 
 /**
  * The meters of a course a place is straight across from, on its far side (right of the way it runs), the nearest first.
@@ -326,7 +282,7 @@ export function lying({ px, w, h, white }, x, left, up, k) {
   return { box: [left, up, w, h], at: Uint32Array.from(L, (q) => q[0]), need: Float32Array.from(L, (q) => q[1]), was: Uint32Array.from(L, (q) => px[q[0]]), white: Uint32Array.from(L, (q) => white[q[0]]), n: 0, lies: 0 };
 }
 
-/** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
+/** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<unknown, void>} WAIT where all there is left to do is a worker's */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
   { const tr = sc.track, w = /** @type {any} */ (sc.chase), way = []; for (let m = 0; ; m = Math.min(tr.D, m + 4)) { const a = w.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty, edge: tr.widthAt(m) / 2 }); if (m >= tr.D) break; } B.beside = yield* layBeside(lidarOf(sc.course.id)?.osm, way, B.top); }
@@ -345,13 +301,34 @@ export function* work(sc, B) {
   const all = new Map([...before].flatMap(([t, G]) => G.map((g) => [g.t, t.s + g.x / t.k]))), T1 = [...all.keys()];
   for (const [i, q] of unlike(T1.map((q) => ({ x: all.get(q) ?? 0, kind: String(q.kind), shapes: shapes(q)?.length ?? 0, own: q.v }))).entries()) look.set(T1[i], q);
   yield;
-  // (the buildings first, and they can be shown: then the cars, poles and goals)
-  for (const t of [...B.list.filter((o) => !o.loose), null, ...B.list.filter((o) => o.loose)]) {
-    if (!t) { B.ready = true; continue; }
+  const drawn = treesAhead(B.list.flatMap((t) => (before.get(t) ?? []).map((g) => treeOf(g))));
+  /** which tree g is: its plan, how high it is drawn and whether turned around, and its name @param {{ t: any, h: number }} g */
+  function treeOf(g) {
+    const { v, turned } = look.get(g.t) ?? { v: 0, turned: false }, h = Math.round(g.h / 2) * 2;
+    return { plan: /** @type {any} */ (shapes(g.t)?.[v])?.plan, h, sun: turned ? -sc.sunDir : sc.sunDir, turned, as: `${g.t.kind}|${v}|${turned}|${h}` }; // (turned around, its light is on the sun's side again)
+  }
+  /** those being painted @type {Set<Stood>} */ const busy = new Set();
+  // (the buildings first, and they can be shown: then the cars, poles and goals; a few at once, so that there is something to do while a worker has one)
+  for (const loose of [false, true]) {
+    /** @type {Generator<unknown, void>[]} */ let on = [];
+    for (const L = B.list.filter((o) => !!o.loose === loose), I = L[Symbol.iterator]();;) {
+      while (on.length < (workerOn() ? 3 : 1)) { const t = I.next().value; if (!t) break; on.push(one(t)); }
+      if (!on.length) break;
+      let idle = true;
+      const left = [];
+      for (const g of on) { const q = g.next(); if (!q.done) left.push(g); if (q.done || q.value !== WAIT) { idle = false; yield; } }
+      on = left;
+      if (idle) yield WAIT;
+    }
+    B.ready = true;
+  }
+  if (workerOn()) restWorkers(); // (all race long there is nothing more for them: buildPool.js)
+  /** @param {Stood} t @returns {Generator<unknown, void>} */
+  function* one(t) {
     // (the course comes by here again, on its next lap: the one picture does for both)
     const seen = had.get(t.name) ?? [], twin = t.l > B.top && seen.find((o) => alike(o, t)), late = () => (sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3; // (with the race on: once it is out of the picture)
-    if (twin) { t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; t.snow = twin.snow; if (late()) t.wait = true; continue; }
-    had.set(t.name, [...seen, t]);
+    if (twin) { while (busy.has(twin)) yield WAIT; t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; t.snow = twin.snow; if (late()) t.wait = true; return; }
+    had.set(t.name, [...seen, t]); busy.add(t);
     const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
     const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
     const tilt = tiltOf(t, far), own = t.loose ? (t.z = land((t.foot[0][0][0] + t.foot[0][2][0]) / 2, (t.foot[0][0][1] + t.foot[0][2][1]) / 2), []) : bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze, snowy });
@@ -362,23 +339,18 @@ export function* work(sc, B) {
       const G = before.get(t) ?? [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
       const right = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 + g.x + p.ox - p.w))), cv = document.createElement('canvas'); cv.width = p.w + left + right; cv.height = p.h + up;
       const x = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true }));
-      const im = new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), rows = Math.ceil((4 * PIECE) / p.w);
+      const im = new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), rows = Math.ceil(PIECE / p.w);
       for (let r = 0; r < p.h; r += rows) { x.putImageData(im, left, up, 0, r, p.w, rows); yield; }
       t.ox = p.ox + left; t.oy = p.oy + up; t.up = p.oy / k;
       for (const g of G) {
-        const S = shapes(g.t), { v, turned } = look.get(g.t) ?? { v: 0, turned: false }, plan = /** @type {any} */ (S?.[v])?.plan, h = Math.round(g.h / 2) * 2, air2 = Math.round(haze * 20) / 20;
-        if (!plan || h < 4) continue;
-        const key = `${g.t.kind}|${v}|${turned}|${h}|${air2}`;
+        const q = treeOf(g), air2 = Math.round(haze * 20) / 20;
+        if (!q.plan || q.h < 4) continue;
+        const key = `${q.as}|${air2}`;
         let s = T.get(key);
         if (!s) {
           // (drawn once a size, then a copy for each far-off building's air: the same few trees were drawn over and over)
-          const as = `${g.t.kind}|${v}|${turned}|${h}`; let b = BARE.get(as);
-          if (!b) {
-            b = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned around, its light is on the sun's side again)
-            if (turned) b = mirrored(b);
-            BARE.set(as, b);
-            yield;
-          }
+          let b = BARE.get(q.as);
+          if (!b) { BARE.set(q.as, (b = yield* drawn(q))); yield; }
           s = document.createElement('canvas'); s.width = b.width; s.height = b.height;
           T.set(key, s);
           const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d', { willReadFrequently: true }));
@@ -391,6 +363,35 @@ export function* work(sc, B) {
       if (p.white) { yield; t.snow = lying(p, x, left, up, k); snowOn(sc, t, true); }
       if (late()) t.wait = true;
     }
-    yield;
+    busy.delete(t);
   }
+}
+/** @typedef {{ plan: any, h: number, sun: number, turned: boolean, as: string }} Tree */
+/** how many trees are drawn at a time, and how long one is waited for before it is drawn here after all (ms) */ const LOT = 24, PATIENCE = 4000;
+/** Trees drawn by a worker in the order they will be wanted, a lot at a time (sideJobs.js treePics), or here where there is none @param {Tree[]} list @returns {(q: Tree) => Generator<unknown, HTMLCanvasElement>} */
+function treesAhead(list) {
+  const all = [...new Map(list.filter((q) => q.plan && q.h >= 4).map((q) => [q.as, q])).values()], at = new Map(all.map((q, i) => [q.as, i])), /** @type {import('./buildPool.js').Job[]} */ jobs = [];
+  const more = () => {
+    const n = jobs.length, L = all.slice(n * LOT, (n + 1) * LOT);
+    if (L.length && workerOn() && (!n || jobs[n - 1].done)) jobs.push(job('sideTrees', [L.map((q) => [q.plan, q.h, q.sun, q.turned]), document.baseURI]));
+  };
+  more();
+  return function* (q) {
+    const i = at.get(q.as) ?? -1, k = Math.floor(i / LOT);
+    for (const t0 = performance.now(); i >= 0 && all[i].plan === q.plan && workerOn() && performance.now() - t0 < PATIENCE;) {
+      more();
+      const j = jobs[k];
+      if (j?.done) return canvasOf(j.value[i % LOT]);
+      if (j && !j.sent) break;
+      yield WAIT;
+    }
+    const c = pixelTree(q.plan, q.h, q.sun);
+    return q.turned ? mirrored(c) : c;
+  };
+}
+/** @param {import('./sideJobs.js').Pic} p @returns {HTMLCanvasElement} */
+function canvasOf({ w, h, px }) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d', { willReadFrequently: true })?.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer)), w, h), 0, 0);
+  return c;
 }

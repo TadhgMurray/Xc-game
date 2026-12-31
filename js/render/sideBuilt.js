@@ -4,6 +4,7 @@
 // smaller and slower the farther it is.
 
 import { clamp } from '../util.js';
+import { WAIT, goOn, waitOff } from './buildPool.js';
 import { hideSun } from './sunLight.js';
 import { drawBesideGround, farFences, fieldFences } from './sideMapped.js';
 
@@ -18,7 +19,7 @@ import { drawBesideGround, farFences, fieldFences } from './sideMapped.js';
  *   k: number, ox: number, oy: number, wait: boolean, loose?: boolean, snow?: Lying | null }} Stood */
 /** Snow on one's roofs: the part of its picture they are in, which pixels of that, how much snow it takes to cover each (the least first), what they are without and with it;
  * and how many are covered now, with how much lying @typedef {{ box: [number, number, number, number], at: Uint32Array, need: Float32Array, was: Uint32Array, white: Uint32Array, n: number, lies: number }} Lying */
-/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean, ready: boolean, beside: import('./sideMapped.js').Beside | null }} Built real: they are in the picture, all of them; ready: its buildings are painted; beside: the paths, fences and wires by the course */
+/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<unknown, void> | null, done: boolean, seen: number, real: boolean, ready: boolean, beside: import('./sideMapped.js').Beside | null }} Built real: they are in the picture, all of them; ready: its buildings are painted; beside: the paths, fences and wires by the course */
 
 /** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
 
@@ -52,7 +53,12 @@ export function buildingsReady(sc, ms = 4) {
   if (!B || B.done) return true;
   if (!painter) { void (loading ??= import('./sidePaint.js').then((m) => { painter = m; }, () => { loading = null; })); return false; }
   B.work ??= painter.work(sc, B);
-  for (const t0 = performance.now(); performance.now() - t0 < ms;) if (B.work.next().done) { B.done = true; B.work = null; return true; }
+  for (const t0 = performance.now(); performance.now() - t0 < ms;) {
+    const r = B.work.next();
+    if (r.done) { B.done = true; B.work = null; return true; }
+    if (r.value === WAIT) { waitOff(); return false; } // (a worker has the rest of it for now)
+    goOn();
+  }
   return false;
 }
 
