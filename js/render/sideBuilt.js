@@ -19,7 +19,7 @@ import { drawBesideGround, farFences, fieldFences } from './sideMapped.js';
  *   k: number, ox: number, oy: number, wait: boolean, loose?: boolean, snow?: Lying | null }} Stood */
 /** Snow on one's roofs: the part of its picture they are in, which pixels of that, how much snow it takes to cover each (the least first), what they are without and with it;
  * and how many are covered now, with how much lying @typedef {{ box: [number, number, number, number], at: Uint32Array, need: Float32Array, was: Uint32Array, white: Uint32Array, n: number, lies: number }} Lying */
-/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<unknown, void> | null, done: boolean, seen: number, real: boolean, ready: boolean, beside: import('./sideMapped.js').Beside | null }} Built real: they are in the picture, all of them; ready: its buildings are painted; beside: the paths, fences and wires by the course */
+/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<unknown, void> | null, done: boolean, at: number, seen: number, real: boolean, ready: boolean, beside: import('./sideMapped.js').Beside | null }} Built real: they are in the picture, all of them; ready: its buildings are painted; beside: the paths, fences and wires by the course */
 
 /** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
 
@@ -32,7 +32,7 @@ export function builtOf(sc) {
   const v = sc.chase;
   if (!v?.ready || !sc.track || sc.course.track || sc.course.indoor) return null;
   let B = BUILT.get(v);
-  if (!B) BUILT.set(v, (B = { list: [], top: 0, key: '', work: null, done: false, seen: -9, real: false, ready: false, beside: null }));
+  if (!B) BUILT.set(v, (B = { list: [], top: 0, key: '', work: null, done: false, at: -1, seen: -9, real: false, ready: false, beside: null }));
   const key = `${sc.basePpm}|${sc.dpr}|${sc.H - sc.insetBottom}`;
   if (B.key !== key) { B.key = key; B.done = B.ready = false; B.work = null; B.top = Math.max(10, (0.41 * (sc.H - sc.insetBottom)) / (0.42 * sc.basePpm)); }
   return B;
@@ -51,6 +51,7 @@ export const sizeOf = (sc, B, t) => (t.l > B.top ? farScale(t.l) : sc.depthScale
 export function buildingsReady(sc, ms = 4) {
   const B = builtOf(sc);
   if (!B || B.done) return true;
+  B.at = sc.frameNo;
   if (!painter) { void (loading ??= import('./sidePaint.js').then((m) => { painter = m; }, () => { loading = null; })); return false; }
   B.work ??= painter.work(sc, B);
   for (const t0 = performance.now(); performance.now() - t0 < ms;) {
@@ -110,7 +111,7 @@ export function farBuildings(sc, ctx, foot, near, behind) {
   const B = builtOf(sc);
   if (!B) return false;
   if (!near) {
-    if (!B.done) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? PACE.race : PACE.line);
+    if (!B.done && B.at !== sc.frameNo) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? PACE.race : PACE.line);
     if (B.ready && (B.list.length || B.beside) && ((sc.race?.t ?? 0) === 0 || sc.frameNo - B.seen > 2)) B.real = true; // (not with the race on show)
     B.seen = sc.frameNo;
     if (B.real) behind?.();

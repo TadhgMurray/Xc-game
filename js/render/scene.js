@@ -613,18 +613,18 @@ export class Scene {
     if (this.view === 'chase' && !this.pwOn) { this.pwOn = true; return; } // (not in the behind view's first frame, the longest there is)
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.1) return;
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 8 !== 0)) return;
+    // (with the race on: more of it behind a frame that is soon drawn, less behind a long one)
+    const still = (this.race?.t ?? 0) === 0, t0 = performance.now(), ms = (this.room = still ? 4 : clamp(11 - this.took, 2.5, 6)), most = still ? 48 : ms / 2;
     if (this.view === 'chase') {
       // (before the gun the picture stands still, 3-2-1 aside, and a slow phone draws it a dozen times: all it has time for, so
       // few pieces are left to lengthen the race's own frames)
-      const q = (this.pwQ ??= [...(this.chase?.labelSizes() ?? []), ...this.sidePieces()]), still = (this.race?.t ?? 0) === 0, t0 = performance.now();
-      // (with the race on: more of it behind a frame that is soon drawn, less behind a long one)
-      const ms = (this.room = still ? 4 : clamp(11 - this.took, 2.5, 6)), most = still ? 48 : ms / 2;
+      const q = (this.pwQ ??= [...(this.chase?.labelSizes() ?? []), ...this.sidePieces()]);
       do {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (!this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
-      this.drawnFrom = performance.now();
-    } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
+    } else do { if (this.ensureChase()?.warmUp() && buildingsReady(this, Math.max(4, ms))) this.pwDone = true; } while (still && !this.pwDone && performance.now() - t0 < most && !waitedSince(t0));
+    this.drawnFrom = performance.now();
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
