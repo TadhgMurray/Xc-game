@@ -37,7 +37,7 @@ import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSte
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
 import { dryBehind, hallIn, inBarn } from './barn.js';
 import { dryHall } from './castle.js';
-import { PACE, buildingsReady } from './sideBuilt.js';
+import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
 let ChaseViewCtor = null;
@@ -526,6 +526,7 @@ export class Scene {
   }
   /** the side view's backdrop @returns {HTMLCanvasElement} */
   get backTile() { while (!this._back) this.backSideStep(); return this._back; }
+  /** when this frame's drawing began, how long the last one's took, and how long prewarm's buildings may take in this one (ms) */ drawnFrom = 0; took = 0; room = 4;
   /** being made @type {Generator<unknown, HTMLCanvasElement> | undefined} */ _backS = undefined;
   /** a piece of it @returns {boolean} whether it is all there */
   backSideStep() {
@@ -604,6 +605,7 @@ export class Scene {
   // The view not on show is made a piece a frame once the race is under way, so switching
   // views never stalls (the side view's layers alone are a third of a second on a laptop).
   prewarm() {
+    this.drawnFrom = performance.now();
     // while the start sheet is up (nothing moves yet), or once the race has settled
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
     if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone) return;
@@ -615,10 +617,13 @@ export class Scene {
       // (before the gun the picture stands still, 3-2-1 aside, and a slow phone draws it a dozen times: all it has time for, so
       // few pieces are left to lengthen the race's own frames)
       const q = (this.pwQ ??= [...(this.chase?.labelSizes() ?? []), ...this.sidePieces()]), still = (this.race?.t ?? 0) === 0, t0 = performance.now();
+      // (with the race on: more of it behind a frame that is soon drawn, less behind a long one)
+      const ms = (this.room = still ? 4 : clamp(11 - this.took, 2.5, 6)), most = still ? 48 : ms / 2;
       do {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
-      } while (still && !this.pwDone && performance.now() - t0 < 48);
+      } while (!this.pwDone && performance.now() - t0 < most);
+      this.drawnFrom = performance.now();
     } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
@@ -670,7 +675,7 @@ export class Scene {
       this.sideDone = true;
       return true;
     });
-    P.push(() => this.pwOn !== true || this.view !== 'chase' || buildingsReady(this, (this.race?.t ?? 0) > 0 && !this.turning ? PACE.race : 4)); // (what stands behind the course, once the behind view has it)
+    P.push(() => this.pwOn !== true || this.view !== 'chase' || buildingsReady(this, this.turning ? 4 : this.room)); // (what stands behind the course, once the behind view has it)
     return P;
   }
 
@@ -1150,6 +1155,7 @@ export class Scene {
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);
+      this.took = performance.now() - this.drawnFrom;
       return;
     }
     F.cut(img, px);
@@ -1158,6 +1164,7 @@ export class Scene {
     out.drawImage(back, 0, 0, w, R * A);
     over(out, front, [dx, dy], { r0: 0, n: R, w, h: R * A, whole: false });
     this.steady.blit(out, img, o);
+    this.took = performance.now() - this.drawnFrom;
   }
 
   // ---------------------------------------------------------------- projection
