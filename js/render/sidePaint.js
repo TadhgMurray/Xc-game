@@ -331,7 +331,7 @@ export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
   { const tr = sc.track, w = /** @type {any} */ (sc.chase), way = []; for (let m = 0; ; m = Math.min(tr.D, m + 4)) { const a = w.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty, edge: tr.widthAt(m) / 2 }); if (m >= tr.D) break; } B.beside = yield* layBeside(lidarOf(sc.course.id)?.osm, way, B.top); }
   const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog', snowy = !!sc.race.weather?.canSnow, trees = [...(v.aTrees?.values() ?? [])].flat();
-  /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
+  /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map(), /** the trees before the air's color is over them @type {Map<string, HTMLCanvasElement>} */ BARE = new Map();
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
   /** @type {Map<string, Stood[]>} */ const had = new Map();
@@ -371,11 +371,18 @@ export function* work(sc, B) {
         const key = `${g.t.kind}|${v}|${turned}|${h}|${air2}`;
         let s = T.get(key);
         if (!s) {
-          s = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned around, its light is on the sun's side again)
-          if (turned) s = mirrored(s);
+          // (drawn once a size, then a copy for each far-off building's air: the same few trees were drawn over and over)
+          const as = `${g.t.kind}|${v}|${turned}|${h}`; let b = BARE.get(as);
+          if (!b) {
+            b = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned around, its light is on the sun's side again)
+            if (turned) b = mirrored(b);
+            BARE.set(as, b);
+            yield;
+          }
+          s = document.createElement('canvas'); s.width = b.width; s.height = b.height;
           T.set(key, s);
-          const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d'));
-          y.globalCompositeOperation = 'source-atop'; y.fillStyle = `rgba(${air.map(Math.round).join()},${air2})`; y.fillRect(0, 0, s.width, s.height);
+          const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d', { willReadFrequently: true }));
+          y.drawImage(b, 0, 0); y.globalCompositeOperation = 'source-atop'; y.fillStyle = `rgba(${air.map(Math.round).join()},${air2})`; y.fillRect(0, 0, s.width, s.height);
           yield;
         }
         x.drawImage(s, Math.round(t.ox + g.x - s.width / 2), t.oy - s.height);
